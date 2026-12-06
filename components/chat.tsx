@@ -1043,6 +1043,21 @@ export function Chat({
 			toggle: () => recording.toggleFor({ id: destinationId, append: (text) => sideThread.saveDraft(id, joinDictation(sideThread.draftFor(id), text), true) }),
 			finish: () => recording.finishFor(destinationId) };
 	};
+	const sideState = sideThread.state;
+	const sideProps = sideState ? {
+		state: sideState,
+		chatId,
+		draft: sideThread.draftFor(sideState.threadId),
+		readDraft: () => sideThread.draftFor(sideState.threadId),
+		dictation: sideDictationFor(sideState.threadId),
+		onDraftChange: (text: string) => sideThread.saveDraft(sideState.threadId, text),
+		onAsk: (text: string, retry?: boolean) => sideThread.ask(text, retry, sideState.threadId),
+		onStop: sideThread.stop,
+		onExpand: sideThread.expand,
+		onFloat: sideThread.float,
+		onClose: closeSideThread,
+		onCurrentStep: goToCurrentSideStep,
+	} : null;
 	const renderSideEntry = (sourceMessageId?: string) => {
 		if (!sourceMessageId) return null;
 		const hasHistory = sideThread.threads.some((thread) => thread.anchor.messageId === sourceMessageId && thread.messages.length > 0);
@@ -2181,60 +2196,15 @@ export function Chat({
 					}}
 				/>
 				</Conversation>
-				{phoneViewport && sideThread.state && (
-					<MobileSideThread
-						key={sideThread.state.threadId}
-						state={sideThread.state}
-						chatId={chatId}
-						draft={sideThread.draftFor(sideThread.state.threadId)}
-						readDraft={sideThread.draftFor.bind(null, sideThread.state.threadId)}
-						dictation={sideDictationFor(sideThread.state.threadId)}
-						onDraftChange={sideThread.saveDraft.bind(null, sideThread.state.threadId)}
-						onAsk={(text, retry) => sideThread.ask(text, retry, sideThread.state!.threadId)}
-						onStop={sideThread.stop}
-						onExpand={sideThread.expand}
-						onFloat={sideThread.float}
-						onClose={closeSideThread}
-						onCurrentStep={goToCurrentSideStep}
-					/>
-				)}
-				{!phoneViewport && sideThread.state?.mode === "panel" && (
+				{sideProps && (phoneViewport ? (
+					<MobileSideThread key={sideProps.state.threadId} {...sideProps} />
+				) : sideProps.state.mode === "panel" ? (
 					<SideThreadPanel>
-						<SideThreadBody
-							key={sideThread.state.threadId}
-							state={sideThread.state}
-							chatId={chatId}
-							draft={sideThread.draftFor(sideThread.state.threadId)}
-							readDraft={sideThread.draftFor.bind(null, sideThread.state.threadId)}
-							dictation={sideDictationFor(sideThread.state.threadId)}
-							onDraftChange={sideThread.saveDraft.bind(null, sideThread.state.threadId)}
-							onAsk={(text, retry) => sideThread.ask(text, retry, sideThread.state!.threadId)}
-							onStop={sideThread.stop}
-							onExpand={sideThread.expand}
-							onFloat={sideThread.float}
-							onClose={closeSideThread}
-							onCurrentStep={goToCurrentSideStep}
-						/>
+						<SideThreadBody key={sideProps.state.threadId} {...sideProps} />
 					</SideThreadPanel>
-				)}
-
-				{!phoneViewport && sideThread.state?.mode === "popover" && (
-					<SideThreadPopover
-						state={sideThread.state}
-						chatId={chatId}
-						draft={sideThread.draftFor(sideThread.state.threadId)}
-						readDraft={sideThread.draftFor.bind(null, sideThread.state.threadId)}
-						dictation={sideDictationFor(sideThread.state.threadId)}
-						onDraftChange={sideThread.saveDraft.bind(null, sideThread.state.threadId)}
-						composer={() => composerInputRef.current}
-						onAsk={(text, retry) => sideThread.ask(text, retry, sideThread.state!.threadId)}
-						onStop={sideThread.stop}
-						onExpand={sideThread.expand}
-						onFloat={sideThread.float}
-						onClose={closeSideThread}
-						onCurrentStep={goToCurrentSideStep}
-					/>
-				)}
+				) : (
+					<SideThreadPopover {...sideProps} composer={() => composerInputRef.current} />
+				))}
 
 				{/* The session-scoped focuses (chrome-melt wave, 2026-09-19): mounted
 				    INSIDE the session area — absolute inset-0 siblings of the scroller,

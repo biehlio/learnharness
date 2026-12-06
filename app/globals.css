@@ -461,8 +461,7 @@ body {
 [data-phone-layout] [data-session-draft] > :first-child {
 	min-height: 0;
 }
-[data-phone-layout] [data-testid="side-conversation-button"],
-[data-phone-layout] #sessions-sidebar button[aria-label="Close sidebar"] {
+[data-phone-layout] [data-testid="side-conversation-button"] {
 	min-width: 2.75rem;
 	min-height: 2.75rem;
 }
@@ -473,7 +472,7 @@ body {
 [data-phone-layout] [data-attachment-composer] :is(.lh-input, textarea),
 [data-side-thread-mobile] textarea {
 	font-size: 1rem;
-	max-height: min(12rem, calc(var(--lh-app-height, 100dvh) / 3));
+	max-height: min(12rem, calc(var(--lh-app-height, var(--lh-viewport-height, 100dvh)) / 3));
 	min-width: 0;
 }
 [data-phone-layout] [data-keyboard-hint] {

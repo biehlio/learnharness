@@ -34,6 +34,7 @@ import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { InteractionLayersProvider, useInteractionLayers, useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { StartupMessage, type StartupMessageOffer } from "@/components/startup-message";
 import { useBrowserPhoneViewport } from "@/components/mobile-viewport";
+import { HostDialog } from "@/components/host-dialog";
 
 /**
  * Desktop sidebar sits inline and remembers its preference across reloads.
@@ -138,15 +139,22 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 		if (!mobile || !viewport) return;
 		// Mobile browsers may shrink only the visual viewport for the keyboard.
 		// Leave pinch zoom alone: the learner can pan a zoomed layout normally.
+		const clear = () => {
+			root.style.removeProperty("--lh-viewport-height");
+			root.style.removeProperty("--lh-viewport-top");
+		};
 		const fit = () => {
-			if (viewport.scale === 1) root.style.setProperty("--lh-viewport-height", `${viewport.height}px`);
-			else root.style.removeProperty("--lh-viewport-height");
+			if (viewport.scale !== 1) { clear(); return; }
+			root.style.setProperty("--lh-viewport-height", `${viewport.height}px`);
+			root.style.setProperty("--lh-viewport-top", `${viewport.offsetTop}px`);
 		};
 		fit();
 		viewport.addEventListener("resize", fit);
+		viewport.addEventListener("scroll", fit);
 		return () => {
 			viewport.removeEventListener("resize", fit);
-			root.style.removeProperty("--lh-viewport-height");
+			viewport.removeEventListener("scroll", fit);
+			clear();
 		};
 	}, [mobile]);
 
@@ -227,15 +235,18 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 
 	return (
 		<SidebarContext.Provider value={{ open: mobile ? mobileOpen : open && !narrow, mobile, toggle, closeMobile }}>
-			{connection?.unreachable && <ReconnectNotice retry={connection.retry} />}
-			{/* transitions gated on mount: no slide-in flash on page load */}
-			<div data-phone-layout={mobile || undefined} data-connection-lost={connection?.unreachable || undefined}
-				className={cn("lh-app-layout flex h-[var(--lh-app-height)]", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>
+			<div className={mobile ? "fixed inset-x-0 top-[var(--lh-viewport-top,0px)]" : undefined}>
+				{connection?.unreachable && <ReconnectNotice retry={connection.retry} />}
+				{/* transitions gated on mount: no slide-in flash on page load */}
+				<div data-phone-layout={mobile || undefined} data-connection-lost={connection?.unreachable || undefined}
+					className={cn("lh-app-layout flex h-[var(--lh-app-height)]", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>
+			</div>
 		</SidebarContext.Provider>
 	);
 }
 
-/** Hamburger for page headers — only visible when the sidebar is closed.
+/** Hamburger for page headers. Desktop collapses the slot when open;
+ *  phones keep the opener behind the drawer for focus return.
  *
  *  Owner, round 6c: the toggle is ALWAYS MOUNTED, owning a slot whose
  *  width+margin animate in LOCKSTEP with the sidebar's own width
@@ -248,12 +259,14 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
  *  The icon fades with the slot and is clipped by it as it collapses —
  *  no popping in either direction. */
 export function SidebarToggle() {
-	const { open, toggle } = useSidebar();
+	const { open, mobile, toggle } = useSidebar();
+	// Keep the invoking button in place behind the phone modal for focus return.
+	const collapsed = open && !mobile;
 	return (
 		<span
 			className={cn(
 				"sidebar-motion lh-no-drag relative flex h-9 shrink-0 overflow-hidden duration-200",
-				open ? "w-0 -mr-3" : "w-9 mr-0 lh-closed-toggle",
+				collapsed ? "w-0 -mr-3" : "w-9 mr-0 lh-closed-toggle",
 			)}
 		>
 			<Hint label="Open sidebar" action="toggle-sidebar">
@@ -263,10 +276,10 @@ export function SidebarToggle() {
 				aria-label="Open sidebar"
 				aria-expanded={open}
 				aria-controls="sessions-sidebar"
-				aria-hidden={open}
-				tabIndex={open ? -1 : 0}
+				aria-hidden={collapsed}
+				tabIndex={collapsed ? -1 : 0}
 				onClick={toggle}
-				className={cn("sidebar-motion duration-200", open ? "pointer-events-none opacity-0" : "opacity-100")}
+				className={cn("sidebar-motion duration-200", collapsed ? "pointer-events-none opacity-0" : "opacity-100")}
 			>
 				{/* Owner, round 6: size-4, SAME as the close glyph — the toggle
 				    must not grow when the sidebar is closed (it did: size-5 here).
@@ -452,17 +465,6 @@ function SessionsSidebar() {
 	const interactions = useInteractionLayers();
 	const { open, mobile, toggle, closeMobile } = useSidebar();
 	const closeButton = useRef<HTMLButtonElement>(null);
-	useEffect(() => {
-		if (!mobile || !open) return;
-		closeButton.current?.focus({ preventScroll: true });
-		return () => {
-			requestAnimationFrame(() => {
-				if (document.activeElement === document.body) {
-					document.querySelector<HTMLElement>('button[aria-controls="sessions-sidebar"]:not([aria-hidden="true"])')?.focus({ preventScroll: true });
-				}
-			});
-		};
-	}, [mobile, open]);
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
 	const [query, setQuery] = useState("");
 	const [kindFilter, setKindFilter] = useState<SessionKindFilter>("all");
@@ -866,24 +868,9 @@ function SessionsSidebar() {
 		);
 	});
 
-	return (
+	const content = (
 		<>
-		{mobile && open && <div aria-hidden="true" className="fixed inset-0 z-[80] bg-black/40" onClick={closeMobile} />}
-		<aside
-			id="sessions-sidebar"
-			aria-label="Sessions sidebar"
-			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0",
-				mobile && "fixed start-0 z-[81] top-[var(--lh-banner-height,0px)] h-[var(--lh-app-height,100dvh)] max-w-full")}
-			aria-hidden={!open}
-			inert={mobile && !open}
-			onKeyDown={mobile ? (event) => {
-				if (event.key !== "Escape" || !interactions.isElementEligible(event.currentTarget)) return;
-				interactions.claimEscape(event);
-				event.stopPropagation();
-				closeMobile();
-			} : undefined}
-		>
-			<div className={cn("flex h-full w-72 flex-col border-r bg-background", mobile && "max-w-[100vw]")}>
+			<div className={cn("flex h-full w-72 flex-col border-r bg-background", mobile && "max-w-full")}>
 				{/* LH wordmark — the owner's header; close toggle sits at the edge.
 				    Merged chrome (2026-09-17): in Electron this band is the
 				    window's drag surface and starts after the traffic lights
@@ -920,7 +907,7 @@ function SessionsSidebar() {
 							aria-label="Close sidebar"
 							ref={closeButton}
 							onClick={toggle}
-							className="lh-no-drag"
+							className={cn("lh-no-drag", mobile && "min-h-11 min-w-11")}
 						>
 							<PanelLeftCloseIcon className="size-4" />
 						</Button>
@@ -979,7 +966,7 @@ function SessionsSidebar() {
 							// doesn't also fire.
 							onKeyDown={(e) => {
 								if (e.key === "Escape") {
-									if (mobile || !interactions.isElementEligible(e.currentTarget)) return;
+									if (!interactions.isElementEligible(e.currentTarget)) return;
 									interactions.claimEscape(e);
 									e.stopPropagation();
 									e.currentTarget.blur();
@@ -1247,14 +1234,24 @@ function SessionsSidebar() {
 					}}
 					onDeleted={onFolderDeleted}
 				/>
-			</aside>
 		</>
+	);
+	return mobile ? (
+		<HostDialog open={open} aria-label="Sessions sidebar" initialFocusRef={closeButton} onClose={closeMobile}
+			backdropProps={{ className: "fixed inset-0 bg-black/40" }}
+			frame={<aside id="sessions-sidebar" className="absolute start-0 top-[var(--lh-viewport-top,0px)] h-[var(--lh-viewport-height,100dvh)] w-72 max-w-full" />}>
+			{content}
+		</HostDialog>
+	) : (
+		<aside id="sessions-sidebar" aria-label="Sessions sidebar" aria-hidden={!open}
+			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}>
+			{content}
+		</aside>
 	);
 }
 
 /** The app frame: sidebar inline + content. Rendered once in the root layout. */
 export function AppShell({ children }: { children: React.ReactNode }) {
-	const { open, mobile } = useSidebar();
 	const [contentRoot, setContentRoot] = useState<HTMLElement | null>(null);
 	const pathname = usePathname();
 	return (
@@ -1262,7 +1259,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 		<HostContentRootContext.Provider value={contentRoot}>
 			<InteractionLayersProvider><SettingsDialogProvider>
 				<SessionsSidebar />
-				<FilePathDropZone className="relative isolate min-w-0 flex-1" inert={mobile && open} onContentRoot={setContentRoot}>{children}</FilePathDropZone>
+				<FilePathDropZone className="relative isolate min-w-0 flex-1" onContentRoot={setContentRoot}>{children}</FilePathDropZone>
 				{/* The single document-level keydown listener (keyboard wave A) —
 				    after the content in the tree, but it's window-level so order only
 				    matters for the events it dispatches, never for DOM priority. */}
