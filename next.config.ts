@@ -5,6 +5,10 @@ import { MAX_IMPORT_BODY_BYTES } from "./lib/notes-import-limits.ts";
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string; homepage: string };
 
 const nextConfig: NextConfig = {
+	// Explicit browser hostnames for Fast Refresh on trusted dev networks.
+	...(process.env.LH_DEV_ORIGINS ? {
+		allowedDevOrigins: process.env.LH_DEV_ORIGINS.split(",").map((host) => host.trim()).filter(Boolean),
+	} : {}),
 	// Public build metadata only; no new runtime Electron version API.
 	env: { LH_VERSION: pkg.version, LH_HOMEPAGE: pkg.homepage },
 	// Leave multipart headroom above the 25 MiB file allowance. This is a
