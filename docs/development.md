@@ -42,6 +42,16 @@ npm run dev -- -H 0.0.0.0     # then browse to http://<this machine's IP>:3000
 
 The API accepts `localhost` and IP addresses as the host name. To use any other name (`mymac.local`, a reverse-proxy domain), list it in `LH_ALLOWED_HOSTS`. Browser writes must come from the same origin as the page.
 
+### Install on a phone
+
+Use your existing private network or VPN and HTTPS reverse proxy to serve LearnHarness on a URL with a certificate your phone trusts. List that URL’s hostname (without scheme or port) in `LH_ALLOWED_HOSTS` on the LearnHarness server. This allowlist is **not authentication**: restrict access at the network or proxy and do not publish the site on the open internet. The plain HTTP LAN URL above is for browser development, not installation.
+
+1. **Firefox on Android:** Open the private HTTPS URL in Firefox, open its menu, and choose **Install** (or **Add to Home screen**, then **Install** if Firefox presents both choices). Launch LearnHarness from the home screen.
+2. **Chrome on Android:** Open the same URL, then choose **Add to Home screen** → **Install** in the menu.
+3. **Safari on iPhone:** Open the same URL, tap **Share** → **Add to Home Screen**, and enable **Open as Web App** if shown.
+
+The installed app uses your existing server and learning data. It does not run the server on your phone or keep an offline copy of your sessions. Open it online first so the browser can register the retry screen for later launches. If an open session loses its connection, **Retry connection** reconnects without queuing or resending messages.
+
 ## Configuration
 
 Nonsecret settings are deltas in `<data root>/settings.json`; absent values resolve through `src/core/settings.ts` and `settings-resolution.ts`. Models and role overrides are settings, not environment variables. [Prompt overrides](../src/agent/prompts/README.md) live under `<data root>/prompts/` and require explicit enable switches.

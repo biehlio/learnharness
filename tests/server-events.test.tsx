@@ -15,9 +15,11 @@ import { createNotifyHub, wireSource, type NotifySource } from "../components/se
 function fakeSource() {
 	const events = new Map<string, Set<(data: string) => void>>();
 	const opens = new Set<() => void>();
+	const errors = new Set<() => void>();
 	const src: NotifySource & {
 		push(name: string, payload: unknown): void;
 		open(): void;
+		fail(): void;
 		closed: boolean;
 	} = {
 		closed: false,
@@ -27,6 +29,7 @@ function fakeSource() {
 		onOpen(cb) {
 			opens.add(cb);
 		},
+		onError(cb: () => void) { errors.add(cb); },
 		onEvent(name, cb) {
 			const set = events.get(name) ?? new Set();
 			events.set(name, set);
@@ -38,6 +41,7 @@ function fakeSource() {
 		open() {
 			for (const cb of opens) cb();
 		},
+		fail() { for (const cb of errors) cb(); },
 	};
 	return src;
 }
@@ -65,6 +69,19 @@ describe("notify hub + wireSource (the client channel wiring)", () => {
 		src.open();
 		src.open(); // the reconnect case: same callback, fired again
 		assert.equal(resyncs, 2);
+	});
+
+	it("an unreachable server is reported without resyncing until the channel reopens", () => {
+		const hub = createNotifyHub();
+		const src = fakeSource();
+		const observed: string[] = [];
+		hub.onResync(() => observed.push("resync"));
+		const disconnect = wireSource(src, hub, (status: string) => observed.push(status));
+		src.fail();
+		src.open();
+		disconnect();
+		src.fail();
+		assert.deepEqual(observed, ["unreachable", "connected", "resync"]);
 	});
 
 	it("a throwing handler never breaks its neighbors (the bus's isolation law)", () => {

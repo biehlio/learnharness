@@ -80,6 +80,14 @@ describe("floating/docked raw side conversation", () => {
 	});
 });
 
+it("offers Back instead of floating and docking controls for a phone conversation", () => {
+	const markup = renderToStaticMarkup(<SideThreadBody state={state} draft="Unsent follow-up" backRef={React.createRef<HTMLButtonElement>()} {...handlers} />);
+	const doc = parseHTML(`<html><body>${markup}</body></html>`).document;
+	assert.ok([...doc.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Back"));
+	assert.equal(doc.querySelector('[aria-label="Dock side conversation"], [aria-label="Close side conversation"]'), null);
+	assert.equal(doc.querySelector("textarea")?.textContent, "Unsent follow-up");
+});
+
 describe("side entry points", () => {
 	it("has one quiet selection Ask action, independent of whether a companion is already open", () => {
 		const actions = createSideQuestionActions({ open() {} });

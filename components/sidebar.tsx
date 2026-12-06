@@ -23,7 +23,7 @@ import { NewFolderRow, SidebarFolderRow, SidebarFolderRule, SIDEBAR_COMPACT_ROW,
 import { useAppearance } from "@/components/settings/appearance";
 import { SourceDragRow } from "@/components/source-folder-tree";
 import { OverlayScrollArea } from "@/components/overlay-scroll";
-import { useServerEvent, useServerResync } from "@/components/server-events";
+import { ReconnectNotice, useServerConnection, useServerEvent, useServerResync } from "@/components/server-events";
 import type { ChatListItem } from "@/src/core";
 import { kbdEventForAction } from "@/src/core";
 import { notifySettingsSaved } from "@/components/settings-signal";
@@ -33,12 +33,12 @@ import { HostContentRootContext, HostRouteLifetimeProvider } from "@/components/
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { InteractionLayersProvider, useInteractionLayers, useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { StartupMessage, type StartupMessageOffer } from "@/components/startup-message";
+import { useBrowserPhoneViewport } from "@/components/mobile-viewport";
+import { HostDialog } from "@/components/host-dialog";
 
 /**
- * Toggleable sidebar — NOT a modal drawer: no backdrop, no focus theft. It
- * sits inline next to the content and can stay open while working in a
- * session. Open state persists across pages (provider lives in the root
- * layout) and across reloads (localStorage).
+ * Desktop sidebar sits inline and remembers its preference across reloads.
+ * The narrow browser overlay uses separate, transient open state.
  */
 
 const STORAGE_KEY = "lh:sidebar-open";
@@ -54,8 +54,7 @@ const STORAGE_KEY = "lh:sidebar-open";
  * preference. Opening the sidebar while narrow asks the Electron shell to
  * widen the window to the threshold (window.lh.expandWindow, IPC in
  * electron/main.cjs) — the resize listener flips `narrow` and the sidebar
- * appears. In the plain browser there is no window to widen and no
- * suppression — a narrow tab opens the sidebar if the user says so.
+ * appears. Browser phones use a separate overlay and never ask to widen.
  *
  * Mirrors SIDEBAR_AUTOCLOSE in electron/main.cjs — keep in sync.
  */
@@ -104,9 +103,11 @@ declare global {
 	}
 }
 
-const SidebarContext = createContext<{ open: boolean; toggle: () => void }>({
+const SidebarContext = createContext({
 	open: false,
+	mobile: false,
 	toggle: () => {},
+	closeMobile: () => {},
 });
 
 export function useSidebar() {
@@ -128,6 +129,34 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 	const [open, setOpen] = useState(false);
 	const [narrow, setNarrow] = useState(false);
 	const [mounted, setMounted] = useState(false);
+	const mobile = useBrowserPhoneViewport();
+	const [mobileOpen, setMobileOpen] = useState(false);
+	const closeMobile = useCallback(() => setMobileOpen(false), []);
+	const connection = useServerConnection();
+	useEffect(() => {
+		const viewport = window.visualViewport;
+		const root = document.documentElement;
+		if (!mobile || !viewport) return;
+		// Mobile browsers may shrink only the visual viewport for the keyboard.
+		// Leave pinch zoom alone: the learner can pan a zoomed layout normally.
+		const clear = () => {
+			root.style.removeProperty("--lh-viewport-height");
+			root.style.removeProperty("--lh-viewport-top");
+		};
+		const fit = () => {
+			if (viewport.scale !== 1) { clear(); return; }
+			root.style.setProperty("--lh-viewport-height", `${viewport.height}px`);
+			root.style.setProperty("--lh-viewport-top", `${viewport.offsetTop}px`);
+		};
+		fit();
+		viewport.addEventListener("resize", fit);
+		viewport.addEventListener("scroll", fit);
+		return () => {
+			viewport.removeEventListener("resize", fit);
+			viewport.removeEventListener("scroll", fit);
+			clear();
+		};
+	}, [mobile]);
 
 	useEffect(() => {
 		// Electron shell detection (merged chrome, 2026-09-17): keys the
@@ -162,7 +191,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 	// Both this and the mount effect land before the first paint, so a
 	// narrow window never flashes the open sidebar on load.
 	useEffect(() => {
-		if (!IS_ELECTRON) return; // plain-browser tabs open freely
+		if (!IS_ELECTRON) return;
 		const onResize = () => setNarrow(window.innerWidth < SIDEBAR_AUTOCLOSE);
 		onResize();
 		window.addEventListener("resize", onResize);
@@ -170,6 +199,10 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 	}, []);
 
 	const toggle = useCallback(() => {
+		if (mobile) {
+			setMobileOpen((value) => !value);
+			return;
+		}
 		// Opening while narrow (auto-closed, or the user's own closed-at-
 		// narrow): ask the shell to widen to the threshold — the resize
 		// listener flips `narrow` and the sidebar appears. The preference
@@ -185,7 +218,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 			localStorage.setItem(STORAGE_KEY, v ? "0" : "1");
 			return !v;
 		});
-	}, [narrow, open]);
+	}, [mobile, narrow, open]);
 
 	// ⌘B: the global shortcut dispatches kbdEventForAction("toggle-sidebar")
 	// and the context answers on exactly that name — the shared spelling
@@ -201,14 +234,19 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 	}, [toggle]);
 
 	return (
-		<SidebarContext.Provider value={{ open: open && !narrow, toggle }}>
-			{/* transitions gated on mount: no slide-in flash on page load */}
-			<div className={cn("flex h-dvh", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>
+		<SidebarContext.Provider value={{ open: mobile ? mobileOpen : open && !narrow, mobile, toggle, closeMobile }}>
+			<div className={mobile ? "fixed inset-x-0 top-[var(--lh-viewport-top,0px)]" : undefined}>
+				{connection?.unreachable && <ReconnectNotice retry={connection.retry} />}
+				{/* transitions gated on mount: no slide-in flash on page load */}
+				<div data-phone-layout={mobile || undefined} data-connection-lost={connection?.unreachable || undefined}
+					className={cn("lh-app-layout flex h-[var(--lh-app-height)]", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>
+			</div>
 		</SidebarContext.Provider>
 	);
 }
 
-/** Hamburger for page headers — only visible when the sidebar is closed.
+/** Hamburger for page headers. Desktop collapses the slot when open;
+ *  phones keep the opener behind the drawer for focus return.
  *
  *  Owner, round 6c: the toggle is ALWAYS MOUNTED, owning a slot whose
  *  width+margin animate in LOCKSTEP with the sidebar's own width
@@ -221,12 +259,14 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
  *  The icon fades with the slot and is clipped by it as it collapses —
  *  no popping in either direction. */
 export function SidebarToggle() {
-	const { open, toggle } = useSidebar();
+	const { open, mobile, toggle } = useSidebar();
+	// Keep the invoking button in place behind the phone modal for focus return.
+	const collapsed = open && !mobile;
 	return (
 		<span
 			className={cn(
 				"sidebar-motion lh-no-drag relative flex h-9 shrink-0 overflow-hidden duration-200",
-				open ? "w-0 -mr-3" : "w-9 mr-0 lh-closed-toggle",
+				collapsed ? "w-0 -mr-3" : "w-9 mr-0 lh-closed-toggle",
 			)}
 		>
 			<Hint label="Open sidebar" action="toggle-sidebar">
@@ -234,10 +274,12 @@ export function SidebarToggle() {
 				variant="ghost"
 				size="icon"
 				aria-label="Open sidebar"
-				aria-hidden={open}
-				tabIndex={open ? -1 : 0}
+				aria-expanded={open}
+				aria-controls="sessions-sidebar"
+				aria-hidden={collapsed}
+				tabIndex={collapsed ? -1 : 0}
 				onClick={toggle}
-				className={cn("sidebar-motion duration-200", open ? "pointer-events-none opacity-0" : "opacity-100")}
+				className={cn("sidebar-motion duration-200", collapsed ? "pointer-events-none opacity-0" : "opacity-100")}
 			>
 				{/* Owner, round 6: size-4, SAME as the close glyph — the toggle
 				    must not grow when the sidebar is closed (it did: size-5 here).
@@ -421,7 +463,8 @@ const KIND_FILTER_KEY = "lh:session-kind-filter";
 function SessionsSidebar() {
 	const { appearance: { compactSessionList } } = useAppearance();
 	const interactions = useInteractionLayers();
-	const { open, toggle } = useSidebar();
+	const { open, mobile, toggle, closeMobile } = useSidebar();
+	const closeButton = useRef<HTMLButtonElement>(null);
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
 	const [query, setQuery] = useState("");
 	const [kindFilter, setKindFilter] = useState<SessionKindFilter>("all");
@@ -442,8 +485,9 @@ function SessionsSidebar() {
 	   message is sent (and that message becomes its title). Search: a
 	   client-side filter over the poll snapshot — no server round trip. */
 	const newSession = useCallback(() => {
+		closeMobile();
 		router.push("/chat/new");
-	}, [router]);
+	}, [closeMobile, router]);
 
 	/* FUZZY (owner round 8, 2026-10-05): subsequence match ranked by
 	 * fuzzyScore — prefix beats word-boundary beats scattered. FOLDERS
@@ -778,6 +822,7 @@ function SessionsSidebar() {
 							kbdSelected={kbdId === c.id}
 							onOpen={() => {
 								setKbdIndex(null);
+								closeMobile();
 								router.push(`/chat/${c.id}`);
 							}}
 							onContextMenu={(e) => openContext(e, c)}
@@ -823,12 +868,9 @@ function SessionsSidebar() {
 		);
 	});
 
-	return (
-		<aside
-			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}
-			aria-hidden={!open}
-		>
-			<div className="flex h-full w-72 flex-col border-r bg-background">
+	const content = (
+		<>
+			<div className={cn("flex h-full w-72 flex-col border-r bg-background", mobile && "max-w-full")}>
 				{/* LH wordmark — the owner's header; close toggle sits at the edge.
 				    Merged chrome (2026-09-17): in Electron this band is the
 				    window's drag surface and starts after the traffic lights
@@ -851,6 +893,7 @@ function SessionsSidebar() {
 					>
 						<Link
 							href="/"
+							onClick={closeMobile}
 							aria-label="Home"
 							className="lh-no-drag flex size-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50"
 						>
@@ -862,8 +905,9 @@ function SessionsSidebar() {
 							variant="ghost"
 							size="icon"
 							aria-label="Close sidebar"
+							ref={closeButton}
 							onClick={toggle}
-							className="lh-no-drag"
+							className={cn("lh-no-drag", mobile && "min-h-11 min-w-11")}
 						>
 							<PanelLeftCloseIcon className="size-4" />
 						</Button>
@@ -887,7 +931,7 @@ function SessionsSidebar() {
 						type="button"
 						data-testid="new-session-practice"
 						title="Practice"
-						onClick={() => router.push("/chat/new?mode=practice")}
+						onClick={() => { closeMobile(); router.push("/chat/new?mode=practice"); }}
 						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						<DumbbellIcon className="size-3 shrink-0" />
@@ -945,6 +989,7 @@ function SessionsSidebar() {
 									const target = shown![kbdIndex !== null && kbdIndex < n ? kbdIndex : 0];
 									if (!target) return;
 									e.preventDefault();
+									closeMobile();
 									router.push(`/chat/${target.id}`);
 									setKbdIndex(null);
 									e.currentTarget.blur();
@@ -1048,7 +1093,7 @@ function SessionsSidebar() {
 						<Hint label="Settings" action="open-settings" side="right">
 							<button
 								type="button"
-								onClick={() => openSettings()}
+								onClick={() => { closeMobile(); openSettings(); }}
 								data-testid="settings-entry"
 								className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 							>
@@ -1189,7 +1234,19 @@ function SessionsSidebar() {
 					}}
 					onDeleted={onFolderDeleted}
 				/>
-			</aside>
+		</>
+	);
+	return mobile ? (
+		<HostDialog open={open} aria-label="Sessions sidebar" initialFocusRef={closeButton} onClose={closeMobile}
+			backdropProps={{ className: "fixed inset-0 bg-black/40" }}
+			frame={<aside id="sessions-sidebar" className="absolute start-0 top-[var(--lh-viewport-top,0px)] h-[var(--lh-viewport-height,100dvh)] w-72 max-w-full" />}>
+			{content}
+		</HostDialog>
+	) : (
+		<aside id="sessions-sidebar" aria-label="Sessions sidebar" aria-hidden={!open}
+			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}>
+			{content}
+		</aside>
 	);
 }
 
