@@ -24,7 +24,7 @@
  * React glue is an adapter seam like lh:turn-state (untested by
  * precedent, components/session.ts).
  */
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SERVER_EVENT_TYPES, type ServerEventType, type ServerEvents } from "@/src/core";
 
 /** The minimal source surface the provider consumes — EventSource behind
@@ -32,6 +32,7 @@ import { SERVER_EVENT_TYPES, type ServerEventType, type ServerEvents } from "@/s
 export interface NotifySource {
 	close(): void;
 	onOpen(cb: () => void): void;
+	onError?(cb: () => void): void;
 	onEvent(name: string, cb: (data: string) => void): void;
 }
 
@@ -42,6 +43,7 @@ export function openEventsChannel(): NotifySource {
 		onOpen: (cb) => {
 			es.onopen = () => cb();
 		},
+		onError: (cb) => { es.onerror = () => cb(); },
 		onEvent: (name, cb) => {
 			es.addEventListener(name, (ev) => cb((ev as MessageEvent).data));
 		},
@@ -106,23 +108,55 @@ export function createNotifyHub() {
 
 /** Wire one source into a hub — the provider's ENTIRE effect body, factored
  *  out so the wiring is testable without React. Returns the disconnect. */
-export function wireSource(source: NotifySource, hub: ReturnType<typeof createNotifyHub>): () => void {
-	for (const name of SERVER_EVENT_TYPES) source.onEvent(name, (raw) => hub.dispatch(name, raw));
-	source.onOpen(() => hub.fireOpen());
-	return () => source.close();
+type ConnectionResult = "connected" | "unreachable";
+
+export function wireSource(source: NotifySource, hub: ReturnType<typeof createNotifyHub>, report?: (result: ConnectionResult) => void): () => void {
+	let live = true;
+	for (const name of SERVER_EVENT_TYPES) source.onEvent(name, (raw) => { if (live) hub.dispatch(name, raw); });
+	source.onOpen(() => {
+		if (!live) return;
+		report?.("connected");
+		hub.fireOpen();
+	});
+	source.onError?.(() => { if (live) report?.("unreachable"); });
+	return () => { live = false; source.close(); };
 }
 
 // ── the React glue ──────────────────────────────────────────────────────────
 
 const EventsContext = createContext<ReturnType<typeof createNotifyHub> | null>(null);
+const ConnectionContext = createContext<{ unreachable: boolean; retry: () => void } | null>(null);
+
+export function useServerConnection() { return useContext(ConnectionContext); }
+
+export function ReconnectNotice({ retry }: { retry: () => void }) {
+	return <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b bg-card px-3 text-sm">
+		<span role="status">Server unreachable</span>
+		<button type="button" onClick={retry} className="rounded-md px-3 py-2 font-medium hover:bg-accent">Retry connection</button>
+	</div>;
+}
 
 /** Transport adapters may also be mounted in isolation with an injected bridge. */
 export function useNotifyHub() { return useContext(EventsContext); }
 
 export function ServerEventsProvider({ children, connect }: { children: ReactNode; connect?: () => NotifySource }) {
 	const hub = useMemo(() => createNotifyHub(), []);
-	useEffect(() => wireSource((connect ?? openEventsChannel)(), hub), [hub, connect]);
-	return <EventsContext.Provider value={hub}>{children}</EventsContext.Provider>;
+	const [attempt, setAttempt] = useState(0);
+	const [unreachable, setUnreachable] = useState(false);
+	const retry = useCallback(() => setAttempt((previous) => previous + 1), []);
+	useEffect(() => {
+		const browser = !navigator.userAgent.includes("Electron");
+		const offline = () => setUnreachable(true);
+		if (browser) window.addEventListener("offline", offline);
+		const disconnect = wireSource((connect ?? openEventsChannel)(), hub, browser
+			? (result) => setUnreachable(result === "unreachable") : undefined);
+		return () => {
+			window.removeEventListener("offline", offline);
+			disconnect();
+		};
+	}, [hub, connect, attempt]);
+	const connection = useMemo(() => ({ unreachable, retry }), [unreachable, retry]);
+	return <EventsContext.Provider value={hub}><ConnectionContext.Provider value={connection}>{children}</ConnectionContext.Provider></EventsContext.Provider>;
 }
 
 /** Subscribe to one event type for this component's lifetime. The callback
