@@ -1,9 +1,12 @@
+import { Type } from "typebox";
+import { healEncodedArguments } from "./argument-heal.ts";
 import type { LhMessage } from "./native-messages.ts";
 import { readPluginQuestionMessageAnnotation } from "./plugin-questions.ts";
 import { activeProblemOf, hasUnresolvedQuestion, isSideQuestionMarker, nativeInputCause, needsContinuation, RESPONSE_OUTCOME_TOOL } from "./native-messages.ts";
 
 export { RESPONSE_OUTCOME_TOOL } from "./native-messages.ts";
 export type LearnResponseOutcome = "continue" | "await-input" | "complete";
+export const learnResponseOutcomeInputSchema = Type.Object({ outcome: Type.Union([Type.Literal("continue"), Type.Literal("await-input"), Type.Literal("complete")]) });
 export interface LearnResponseState {
 	responseId: string;
 	/** Missing/invalid metadata deliberately retains the manual fallback. */
@@ -11,7 +14,9 @@ export interface LearnResponseState {
 }
 
 export function parseLearnResponseOutcome(value: unknown): LearnResponseOutcome | undefined {
-	return value === "continue" || value === "await-input" || value === "complete" ? value : undefined;
+	// Native history retains raw arguments; mirror the execution-boundary heal.
+	const healed = healEncodedArguments({ outcome: value }, learnResponseOutcomeInputSchema) as { outcome: unknown };
+	return healed.outcome === "continue" || healed.outcome === "await-input" || healed.outcome === "complete" ? healed.outcome : undefined;
 }
 
 /** Authority belongs only to the latest settled native response, never to a

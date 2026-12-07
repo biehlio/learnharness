@@ -386,7 +386,8 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 		// Wave C registerLiveAgent-before-runPiTurn design depends on.
 		// undefined preserves normal scheduling (the old boolean false).
 		finishTurn: (turn) => {
-			const outcomeFinished = kind === "teacher" && turn.toolResults.some(result => !result.isError &&
+			// Invalid outcome declarations use manual fallback, never a repair turn.
+			const outcomeFinished = kind === "teacher" && turn.toolResults.some(result =>
 				turn.message.content.some(block => block.type === "toolCall" && block.name === RESPONSE_OUTCOME_TOOL && block.id === result.toolCallId));
 			const pluginWaiting = turn.toolResults.some(result => questionLedger?.isAcknowledgment(result) ||
 				(kind === "practice" && isPluginProblemPoseAcknowledgment(result)));

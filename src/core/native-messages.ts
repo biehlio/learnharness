@@ -1064,7 +1064,11 @@ export function probeHandoffOwed(record: readonly LhMessage[]): boolean {
 }
 
 export function needsContinuation(record: readonly LhMessage[]): boolean {
-	const messages = tailIgnoringSideQuestions(record);
+	const tail = tailIgnoringSideQuestions(record);
+	// A plan presentation alone still owes no continuation. Only a trailing
+	// result can owe work; internal UI snapshots cannot split its native batch.
+	if (tail.at(-1)?.role !== "toolResult") return false;
+	const messages = tail.filter(message => !(message.role === "custom" && message.customType === "plan-block"));
 	if (pluginQuestionCallsOf(messages).some(call => call.status === "answerable" || call.status === "unreadable")) return false;
 	const start = trailingToolResultStart(messages);
 	if (start === undefined) return false;

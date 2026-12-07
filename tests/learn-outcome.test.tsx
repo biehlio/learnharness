@@ -422,3 +422,78 @@ for (const plugin of [false, true]) {
 		finally { await rendered.close(); }
 	});
 }
+
+for (const value of ["await-input", "complete"] as const) {
+	test(`healed ${value} outcome remains stopped after persistence and reload`, async () => {
+		const fixture = lesson([fauxAssistantMessage([fauxText("Wait here."), outcome(JSON.stringify(value))], { stopReason: "toolUse" })]);
+		const session = fixture.session();
+		await session.send({ type: "text", text: "Explain" });
+		assert.equal(session.getState().error, null);
+		const record = chatStore.getChat(fixture.chat.id)!;
+		const response = record.messages.findLast(message => message.role === "assistant")!;
+		assert.ok(response.role === "assistant");
+		assert.ok(response.content.some(block => block.type === "toolCall" && block.name === "response_outcome" && block.arguments.outcome === JSON.stringify(value)), "the saved declaration retains raw provider arguments");
+		assert.ok(record.messages.some(message => message.role === "toolResult" && message.toolName === "response_outcome" && !message.isError && (message.details as { outcome?: string })?.outcome === value), "execution healed and accepted the outcome");
+		const rendered = await mount(fixture);
+		try {
+			assert.equal(!!continueButton(rendered.document), false, "healed waiting/completion must not become fallback permission");
+			assert.equal(fixture.requests(), 1);
+		} finally { await rendered.close(); }
+		const bypass = await fixture.fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: fixture.chat.id, input: { type: "learn-continue", responseId: response.id } }) });
+		assert.equal(bypass.status, 400);
+		assert.equal(fixture.requests(), 1);
+	});
+}
+
+test("planning confirmation interrupted after answer write-ahead resumes exactly once on reload", async () => {
+	const fixture = lesson([
+		fauxAssistantMessage([fauxText("Here is the approach."), fauxToolCall("plan_init", { mermaid: "graph TD\nplanet-order[Planet order]" }), fauxToolCall("ask_user_question", { question: "Shall we use this plan?" }, { id: "plan-confirm" }), outcome("await-input")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("The confirmed first teaching step."), outcome("continue")], { stopReason: "toolUse" }),
+	]);
+	const planning = fixture.session();
+	await planning.send({ type: "text", text: "Plan the lesson" });
+	assert.equal(planning.getState().error, null);
+	assert.equal(fixture.requests(), 1);
+	assert.equal(chatStore.getChat(fixture.chat.id)!.messages.at(-1)?.role, "custom", "plan presentation persists its UI snapshot after the tool results");
+	const interrupted = await handleChatRequest(new Request("http://fixture/api/chat", {
+		method: "POST", body: JSON.stringify({ chatId: fixture.chat.id, input: { type: "answer", toolCallId: "plan-confirm", answer: { kind: "ask", questionText: "Shall we use this plan?", dontKnow: false, answers: [], text: "Yes, use it.", answeredAt: new Date().toISOString() } } }),
+	}), () => { throw new Error("Scripted interruption after confirmation write-ahead"); });
+	assert.equal(interrupted.status, 500);
+	const saved = chatStore.getChat(fixture.chat.id)!;
+	assert.equal(saved.messages.at(-1)?.role, "toolResult", "the learner's confirmation survived before inference started");
+	assert.ok(saved.messages.some(message => message.role === "custom" && message.customType === "plan-block"));
+	assert.equal(saved.messages.filter(message => message.role === "toolResult" && message.toolName === "ask_user_question").length, 1);
+	assert.equal(fixture.requests(), 1);
+	assert.equal(SessionModel.needsContinuation(saved.messages), true, "the UI-only plan block cannot separate an answer from its owning response");
+	let rendered = await mount(fixture);
+	try {
+		await until(() => rendered.document.body.textContent?.includes("The confirmed first teaching step.") === true && !!continueButton(rendered.document), "owed confirmation reaction after reload");
+		assert.equal(fixture.requests(), 2);
+	} finally { await rendered.close(); }
+	rendered = await mount(fixture);
+	try { assert.equal(fixture.requests(), 2, "settled recovery is not replayed on another reload"); assert.ok(continueButton(rendered.document)); }
+	finally { await rendered.close(); }
+});
+
+test("a live invalid outcome stops without a repair call and reload offers manual fallback", async () => {
+	const fixture = lesson([
+		fauxAssistantMessage([fauxText("Feedback is ready to read."), outcome("not-an-outcome")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("The deliberately requested next step."), outcome("await-input")], { stopReason: "toolUse" }),
+	]);
+	const session = fixture.session();
+	await session.send({ type: "text", text: "Explain" });
+	assert.equal(session.getState().error, null);
+	assert.equal(fixture.requests(), 1, "schema rejection must not launch an outcome-repair request");
+	const record = chatStore.getChat(fixture.chat.id)!;
+	assert.ok(record.messages.some(message => message.role === "toolResult" && message.toolName === "response_outcome" && message.isError), "the actual validation failure is durable");
+	const rendered = await mount(fixture);
+	try {
+		assert.match(rendered.document.body.textContent ?? "", /Continue when ready/);
+		const button = continueButton(rendered.document);
+		assert.ok(button);
+		assert.equal(fixture.requests(), 1, "reload must not repair invalid metadata either");
+		await rendered.click(button);
+		await until(() => rendered.document.body.textContent?.includes("The deliberately requested next step.") === true && !continueButton(rendered.document), "explicit fallback continuation");
+		assert.equal(fixture.requests(), 2);
+	} finally { await rendered.close(); }
+});
