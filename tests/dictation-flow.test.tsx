@@ -39,7 +39,16 @@ class AudioGraph {
 	audioWorklet = { addModule: async () => {} };
 	createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
 }
-class Worklet { port = {}; connect() {} disconnect() {} }
+class Worklet {
+	static all: Worklet[] = [];
+	port = { onmessage: null as ((event: { data: unknown }) => void) | null };
+	disconnected = false;
+	constructor() { Worklet.all.push(this); }
+	connect() {}
+	disconnect() { this.disconnected = true; }
+	audio(buffer: ArrayBuffer) { this.port.onmessage?.({ data: { type: "audio", buffer } }); }
+	level(rms: number) { this.port.onmessage?.({ data: { type: "level", rms } }); }
+}
 
 const globals = globalThis as Record<string, unknown>;
 let restore: (() => void) | undefined;
@@ -52,6 +61,8 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		nextRead: delayedRead,
 		nextWrite: undefined as Promise<Response> | undefined,
 		nextMic: undefined as Promise<{ getTracks: () => { stop: () => void }[] }> | undefined,
+		nextToken: undefined as Promise<Response> | undefined,
+		tokenRequests: 0,
 		readFails: false,
 		reads: 0,
 		active: false,
@@ -61,6 +72,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		claimed: undefined as ((text: string) => void) | undefined,
 	};
 	Socket.all = [];
+	Worklet.all = [];
 	const previous = new Map<string, PropertyDescriptor | undefined>();
 	for (const [key, value] of Object.entries({
 		React, window: dom.window, document: dom.document, CustomEvent: dom.window.CustomEvent,
@@ -72,7 +84,11 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string, init?: RequestInit) => {
-			if (url === "/api/stt/token") return Response.json({ token: "test-token" });
+			if (url === "/api/stt/token") {
+				state.tokenRequests++;
+				if (state.nextToken) { const response = state.nextToken; state.nextToken = undefined; return response; }
+				return Response.json({ token: "test-token" });
+			}
 			if (url === "/api/settings") {
 				state.reads++;
 				if (state.nextRead) { const response = state.nextRead; state.nextRead = undefined; return response; }
@@ -373,4 +389,127 @@ test("microphone permission resolving after unmount immediately stops the late s
 	assert.equal(f.state.stops, 1);
 	assert.equal(Socket.all.length, 0);
 	assert.equal(isDictationActive(), false);
+});
+
+test("audio buffers before token and handshake readiness, keeps the newest 256 frames, then streams binary PCM", async () => {
+	const f = await fixture();
+	const token = deferred<Response>(); f.state.nextToken = token.promise;
+	await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	assert.equal(Socket.all.length, 0, "capture may run while the warm token is still pending");
+	const worklet = Worklet.all[0]!;
+	const frames = Array.from({ length: 258 }, (_, i) => new Uint16Array([i]).buffer);
+	for (const frame of frames) worklet.audio(frame);
+	worklet.level(0.12);
+	assert.equal(f.dictation.levelRef.current, 0.12);
+	await act(async () => { token.resolve(Response.json({ token: "warm-token" })); });
+	const socket = Socket.all[0]!;
+	assert.equal(socket.url, "wss://api.deepgram.com/v1/listen?model=nova-3&encoding=linear16&sample_rate=16000&channels=1&smart_format=true&punctuate=true&endpointing=300&language=pl");
+	assert.deepEqual(socket.protocols, ["bearer", "warm-token"]);
+	assert.deepEqual(socket.sent, []);
+	await act(async () => { socket.open(); });
+	assert.deepEqual(socket.sent, frames.slice(2));
+	const live = new Int16Array([100, -100]).buffer;
+	worklet.audio(live);
+	assert.equal(socket.sent.at(-1), live);
+});
+
+test("reconnect mints a fresh token once and flushes audio captured during the gap", async () => {
+	const f = await fixture(); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	const first = Socket.all[0]!;
+	await act(async () => { first.open(); first.final("before"); });
+	const requests = f.state.tokenRequests;
+	const token = deferred<Response>(); f.state.nextToken = token.promise;
+	await act(async () => { first.end(1006); });
+	assert.equal(f.state.tokenRequests, requests + 1);
+	const frame = new Int16Array([7]).buffer;
+	Worklet.all[0]!.audio(frame);
+	await act(async () => { token.resolve(Response.json({ token: "fresh-reconnect-token" })); });
+	const second = Socket.all[1]!;
+	assert.equal(second.url, first.url);
+	assert.deepEqual(second.protocols, ["bearer", "fresh-reconnect-token"]);
+	await act(async () => { second.open(); second.final("after"); });
+	assert.deepEqual(second.sent, [frame]);
+	await act(async () => { second.end(1011); });
+	assert.equal(Socket.all.length, 2, "only one reconnect is allowed");
+	assert.equal(f.dictation.error, "Deepgram connection lost (1011)");
+	assert.equal(f.dictation.phase, "idle");
+	assert.deepEqual(f.state.appends, ["before after"]);
+});
+
+test("a reconnect authentication failure ends the run explicitly and retains buffered finals", async () => {
+	const f = await fixture(); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	const socket = Socket.all[0]!;
+	await act(async () => { socket.open(); socket.final("retained words"); });
+	f.state.nextToken = Promise.resolve(Response.json({ message: "revoked" }, { status: 502 }));
+	await act(async () => { socket.end(1006); });
+	assert.equal(f.dictation.error, "Deepgram reconnect failed");
+	assert.equal(f.dictation.phase, "idle");
+	assert.equal(Socket.all.length, 1);
+	assert.deepEqual(f.state.appends, ["retained words"]);
+});
+
+test("stop ends capture before CloseStream, ignores non-final events, and includes final speech once", async () => {
+	const f = await fixture(); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	const socket = Socket.all[0]!; const worklet = Worklet.all[0]!;
+	await act(async () => {
+		socket.open(); socket.final("first");
+		for (const data of ["not json", JSON.stringify({ type: "Metadata" }), JSON.stringify({ type: "Results", is_final: false, channel: { alternatives: [{ transcript: "interim" }] } })]) {
+			socket.dispatchEvent(Object.assign(new Event("message"), { data }));
+		}
+	});
+	let finished = false; let done!: Promise<void>;
+	const send = socket.send.bind(socket);
+	socket.send = (data) => {
+		assert.equal(f.state.stops, 1);
+		assert.equal(worklet.disconnected, true);
+		send(data);
+	};
+	await act(async () => { done = f.dictation.finish().then(() => { finished = true; }); });
+	assert.equal(socket.sent.at(-1), '{"type":"CloseStream"}');
+	assert.equal(finished, false); assert.deepEqual(f.state.appends, []);
+	await act(async () => { socket.final("last words"); socket.end(); await done; });
+	assert.deepEqual(f.state.appends, ["first last words"]);
+	await act(async () => { socket.final("late words"); socket.end(); });
+	assert.deepEqual(f.state.appends, ["first last words"]);
+});
+
+test("stop retains its three-second finalization safety net when Deepgram never closes", async (t) => {
+	const f = await fixture(); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	const socket = Socket.all[0]!;
+	await act(async () => { socket.open(); socket.final("buffered"); });
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	let finished = false; let done!: Promise<void>;
+	await act(async () => { done = f.dictation.finish().then(() => { finished = true; }); });
+	await act(async () => { t.mock.timers.tick(2999); });
+	assert.equal(finished, false);
+	await act(async () => { socket.final("tail"); t.mock.timers.tick(1); await done; });
+	assert.equal(finished, true);
+	assert.equal(socket.readyState, 3);
+	assert.deepEqual(f.state.appends, ["buffered tail"]);
+});
+
+test("cancel invalidates a pending reconnect and its audio before a later recording starts", async () => {
+	const f = await fixture(); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	const first = Socket.all[0]!;
+	await act(async () => { first.open(); first.final("discard"); });
+	const token = deferred<Response>(); f.state.nextToken = token.promise;
+	await act(async () => { first.end(1006); });
+	const oldWorklet = Worklet.all[0]!;
+	oldWorklet.audio(new Int16Array([1]).buffer);
+	await act(async () => { f.dictation.cancel(); f.dictation.toggle(); });
+	assert.equal(Socket.all.length, 2);
+	await act(async () => { token.resolve(Response.json({ token: "obsolete-token" })); first.final("late"); });
+	assert.equal(Socket.all.length, 2);
+	const second = Socket.all[1]!;
+	await act(async () => { second.open(); });
+	oldWorklet.audio(new Int16Array([2]).buffer);
+	assert.deepEqual(second.sent, []);
+	await act(async () => { second.final("new run"); second.end(); });
+	assert.deepEqual(f.state.appends, ["new run"]);
 });
