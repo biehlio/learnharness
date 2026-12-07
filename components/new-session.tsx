@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation";
 import { SurfaceRegion, usePageSurfaceBoundary, useSurfaceChromeStyle } from "./plugin-surfaces";
 import { SHOW_STARTING_CHOICES } from "./starting-flow-navigation";
+import { useStartingDraft, type DraftPick } from "./starting-draft";
 import { Composer } from "@/components/composer";
 import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
 import { useFieldCycle } from "@/components/field-cycle";
@@ -19,9 +20,7 @@ import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { SessionStarter } from "@/components/start-session";
 import type { GraphSnapshot } from "@/src/core";
 
-/** The draft's pick set (owner round 10): the SAME shape the home pick
- *  bar lifts — resolved nodes as the learner SAW them at pick time. */
-export type DraftPick = { id: string; name: string; statement: string };
+export type { DraftPick } from "./starting-draft";
 
 /** Home and /chat/new share this sessionless starting flow. */
 const DOCK = "mx-auto w-full max-w-[46rem] px-4";
@@ -29,7 +28,7 @@ const DOCK = "mx-auto w-full max-w-[46rem] px-4";
 /**
  * Create, safely hand over the full opening text, then return a short
  * /chat/<id> target. Storage/creation failures leave the caller's draft
- * intact. A per-composer starter reuses an already-created session on an
+ * intact. The shared draft's starter reuses an already-created session on an
  * unchanged retry. The server stamps settings at birth; no settings PUT.
  */
 export async function startDraftSession(
@@ -237,29 +236,10 @@ export function NewSession({ initialConfigured, mode: initialMode = null }: { in
 	useEffect(() => { setMode(initialMode); }, [initialMode]);
 	const router = useRouter();
 	const pathname = usePathname();
-	const [text, setText] = useState("");
-	/* The draft MIRROR ("nothing gets lost" round, 2026-10-01): the shell's
-	 * finish-first send calls THIS send after the dictation flush — which
-	 * landed via setState and may not have re-rendered yet. The send reads
-	 * the mirror; every write keeps it current. */
-	const textRef = useRef("");
-	const applyText = (v: string) => {
-		textRef.current = v;
-		setText(v);
-	};
-	const [busy, setBusy] = useState(false);
-	const startingRef = useRef(false);
-	const starterRef = useRef(new SessionStarter());
+	const { text, textRef, applyText, picks, picksRef, applyPicks, busy, setBusy, startingRef, starterRef } = useStartingDraft();
 	const [startError, setStartError] = useState(false);
-	// THE PICK BAR (owner round 10): the draft's lifted pick set + the
-	// snapshot the standalone chain-table picker reads. Lazy — the graph
-	// is fetched on FIRST open only, then reused.
-	const [picks, setPicks] = useState<DraftPick[]>([]);
-	const picksRef = useRef<DraftPick[]>([]);
-	const applyPicks = (next: DraftPick[]) => {
-		picksRef.current = next;
-		setPicks(next);
-	};
+	// Picker presentation and its lazy snapshot belong to this visit, not
+	// the shared unfinished text and resolved selection.
 	const [pickerOpen, setPickerOpen] = useState(false);
 	const pickerRequestedRef = useRef(false);
 	const backToChoices = useCallback(() => {
@@ -330,15 +310,21 @@ export function NewSession({ initialConfigured, mode: initialMode = null }: { in
 		void startDraftSession(draft, fetch, mode === "practice" ? "practice" : undefined, picksRef.current,
 			starterRef.current, JSON.stringify(catalog?.slots.strong))
 			.then((target) => {
-				if (target) router.push(target);
-				else { startingRef.current = false; setBusy(false); }
+				if (target) {
+					router.push(target);
+					applyText("");
+					applyPicks([]);
+					starterRef.current = new SessionStarter();
+				}
+				startingRef.current = false;
+				setBusy(false);
 			})
 			.catch(() => {
 				startingRef.current = false;
 				setBusy(false);
 				setStartError(true);
 			});
-	}, [router, configured, zeroKeys, catalog, mode]);
+	}, [router, configured, zeroKeys, catalog, mode, applyText, applyPicks, textRef, picksRef, starterRef, startingRef, setBusy]);
 
 	return (
 		<>

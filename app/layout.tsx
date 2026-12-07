@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { AppShell, SidebarProvider } from "@/components/sidebar";
+import { StartingDraftProvider } from "@/components/starting-draft";
 import { ActivityProvider } from "@/components/activity-dock";
 import { ServerEventsProvider } from "@/components/server-events";
 import { WebAppWorker } from "@/components/web-app-worker";
@@ -46,7 +47,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					<AppearanceProvider initialAppearance={appearance} initialTheme={theme}>
 						<SidebarProvider>
 							<ActivityProvider>
-								<AppShell>{children}</AppShell>
+								<StartingDraftProvider>
+									<AppShell>{children}</AppShell>
+								</StartingDraftProvider>
 							</ActivityProvider>
 						</SidebarProvider>
 					</AppearanceProvider>
