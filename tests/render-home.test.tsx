@@ -6,6 +6,7 @@ import { it } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { parseHTML } from "linkedom";
+import { StartingDraftProvider } from "../components/starting-draft.tsx";
 import { Home } from "../components/home.tsx";
 import { ServerEventsProvider } from "../components/server-events.tsx";
 import { renderWithInteractionLayers } from "./interaction-layer-render.tsx";
@@ -15,7 +16,7 @@ it("home offers the approved choices without a selected mode or composer", () =>
 	const html = renderWithInteractionLayers(
 		<AppRouterContext.Provider value={router}><PathnameContext.Provider value="/">
 			<ServerEventsProvider connect={() => ({ close() {}, onOpen() {}, onEvent() {} })}>
-				<Home initialConfigured />
+				<StartingDraftProvider><Home initialConfigured /></StartingDraftProvider>
 			</ServerEventsProvider>
 		</PathnameContext.Provider></AppRouterContext.Provider>,
 	);

@@ -3,6 +3,7 @@ import React, { act, type ReactNode } from "react";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
+import { StartingDraftProvider } from "../components/starting-draft.tsx";
 import { Home } from "../components/home.tsx";
 import { Knowledge } from "../components/knowledge.tsx";
 import { DraftShell, NewSession } from "../components/new-session.tsx";
@@ -48,11 +49,11 @@ async function withPage(page: Page, run: (f: {
 	let unregisterView!: () => void;
 	let viewCleanups = 0;
 	function Capture() { controller = useInteractionLayers(); return null; }
-	const wrap = (path = page.path, hidden = false) => <PathnameContext.Provider value={path}><SettingsDialogProvider>
+	const wrap = (path = page.path, hidden = false) => <PathnameContext.Provider value={path}><SettingsDialogProvider><StartingDraftProvider>
 		<Capture /><aside data-page-sidebar=""><button>Fixture sidebar</button></aside>
 		<main data-page-main="" className="relative isolate"><React.Activity mode={hidden ? "hidden" : "visible"}>{page.node}</React.Activity></main>
 		<PluginWidgets />
-	</SettingsDialogProvider></PathnameContext.Provider>;
+	</StartingDraftProvider></SettingsDialogProvider></PathnameContext.Provider>;
 	const observerDescriptor = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
 	Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, writable: true, value: class {
 		observe() {} unobserve() {} disconnect() {}
