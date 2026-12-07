@@ -2001,7 +2001,7 @@ export function Chat({
 													case "reasoning":
 														return (
 															<Reasoning key={pi} isStreaming={streamingMarkdown} className="mb-2">
-																<ReasoningTrigger />
+																<ReasoningTrigger showActivity={false} />
 																<ReasoningContent>{part.text ?? ""}</ReasoningContent>
 															</Reasoning>
 														);

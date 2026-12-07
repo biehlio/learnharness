@@ -28,8 +28,9 @@ after(() => { process.env = savedEnv; rmSync(scratch, { recursive: true, force: 
 const quiz = { question: "Which planet is nearest the Sun?", options: [{ label: "Mercury" }, { label: "Venus" }], correctAnswer: "Mercury", explanation: "Mercury is innermost.", type: "check", nodeId: "planet-order" };
 const outcome = (value: string) => fauxToolCall("response_outcome", { outcome: value });
 const model = { provider: "openrouter", id: "z-ai/glm-5.3-flash" };
+const syntheticPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP8z8DwHwAFBQIAgJbjwgAAAABJRU5ErkJggg==";
 
-function lesson(steps: FauxResponseStep[], kind?: "practice", pluginContributions?: AgentBuildOptions["pluginContributions"]) {
+function lesson(steps: FauxResponseStep[], kind?: "practice", pluginContributions?: AgentBuildOptions["pluginContributions"], engineModelId?: string) {
 	const chat = chatStore.createChat("Outcome fixture", kind);
 	chatStore.saveSettings(chat.id, { model });
 	if (kind !== "practice") chatStore.saveMessages(chat.id, [
@@ -40,7 +41,7 @@ function lesson(steps: FauxResponseStep[], kind?: "practice", pluginContribution
 	const faux = createFauxCore({});
 	let requests = 0;
 	faux.setResponses(steps.map(step => async (...args) => { requests++; return typeof step === "function" ? step(...args) : step; }));
-	const engine: PiEngine = { model: faux.getModel(), streamFn: faux.streamSimple };
+	const engine: PiEngine = { model: { ...faux.getModel(), ...(engineModelId ? { id: engineModelId } : {}) }, streamFn: faux.streamSimple };
 	const factory: Parameters<typeof handleChatRequest>[1] = opts => kind === "practice"
 		? createPracticeAgent({ chatId: chat.id, chatStore }, { engine, messages: opts.messages })
 		: createTeacherAgent({ chatId: chat.id, chatStore, jobStore, spawn() {} }, { engine, messages: opts.messages, chatId: chat.id, pluginContributions });
@@ -50,6 +51,7 @@ function lesson(steps: FauxResponseStep[], kind?: "practice", pluginContribution
 		if (url === "/api/settings") return Response.json({});
 		if (url === `/api/chats/${chat.id}`) return Response.json({ ...chatStore.getChat(chat.id), turnInFlight: !!runningTurn(chat.id) });
 		if (url === `/api/chats/${chat.id}/side-chats`) return Response.json({ threads: [] });
+		if (url.startsWith(`/api/chats/${chat.id}/images/`)) return Response.json({ mimeType: "image/png", data: syntheticPng, width: 1, height: 1 });
 		if (url === `/api/jobs?chatId=${chat.id}`) return Response.json({ jobs: [], turnInFlight: !!runningTurn(chat.id) });
 		if (url === "/api/chat") return handleChatRequest(new Request("http://fixture/api/chat", init), factory);
 		if (url === `/api/chats/${chat.id}/stream`) return runningTurn(chat.id) ? new Response(runningTurn(chat.id)!.subscribe()) : settledTurnResponse();
@@ -176,6 +178,45 @@ async function sendEditor(rendered: Awaited<ReturnType<typeof mount>>, text: str
 }
 
 for (const value of ["await-input", "complete"] as const) {
+	test(`outcome-only ${value} after plan acceptance survives reload as manual fallback, never an automatic repair`, async t => {
+		const fixture = lesson([
+			fauxAssistantMessage([fauxText("Here is the approach."), fauxToolCall("plan_init", { mermaid: "graph TD\nplanet-order[Planet order]" }), fauxToolCall("ask_user_question", { question: "Start this plan?", options: [{ label: "Yes" }, { label: "Revise" }] }, { id: "plan-confirm" }), outcome("await-input")], { stopReason: "toolUse" }),
+			fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
+			fauxAssistantMessage([fauxText("The deliberately requested first teaching step."), outcome("await-input")], { stopReason: "toolUse" }),
+		]);
+		const session = fixture.session();
+		assert.equal(await session.send({ type: "text", text: "Plan the lesson" }), true);
+		const options = normalizeOptions([{ label: "Yes" }, { label: "Revise" }]);
+		const answer = buildAnswer({ id: "plan-confirm", kind: "ask", question: "Start this plan?", mode: "single-select", options, correctIndices: [], createdAt: new Date().toISOString() }, { values: [options[0]!.value] });
+		assert.equal(await session.send({ type: "answer", toolCallId: "plan-confirm", answer }), true);
+		assert.equal(session.getState().status, "ready");
+		assert.equal(session.getState().error, null);
+		assert.equal(SessionModel.needsContinuation(session.getState().nativeMessages), false);
+		assert.equal(fixture.requests(), 2, "incomplete handoff must not trigger model repair");
+		const record = chatStore.getChat(fixture.chat.id)!;
+		assert.ok(record.messages.some(message => message.role === "custom" && message.customType === "plan-block"));
+		assert.ok(record.messages.some(message => message.role === "toolResult" && message.toolName === "ask_user_question"));
+		assert.ok(record.messages.some(message => message.role === "toolResult" && message.toolName === "response_outcome" && !message.isError && (message.details as { outcome?: string })?.outcome === value), "preserve the native declaration and successful acknowledgment");
+		let rendered = await mount(fixture);
+		t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+		try {
+			assert.match(rendered.document.body.textContent!, /Continue when ready/);
+			assert.ok(continueButton(rendered.document), "answered plan and empty terminal metadata cannot strand the learner");
+			assert.doesNotMatch(rendered.document.body.textContent!, /Continuing in/);
+			await act(async () => { t.mock.timers.tick(60_000); });
+			assert.equal(fixture.requests(), 2);
+			await rendered.close();
+			rendered = await mount(fixture);
+			assert.match(rendered.document.body.textContent!, /Continue when ready/);
+			assert.equal(fixture.requests(), 2, "reload must not advance");
+			await rendered.click(continueButton(rendered.document)!);
+			await until(() => rendered.document.body.textContent?.includes("The deliberately requested first teaching step.") === true && !continueButton(rendered.document), "server admits exactly one explicit fallback continuation");
+			assert.equal(fixture.requests(), 3);
+		} finally { t.mock.timers.reset(); await rendered.close(); }
+	});
+}
+
+for (const value of ["await-input", "complete"] as const) {
 	test(`${value} persists a stop, refuses bypass, and a learner message can reopen teaching`, async () => {
 		const fixture = lesson([
 			fauxAssistantMessage([fauxText("Your choice."), outcome(value)], { stopReason: "toolUse" }),
@@ -193,6 +234,113 @@ for (const value of ["await-input", "complete"] as const) {
 			await until(() => !!continueButton(rendered.document), "new response after learner follow-up");
 			assert.match(rendered.document.body.textContent ?? "", /Teaching resumes/);
 			assert.equal(fixture.requests(), 2);
+		} finally { await rendered.close(); }
+	});
+}
+
+for (const value of ["await-input", "complete"] as const) {
+	for (const material of ["prose before read", "delivered output tool", "displayed plan", "shown image", "read trace only", "dispatch acknowledgment only"] as const) {
+		test(`${value} validates the whole reply: ${material}`, async () => {
+			const file = path.join(scratch, material === "shown image" ? "synthetic.png" : "synthetic.txt");
+			writeFileSync(file, material === "shown image" ? Buffer.from(syntheticPng, "base64") : "Synthetic technical trace only.");
+			const tool = material === "delivered output tool" ? fauxToolCall("send_to_user", { message: "Delivered explanation from an earlier model step." })
+				: material === "displayed plan" ? fauxToolCall("plan_init", { mermaid: "graph TD\nplanet-order[Planet order]" })
+				: material === "shown image" ? fauxToolCall("show_image", { path: file, caption: "Synthetic learner material" })
+				: material === "dispatch acknowledgment only" ? fauxToolCall("research", { question: "Synthetic undispatched research" })
+				: fauxToolCall("read", { path: file });
+			const fixture = lesson([
+				fauxAssistantMessage([fauxToolCall("quiz", quiz, { id: "question" })], { stopReason: "toolUse" }),
+				fauxAssistantMessage([...(material === "prose before read" ? [fauxText("Please choose what to examine next.")] : []), tool], { stopReason: "toolUse" }),
+				fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
+			], undefined, undefined, material === "delivered output tool" ? "claude-scripted" : undefined);
+			await answerQuestion(fixture);
+			assert.equal(fixture.requests(), 3, "ordinary tool work and the terminal declaration share one application reply");
+			const record = chatStore.getChat(fixture.chat.id)!;
+			assert.ok(record.messages.some(message => message.role === "toolResult" && message.toolCallId === tool.id && !message.isError), "the actual intermediate tool succeeded");
+			const responseId = record.messages.findLast(message => message.role === "assistant")!.id;
+			const meaningful = !["read trace only", "dispatch acknowledgment only"].includes(material);
+			const rendered = await mount(fixture);
+			try {
+				if (material === "prose before read") assert.match(rendered.document.body.textContent!, /Please choose what to examine next/);
+				if (material === "delivered output tool") assert.match(rendered.document.body.textContent!, /Delivered explanation from an earlier model step/);
+				if (material === "displayed plan") assert.ok(rendered.document.querySelector('[data-testid="plan-block-full"]'));
+				if (material === "shown image") await until(() => !!rendered.document.querySelector('[data-testid="image-card"]'), "shown image renders");
+				assert.equal(!!continueButton(rendered.document), !meaningful, "only learner material, not technical traces or start ACKs, can justify a terminal stop");
+				if (meaningful) {
+					const bypass = await fixture.fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: fixture.chat.id, input: { type: "learn-continue", responseId } }) });
+					assert.equal(bypass.status, 400, "the server preserves the same visible terminal stop");
+				}
+				assert.equal(fixture.requests(), 3);
+			} finally { await rendered.close(); }
+		});
+	}
+
+	test(`a new learner input cannot borrow an earlier reply's prose for ${value}`, async t => {
+		const fixture = lesson([
+			fauxAssistantMessage([fauxText("Earlier learner-visible reply."), outcome("await-input")], { stopReason: "toolUse" }),
+			fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
+			fauxAssistantMessage([fauxText("Deliberate continuation."), outcome("complete")], { stopReason: "toolUse" }),
+		]);
+		await fixture.session().send({ type: "text", text: "First input" });
+		const rendered = await mount(fixture);
+		t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+		try {
+			await sendEditor(rendered, "A new input starts a new reply");
+			await until(() => !!continueButton(rendered.document), "new invisible terminal reply falls back manually");
+			assert.match(rendered.document.body.textContent!, /Continue when ready/);
+			assert.doesNotMatch(rendered.document.body.textContent!, /Continuing in/);
+			await act(async () => { t.mock.timers.tick(60_000); });
+			assert.equal(fixture.requests(), 2, "fresh incomplete output must not schedule inference");
+			await rendered.click(continueButton(rendered.document)!);
+			await until(() => rendered.document.body.textContent?.includes("Deliberate continuation.") === true && !continueButton(rendered.document), "fresh manual fallback admitted");
+			assert.equal(fixture.requests(), 3);
+		} finally { t.mock.timers.reset(); await rendered.close(); }
+	});
+
+	for (const delivery of ["material", "abort status", "failed artifact"] as const) test(`${value} counts only a newly delivered artifact at the automatic input boundary (${delivery})`, async () => {
+		const { buildSubagentSteer, buildAbortSteer } = await import("../src/core/contracts/jobs.ts");
+		const job = { id: "synthetic-visual", kind: "visual" as const, toolCallId: "synthetic-visual-call" };
+		const fixture = lesson([
+			fauxAssistantMessage([fauxText("An older reply cannot authorize a new stop."), outcome("await-input")], { stopReason: "toolUse" }),
+			fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
+			fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
+		]);
+		const session = fixture.session();
+		await session.send({ type: "text", text: "First input" });
+		const record = chatStore.getChat(fixture.chat.id)!;
+		const marker = delivery === "abort status" ? buildAbortSteer(job) : buildSubagentSteer(job, { svg: delivery === "material" ? '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><circle cx="15" cy="15" r="10"/></svg>' : "", notes: "Synthetic job result" });
+		chatStore.saveMessages(fixture.chat.id, [...record.messages, marker]);
+		assert.equal(await fixture.session().send({ type: "continue" }), true);
+		assert.equal(fixture.requests(), 2);
+		const responseId = chatStore.getChat(fixture.chat.id)!.messages.findLast(message => message.role === "assistant")!.id;
+		const rendered = await mount(fixture);
+		try {
+			assert.equal(!!continueButton(rendered.document), delivery !== "material", "actual delivered artifact counts, never arbitrary marker text or older prose");
+			if (delivery === "material") {
+				assert.ok(rendered.document.querySelector('[data-testid="visual-card"]'));
+				const bypass = await fixture.fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: fixture.chat.id, input: { type: "learn-continue", responseId } }) });
+				assert.equal(bypass.status, 400);
+				await sendEditor(rendered, "A new input cannot borrow the earlier artifact");
+				await until(() => !!continueButton(rendered.document), "older delivered artifact is outside the new reply");
+				assert.match(rendered.document.body.textContent!, /Continue when ready/);
+			}
+			assert.equal(fixture.requests(), delivery === "material" ? 3 : 2);
+		} finally { await rendered.close(); }
+	});
+}
+
+for (const value of ["await-input", "complete"] as const) for (const tool of ["quiz", "ask_user_question"] as const) {
+	test(`${value} with only a pending ${tool} cannot expose the empty-reply fallback`, async () => {
+		const fixture = lesson([fauxAssistantMessage([fauxToolCall(tool, tool === "quiz" ? quiz : { question: "Accept this direction?" }, { id: "question" }), outcome(value)], { stopReason: "toolUse" })]);
+		await fixture.session().send({ type: "text", text: "Explain" });
+		const responseId = chatStore.getChat(fixture.chat.id)!.messages.findLast(message => message.role === "assistant")!.id;
+		const rendered = await mount(fixture);
+		try {
+			assert.equal(continueButton(rendered.document), undefined);
+			assert.match(rendered.document.body.textContent!, tool === "quiz" ? /Check your understanding/ : /Accept this direction/);
+			const bypass = await fixture.fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: fixture.chat.id, input: { type: "learn-continue", responseId } }) });
+			assert.equal(bypass.status, 400);
+			assert.equal(fixture.requests(), 1);
 		} finally { await rendered.close(); }
 	});
 }
@@ -296,12 +444,12 @@ for (const stopReason of ["pending", "deferred"] as const) {
 	});
 }
 
-test("unresolved plugin questions, including unreadable saved occurrences, override outcome permission", async () => {
+for (const value of ["continue", "await-input", "complete"] as const) test(`unresolved plugin questions, including unreadable saved occurrences, override ${value} permission`, async () => {
 	const { Type } = await import("typebox");
 	const { preparePluginQuestionType } = await import("../src/core/plugin-questions.ts");
 	const { pendingPluginQuestionOf } = await import("../src/core/native-messages.ts");
 	const definition = preparePluginQuestionType({ id: "code", label: "Code answer", contractVersion: 1, showThinking: false, questionSchema: Type.Object({}), answerSchema: Type.String(), probe: { toolName: "plugin_code", description: "Pose a code question." } });
-	const fixture = lesson([fauxAssistantMessage([fauxText("Consider this code."), fauxToolCall("plugin_code", { question: "Write a value.", payload: {} }), outcome("continue")], { stopReason: "toolUse" })], undefined,
+	const fixture = lesson([fauxAssistantMessage([fauxToolCall("plugin_code", { question: "Write a value.", payload: {} }), outcome(value)], { stopReason: "toolUse" })], undefined,
 		() => ({ instructions: [], tools: [], questionTypes: [{ pluginId: "fixture", definition, variant: "probe", signal: new AbortController().signal, requireActive() {} }] }));
 	const session = fixture.session();
 	await session.send({ type: "text", text: "Explain" });

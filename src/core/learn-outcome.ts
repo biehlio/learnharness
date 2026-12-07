@@ -3,13 +3,16 @@ import { healEncodedArguments } from "./argument-heal.ts";
 import type { LhMessage } from "./native-messages.ts";
 import { readPluginQuestionMessageAnnotation } from "./plugin-questions.ts";
 import { activeProblemOf, hasUnresolvedQuestion, isSideQuestionMarker, nativeInputCause, needsContinuation, RESPONSE_OUTCOME_TOOL } from "./native-messages.ts";
+import { projectView, type LhViewPart } from "./view.ts";
+import { isSubagentFailure, type SubagentArtifactData, type ResearchResult, type PdfResult } from "./contracts/jobs.ts";
+import type { PluginBackgroundResult } from "./plugin-workers.ts";
 
 export { RESPONSE_OUTCOME_TOOL } from "./native-messages.ts";
 export type LearnResponseOutcome = "continue" | "await-input" | "complete";
 export const learnResponseOutcomeInputSchema = Type.Object({ outcome: Type.Union([Type.Literal("continue"), Type.Literal("await-input"), Type.Literal("complete")]) });
 export interface LearnResponseState {
 	responseId: string;
-	/** Missing/invalid metadata deliberately retains the manual fallback. */
+	/** Missing, invalid, or incomplete terminal metadata retains manual fallback. */
 	outcome?: LearnResponseOutcome;
 }
 
@@ -44,7 +47,55 @@ export function learnResponseState(record: readonly LhMessage[]): LearnResponseS
 		const declared = parseLearnResponseOutcome(call.arguments?.outcome);
 		if (result?.role === "toolResult" && !result.isError && declared && (result.details as { outcome?: unknown } | null)?.outcome === declared) outcome = declared;
 	}
+	// A syntactically valid hidden stop still needs a delivered handoff. Keep
+	// the native acknowledgment intact; incomplete replies use manual fallback,
+	// never a repair call or permission inferred from the wording of prose.
+	if ((outcome === "await-input" || outcome === "complete") && !replyHasLearnerMaterial(record)) outcome = undefined;
 	return { responseId: response.id, ...(outcome ? { outcome } : {}) };
+}
+
+function replyHasLearnerMaterial(record: readonly LhMessage[]): boolean {
+	// One application reply can span several model/tool steps. Only a new
+	// learner/automatic input fences it, not the latest assistant message.
+	const inputAt = record.findLastIndex((message, index) => {
+		const cause = nativeInputCause(message, record.slice(0, index));
+		return cause === "learner" || cause === "automatic";
+	});
+	// An automatic delivery may itself carry the new learner artifact. Include
+	// that marker, but never credit a learner's own input or an earlier reply.
+	const input = record[inputAt];
+	const reply = record.slice(input?.role === "custom" && input.customType === "subagent-steer" ? inputAt : inputAt + 1);
+	return projectView(reply).some(message => message.parts.some(part =>
+		(message.role === "assistant" || part.type !== "text") && isLearnerMaterial(part)));
+}
+
+/** Count delivered lesson material, not reasoning, raw tool traces, or job
+ * dispatch/status acknowledgments. Projection owns successful output calls
+ * and plan-block placement, so server admission agrees with the transcript. */
+function isLearnerMaterial(part: LhViewPart): boolean {
+	if (part.type === "text") return !!part.text?.trim();
+	if (part.type === "data-plan-block") return true;
+	if (part.type === "tool-show_image") return part.state === "output-available" && !part.result?.isError;
+	if (part.type !== "data-subagent-artifact") return false;
+	const artifact = part.data as SubagentArtifactData | undefined;
+	if (!artifact?.result || typeof artifact.result !== "object") return false;
+	switch (artifact.kind) {
+		case "visual": return "svg" in artifact.result && typeof artifact.result.svg === "string" && !!artifact.result.svg.trim();
+		case "demo": return "html" in artifact.result && typeof artifact.result.html === "string" && !!artifact.result.html.trim() && "title" in artifact.result && typeof artifact.result.title === "string";
+		case "research": {
+			const result = artifact.result as ResearchResult;
+			return typeof result.brief === "string" && !!result.brief.trim() && Array.isArray(result.sources) && !isSubagentFailure("research", result);
+		}
+		case "pdf": {
+			const result = artifact.result as PdfResult;
+			return typeof result.brief === "string" && !!result.brief.trim() && !isSubagentFailure("pdf", result);
+		}
+		case "plugin": {
+			const result = artifact.result as PluginBackgroundResult;
+			return result.outcome?.status === "succeeded" && typeof result.text === "string" && !!result.text.trim();
+		}
+		default: return false;
+	}
 }
 
 /** Historical initial plan presentations have a known decision even without
