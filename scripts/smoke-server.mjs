@@ -37,6 +37,7 @@ import * as http from "node:http";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SOURCE_STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -51,11 +52,6 @@ const BOOT_TIMEOUT_MS = 30_000;
 /** GET-only probes — the routes that exercised today's failure class. */
 const PROBES = ["/api/graph", "/api/models", "/api/settings", "/api/plugins"];
 
-if (!fs.existsSync(path.join(SOURCE_STANDALONE, "server.js"))) {
-	console.error("[smoke-server] .next/standalone/server.js missing — run next build first.");
-	process.exit(1);
-}
-
 /** A free TCP port (listen(0) → the kernel assigns one) — mirrors main.cjs. */
 function freePort() {
 	return new Promise((resolve, reject) => {
@@ -68,21 +64,31 @@ function freePort() {
 	});
 }
 
-/** One complete GET (status 0 = connection refused/failed). */
+/** One complete GET. Only a pre-connection refusal returns status 0. */
 function get(url) {
-	return new Promise((resolve) => {
+	return new Promise((resolve, reject) => {
+		let connected = false;
 		const req = http.get(url, (res) => {
+			connected = true;
 			let body = "";
 			res.setEncoding("utf8");
 			res.on("data", chunk => { body += chunk; });
-			res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
-			res.on("error", () => resolve({ status: 0, body: "" }));
+			res.on("end", () => {
+				if (!res.complete || !res.statusCode) reject(new Error(`GET ${url}: incomplete response`));
+				else resolve({ status: res.statusCode, body });
+			});
+			res.on("aborted", () => reject(new Error(`GET ${url}: response aborted`)));
+			res.on("error", reject);
 		});
-		req.on("error", () => resolve({ status: 0, body: "" }));
-		req.setTimeout(5000, () => {
-			req.destroy();
-			resolve({ status: 0, body: "" });
+		req.on("socket", socket => {
+			connected = !socket.connecting;
+			socket.once("connect", () => { connected = true; });
 		});
+		req.on("error", error => {
+			if (!connected && error.code === "ECONNREFUSED") resolve({ status: 0, body: "" });
+			else reject(error);
+		});
+		req.setTimeout(5000, () => req.destroy(new Error(`GET ${url}: timed out`)));
 	});
 }
 
@@ -92,7 +98,29 @@ function assertRenderedPage(body, marker, route) {
 	}
 }
 
+export async function getRenderedHome(url, hasExited = () => false) {
+	let boot = 0;
+	const deadline = Date.now() + BOOT_TIMEOUT_MS;
+	while (Date.now() < deadline) {
+		if (hasExited()) throw new Error(`server exited before answering on ${url}`);
+		const response = await get(url);
+		boot = response.status;
+		// Only a pre-connection ECONNREFUSED can reach this loop as status 0.
+		// Accepted cold requests must fail on any HTTP or transport error.
+		if (boot !== 0 && boot !== 200) throw new Error(`cold GET / → ${boot} (expected 200)`);
+		if (boot === 200) {
+			assertRenderedPage(response.body, 'data-testid="new-session"', "cold GET /");
+			return;
+		}
+		await new Promise((r) => setTimeout(r, POLL_MS));
+	}
+	throw new Error(`server never answered 200 on ${url} (last status: ${boot})`);
+}
+
 async function main() {
+	if (!fs.existsSync(path.join(SOURCE_STANDALONE, "server.js"))) {
+		throw new Error(".next/standalone/server.js missing — run next build first.");
+	}
 	// Optional source-free proof: run a copy outside the checkout, so missing
 	// dependencies cannot resolve upward into development node_modules.
 	if (ISOLATED_MODE) {
@@ -192,23 +220,8 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 
 	let failed = null;
 	try {
-		// 1) Boot: poll GET / until 200 (or timeout / early exit).
-		let boot = 0;
-		const deadline = Date.now() + BOOT_TIMEOUT_MS;
-		while (Date.now() < deadline) {
-			if (exited) throw new Error(`server exited before answering on ${url}`);
-			const response = await get(url);
-			boot = response.status;
-			// Retry only connection failures. A cold SSR 500 must not be hidden
-			// by the next request succeeding after module initialization settles.
-			if (boot !== 0 && boot !== 200) throw new Error(`cold GET / → ${boot} (expected 200)`);
-			if (boot === 200) {
-				assertRenderedPage(response.body, 'data-testid="new-session"', "cold GET /");
-				break;
-			}
-			await new Promise((r) => setTimeout(r, POLL_MS));
-		}
-		if (boot !== 200) throw new Error(`server never answered 200 on ${url} (last status: ${boot})`);
+		// 1) Boot: the first accepted connection must render successfully.
+		await getRenderedHome(url, () => exited);
 		console.log(`[smoke-server] boot ok: cold GET / → 200 (${url})`);
 		const chatResponse = await fetch(`${url}/chat/${ssrChatId}`, { signal: AbortSignal.timeout(30_000) });
 		const chatHtml = await chatResponse.text();
@@ -249,9 +262,11 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 	console.log(`[smoke-server] smoke passed — the packaged server boots and serves${ISOLATED_MODE ? " outside the source checkout" : ""}${BROWSER_MODE ? ", including live plugin UI" : ""}.`);
 }
 
-main().catch((err) => {
-	console.error(`[smoke-server] FAIL: ${err.message}`);
-	process.exitCode = 1;
-}).finally(() => {
-	if (isolatedRoot) fs.rmSync(isolatedRoot, { recursive: true, force: true });
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	main().catch((err) => {
+		console.error(`[smoke-server] FAIL: ${err.message}`);
+		process.exitCode = 1;
+	}).finally(() => {
+		if (isolatedRoot) fs.rmSync(isolatedRoot, { recursive: true, force: true });
+	});
+}
