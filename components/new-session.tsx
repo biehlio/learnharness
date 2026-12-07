@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SurfaceRegion, usePageSurfaceBoundary, useSurfaceChromeStyle } from "./plugin-surfaces";
-import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
+import { SHOW_STARTING_CHOICES } from "./starting-flow-navigation";
 import { Composer } from "@/components/composer";
 import { DictationBar, joinDictation, useDictation } from "@/components/dictation";
 import { useFieldCycle } from "@/components/field-cycle";
@@ -17,24 +17,13 @@ import { ChainTableOverlay } from "@/components/chain-table.tsx";
 import { ComposerActions, NodePickerControl } from "@/components/composer-actions";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { SessionStarter } from "@/components/start-session";
-import type { ChatSettings, GraphSnapshot } from "@/src/core";
+import type { GraphSnapshot } from "@/src/core";
 
 /** The draft's pick set (owner round 10): the SAME shape the home pick
  *  bar lifts — resolved nodes as the learner SAW them at pick time. */
 export type DraftPick = { id: string; name: string; statement: string };
 
-/**
- * The sessionless draft view at /chat/new (owner, 2026-09-13): "+ New
- * session" opens THIS, never a created record — a session comes to exist
- * only when the learner sends the first message, and that message becomes
- * the session's title (the exact create-then-redirect contract the home
- * composer established). Visually identical to a fresh chat: same header
- * (title + probe chip), the same empty state, the same composer blob +
- * stats dock. The draft's model control binds the strong slot (the
- * new-session default); the created session is stamped from it
- * server-side (per-session models, owner 2026-09-28).
- */
-
+/** Home and /chat/new share this sessionless starting flow. */
 const DOCK = "mx-auto w-full max-w-[46rem] px-4";
 
 /**
@@ -53,14 +42,12 @@ export async function startDraftSession(
 ): Promise<string | null> {
 	const t = text.trim();
 	if (!t) return null;
-	// THE PICKS RIDE THE CREATE (owner round 10): a practice draft seeded
-	// from the pick bar creates its session WITH the graph context — the
-	// same contract as the home screen's practice send (the marker with
-	// [id] name: statement lines, target validation's truth set).
 	return starter.start(
-		mode === "practice"
-			? { title: t, kind: "practice", ...(picks && picks.length > 0 ? { graphContext: { propositions: picks } } : {}) }
-			: { title: t },
+		{
+			title: t,
+			...(mode === "practice" ? { kind: "practice" as const } : {}),
+			...(picks && picks.length > 0 ? { graphContext: { propositions: picks } } : {}),
+		},
 		fetchLike,
 		settingsIdentity,
 	);
@@ -71,19 +58,7 @@ export async function startDraftSession(
 /* FINISH-FIRST SEND + RUN-END FOCUS live in the shell (it owns the
  * dictation instance); the truth of the text stays in the parent, whose
  * send reads a REF mirror — see NewSession below. */
-export function DraftShell({
-	busy,
-	text,
-	onChange,
-	onSend,
-	startError = false,
-	setupCta,
-	mode = "teach",
-	picks = [],
-	onOpenPicker,
-	onClearPicks,
-	overlay,
-}: {
+interface DraftShellProps {
 	busy: boolean;
 	text: string;
 	onChange: (v: string) => void;
@@ -92,7 +67,9 @@ export function DraftShell({
 	/** The practice draft (owner, 2026-10-04): ?mode=practice — the
 	 *  created session carries kind:"practice" and the copy changes
 	 *  (the practice agent opens; no probing). */
-	mode?: "teach" | "practice";
+	mode?: "teach" | "practice" | null;
+	onBack?: () => void;
+	onChooseMode?: (mode: "teach" | "practice") => void;
 	/** The first-run CTA (fix wave chunk B): the same "Set up your models"
 	 *  affordance home carries, rendered above the draft shell — passed by
 	 *  NewSession, which owns the configured state and the SetupDialog. */
@@ -110,11 +87,27 @@ export function DraftShell({
 	 *  the graph view (the overlay fills its column, never the sidebar).
 	 *  Passed as a node so the pick state stays in NewSession. */
 	overlay?: ReactNode;
-}) {
+}
+
+export function DraftShell({
+	busy,
+	text,
+	onChange,
+	onSend,
+	startError = false,
+	setupCta,
+	mode = "teach",
+	picks = [],
+	onOpenPicker,
+	onClearPicks,
+	overlay,
+	onBack,
+	onChooseMode,
+}: DraftShellProps) {
 	const controller = useOptionalInteractionLayers();
 	const pathname = usePathname();
 	const bodyRef = useRef<HTMLDivElement>(null);
-	const surfaceTarget = usePageSurfaceBoundary({ active: pathname === "/chat/new", viewKey: "/chat/new", bodyRef });
+	const surfaceTarget = usePageSurfaceBoundary({ active: pathname === "/" || pathname === "/chat/new", viewKey: pathname ?? "/chat/new", bodyRef });
 	const chromeStyle = useSurfaceChromeStyle(surfaceTarget);
 	// Voice dictation (STT wave, 2026-09-17): finals append at the end of the
 	// draft text (via the parent's onChange — the truth lives there); the
@@ -126,6 +119,7 @@ export function DraftShell({
 		[]);
 	useFieldCycle(cycleComposer);
 	const dictation = useDictation({
+		disabled: mode === null,
 		append: (t) => onChange(joinDictation(text, t)),
 	});
 	// A LIVE dictation keeps the composer sendable ("nothing gets lost"
@@ -157,13 +151,6 @@ export function DraftShell({
 		}
 	}, [dictation.active, controller]);
 	return (
-		/* CHROME-LESS CREATION SURFACE (owner round 11, 2026-10-05): the
-		 * drafts join home's register — no TopBar, no title (the serif title
-		 * always names a session; a draft has none). Home's proven pattern
-		 * verbatim: a drag mask first in the DOM, a floating reopen toggle
-		 * (the only pointer-events-auto spot), the empty state carrying the
-		 * orientation. The chain picker then owns the column top exactly
-		 * like the graph view's — no stacked bars. */
 		<div className="relative flex h-[var(--lh-app-height,100dvh)]">
 			{/* Window-drag strip — deliberately FIRST in the DOM (the mask
 			    law: no-drag subtraction resolves by DOM order, so every
@@ -171,56 +158,61 @@ export function DraftShell({
 			<div className="lh-drag absolute inset-x-0 top-0 h-13" aria-hidden="true" />
 			<div className="flex min-w-0 flex-1 flex-col">
 				<div ref={bodyRef} className="relative flex min-h-0 flex-1">
-					{/* The pointer-events pattern (953b22b): the sticky wrapper is
-					    pointer-events-none so nothing here blocks the empty-state
-					    area; the blob and the stats row re-enable it themselves. */}
-					<div className="pointer-events-none sticky bottom-0 mt-auto w-full" data-session-draft>
-						<Conversation className="h-full min-w-0 flex-1" initial="instant">
-							<ConversationContent className="min-h-full gap-0 p-0">
-								<ConversationEmptyState
-									title={mode === "practice" ? "New Practice session" : "New Learn session"}
-									description={
-										mode === "practice"
+					<div className="w-full overflow-y-auto px-0 pb-6 pt-16">
+						<main className={`${DOCK} flex min-h-full flex-col justify-center`} data-session-draft>
+							{mode === null ? (
+								<div className="space-y-6">
+									<h1 className="text-center text-xl font-medium">What would you like to do?</h1>
+									<div className="grid gap-3 sm:grid-cols-2">
+										{(["teach", "practice"] as const).map((choice) => (
+											<button key={choice} type="button" data-starting-mode={choice} disabled={busy}
+												onClick={() => onChooseMode?.(choice)}
+												className="rounded-xl border bg-card p-5 text-left transition-colors hover:border-muted-foreground/50 hover:bg-accent">
+												<span className="block text-base font-medium">{choice === "teach" ? "Learn" : "Practice"}</span>
+												<span className="mt-2 block text-sm text-muted-foreground">{choice === "teach" ? "Build understanding of a topic." : "Work through problems using what you know."}</span>
+											</button>
+										))}
+									</div>
+								</div>
+							) : (
+								<div>
+									<button type="button" onClick={onBack} disabled={busy} className="mb-4 min-h-11 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">Back</button>
+									<div className="mb-6 space-y-1 text-center">
+										<h1 className="text-xl font-medium">{mode === "practice" ? "New Practice session" : "New Learn session"}</h1>
+										<p className="text-sm text-muted-foreground">{mode === "practice"
 											? "Pick nodes from your knowledge graph, describe what you want to practice, or bring your own problem."
-											: "The teacher will open by probing what you already know."
-									}
-								/>
-							</ConversationContent>
-						</Conversation>
-						<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
-						<div className="bg-background pb-4">
-							<div className={DOCK}>
-								<ComposerActions
-									picker={(picks.length > 0 || mode === "practice") && (
-										<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />
-									)}
-									setup={setupCta}
-								/>
-								{startError && <p role="alert" className="pointer-events-auto mb-2 text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
-								<div data-attachment-composer="" className="pointer-events-auto overflow-hidden rounded-2xl border bg-card shadow-lg">
-									<Composer
-										busy={busy}
-										value={text}
-										onChange={onChange}
-										onSend={handleSend}
-										onStop={() => {}}
-										canSend={canSend}
-										inputRef={composerInputRef}
-										autoFocus
-										onEscape={dictation.active ? dictation.cancel : undefined}
-										// The opening question, same as the graph view's new-session
-										// input (owner refinement round, 2026-09-24) — no lesson has
-										// started yet, so the composer must not read like one is in
-										// flight.
-										placeholder={mode === "practice" ? "What do you want to practice?" : "What do you want to learn?"}
+											: "The teacher will open by probing what you already know."}</p>
+									</div>
+									<ComposerActions
+										picker={<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />}
+										setup={setupCta}
+									/>
+									{startError && <p role="alert" className="pointer-events-auto mb-2 text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
+									<div data-attachment-composer="" className="pointer-events-auto overflow-hidden rounded-2xl border bg-card shadow-lg">
+										<Composer
+											busy={busy}
+											value={text}
+											onChange={onChange}
+											onSend={handleSend}
+											onStop={() => {}}
+											canSend={canSend}
+											inputRef={composerInputRef}
+											autoFocus
+											onEscape={dictation.active ? dictation.cancel : undefined}
+											// The opening question, same as the graph view's new-session
+											// input (owner refinement round, 2026-09-24) — no lesson has
+											// started yet, so the composer must not read like one is in
+											// flight.
+											placeholder={mode === "practice" ? "What do you want to practice?" : "What do you want to learn?"}
+										/>
+									</div>
+									<StatsBar
+										dictationSlot={<DictationBar dictation={dictation} />}
+										turns={[]}
 									/>
 								</div>
-								<StatsBar
-									dictationSlot={<DictationBar dictation={dictation} />}
-									turns={[]}
-								/>
-							</div>
-						</div>
+							)}
+						</main>
 					</div>
 					<SurfaceRegion target={surfaceTarget}>
 						<div className="contents pointer-events-auto">{overlay}</div>
@@ -239,8 +231,12 @@ export function DraftShell({
 	);
 }
 
-export function NewSession({ initialConfigured, mode = "teach" }: { initialConfigured: boolean; mode?: "teach" | "practice" }) {
+export function NewSession({ initialConfigured, mode: initialMode = null }: { initialConfigured: boolean; mode?: "teach" | "practice" | null }) {
+	const [mode, setMode] = useState(initialMode);
+	// Search-param navigation can reuse this flow instead of remounting it.
+	useEffect(() => { setMode(initialMode); }, [initialMode]);
 	const router = useRouter();
+	const pathname = usePathname();
 	const [text, setText] = useState("");
 	/* The draft MIRROR ("nothing gets lost" round, 2026-10-01): the shell's
 	 * finish-first send calls THIS send after the dictation flush — which
@@ -265,8 +261,24 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 		setPicks(next);
 	};
 	const [pickerOpen, setPickerOpen] = useState(false);
+	const pickerRequestedRef = useRef(false);
+	const backToChoices = useCallback(() => {
+		setMode(null);
+		pickerRequestedRef.current = false;
+		setPickerOpen(false);
+	}, []);
+	useEffect(() => {
+		if (pathname !== "/" && pathname !== "/chat/new") return;
+		const showChoices = (event: Event) => {
+			event.preventDefault();
+			backToChoices();
+		};
+		window.addEventListener(SHOW_STARTING_CHOICES, showChoices);
+		return () => window.removeEventListener(SHOW_STARTING_CHOICES, showChoices);
+	}, [pathname, backToChoices]);
 	const [snapshot, setSnapshot] = useState<GraphSnapshot | null>(null);
 	const openPicker = () => {
+		pickerRequestedRef.current = true;
 		if (snapshot) {
 			setPickerOpen(true);
 			return;
@@ -275,7 +287,7 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 			.then((r) => r.json() as Promise<GraphSnapshot>)
 			.then((snap) => {
 				setSnapshot(snap);
-				setPickerOpen(true);
+				if (pickerRequestedRef.current) setPickerOpen(true);
 			})
 			.catch(() => {
 				/* an unreachable graph leaves the draft usable — pickless */
@@ -315,7 +327,7 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 		startingRef.current = true;
 		setBusy(true);
 		setStartError(false);
-		void startDraftSession(draft, fetch, mode === "practice" ? "practice" : undefined, mode === "practice" ? picksRef.current : undefined,
+		void startDraftSession(draft, fetch, mode === "practice" ? "practice" : undefined, picksRef.current,
 			starterRef.current, JSON.stringify(catalog?.slots.strong))
 			.then((target) => {
 				if (target) router.push(target);
@@ -337,6 +349,8 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 				onChange={applyText}
 				onSend={send}
 				mode={mode}
+				onBack={backToChoices}
+				onChooseMode={setMode}
 				picks={picks}
 				onOpenPicker={openPicker}
 				onClearPicks={() => applyPicks([])}

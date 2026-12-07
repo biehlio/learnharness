@@ -22,6 +22,7 @@
  * event first and can claim it with stopPropagation.
  */
 
+import { showStartingChoices } from "./starting-flow-navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { HostDialog } from "@/components/host-dialog";
 import { useOptionalInteractionLayers } from "@/components/interaction-layers";
@@ -123,7 +124,7 @@ export function KeyboardShortcuts() {
 			// ride the window event for the mounted surface to catch.
 			switch (action) {
 				case "new-session":
-					handlersRef.current.router.push("/chat/new");
+					if (!showStartingChoices()) handlersRef.current.router.push("/chat/new");
 					break;
 				case "open-settings":
 					// Settings-app wave: the dialog is the surface, the URL is

@@ -10,19 +10,22 @@ import { Home } from "../components/home.tsx";
 import { ServerEventsProvider } from "../components/server-events.tsx";
 import { renderWithInteractionLayers } from "./interaction-layer-render.tsx";
 
-it("home offers Learn and Practice with either knowledge rendering setting", () => {
+it("home offers the approved choices without a selected mode or composer", () => {
 	const router = { bfcacheId: "mode-labels", back() {}, forward() {}, refresh() {}, push() {}, replace() {}, async prefetch() {} };
-	for (const rendering of [true, false]) {
-		const html = renderWithInteractionLayers(
-			<AppRouterContext.Provider value={router}><PathnameContext.Provider value="/">
-				<ServerEventsProvider connect={() => ({ close() {}, onOpen() {}, onEvent() {} })}>
-					<Home initialConfigured rendering={rendering} />
-				</ServerEventsProvider>
-			</PathnameContext.Provider></AppRouterContext.Provider>,
-		);
-		const { document } = parseHTML(html);
-		const modes = [...document.querySelectorAll('[data-testid="home-mode-switch"] button')];
-		assert.deepEqual(modes.map(button => button.textContent), ["Learn", "Practice"]);
-		assert.ok(document.querySelector('[aria-label="What do you want to learn?"]'));
-	}
+	const html = renderWithInteractionLayers(
+		<AppRouterContext.Provider value={router}><PathnameContext.Provider value="/">
+			<ServerEventsProvider connect={() => ({ close() {}, onOpen() {}, onEvent() {} })}>
+				<Home initialConfigured />
+			</ServerEventsProvider>
+		</PathnameContext.Provider></AppRouterContext.Provider>,
+	);
+	const { document } = parseHTML(html);
+	assert.equal(document.querySelector("h1")?.textContent, "What would you like to do?");
+	const choices = [...document.querySelectorAll('[data-starting-mode]')];
+	assert.deepEqual(choices.map(button => button.textContent), [
+		"LearnBuild understanding of a topic.",
+		"PracticeWork through problems using what you know.",
+	]);
+	assert.equal(document.querySelector('[role="textbox"], [data-testid="home-mode-switch"]'), null);
+	assert.equal(document.querySelector('[aria-pressed="true"]'), null);
 });
