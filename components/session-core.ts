@@ -54,6 +54,7 @@ export interface SessionRecordSnapshot {
 	turnError?: string;
 	pluginQuestionAvailability?: PluginQuestionAvailability;
 	turnInFlight?: boolean;
+	compacting?: boolean;
 	turns?: TurnUsage[];
 	pricing?: SessionPricing;
 }
@@ -245,6 +246,8 @@ export interface SessionState {
 	activeMarkdownPartId: string | undefined;
 	nativeMessages: LhMessage[];
 	canonicalMessages: LhMessage[];
+	/** This mounted view observed a successful stream terminal and canonical settlement. */
+	finishedResponseId: string | undefined;
 	/** Server-read history only; optimistic bubbles are not delivery proof. */
 	hasConfirmedConversation: boolean;
 	/** Completed conversation usage; null after compaction or before first usage. */
@@ -341,6 +344,7 @@ export class SessionModel {
 	/** The in-flight assistant message's client id (see applyWireEvent). */
 	private streamingMessageId: string | null = null;
 	private statusValue: SessionStatus = "ready";
+	private finishedResponseId: string | undefined;
 	/** Presentation only; never changes admission, persistence or turn ownership. */
 	private evaluationOwner: AbortController | null = null;
 	/** Request/loop failures are transient; provider failures derive from messages. */
@@ -415,6 +419,7 @@ export class SessionModel {
 			activeMarkdownPartId: activeMarkdownPartId(activeMessage, view),
 			nativeMessages: messages,
 			canonicalMessages: this.base,
+			finishedResponseId: this.finishedResponseId,
 			hasConfirmedConversation: this.base.some(m => m.role === "user" || m.role === "assistant"),
 			contextTokens: measuredContextTokens(messages, this.incompleteUsageIds),
 			status: this.statusValue,
@@ -797,7 +802,10 @@ export class SessionModel {
 				if (sawDone) {
 					// Do not expose live annotations as canonical editor authority.
 					await this.reconcile();
-					if (this.consumeAbort === controller && this.statusValue !== "error") this.setStatus("ready");
+					if (this.consumeAbort === controller && this.statusValue !== "error") {
+						if (this.reconciliationValue === "ready" && !this.getState().error) this.finishedResponseId = learnResponseState(this.base)?.responseId;
+						this.setStatus("ready");
+					}
 					if (this.consumeAbort === controller && this.reconciliationValue === "ready") this.onReattachSettled?.();
 				}
 			}

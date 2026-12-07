@@ -114,6 +114,7 @@ import {
 } from "@/components/compaction-divider";
 import { CoverageRing } from "@/components/extraction-coverage";
 import { Button } from "@/components/ui/button";
+import { useLearnPacing } from "@/components/use-learn-pacing";
 import {
 	activeProblemOf,
 	learnResponseState,
@@ -312,8 +313,14 @@ export function Chat({
 	// (core/view.ts projectView); sends are ONE explicit input event each
 	// ({chatId, input} — the stash indirection died with the SDK), and the
 	// turn stream is the VERBATIM AgentEvent passthrough the server emits.
-	const { canonicalMessages, reconciliation, reconcile, pluginQuestionAvailability, pluginQuestionDraft, pluginProblemAvailability, pluginProblemDraft, dismissPluginQuestion, readRecord, readStats, messages, activeMarkdownPartId, nativeMessages, hasConfirmedConversation, contextTokens, send, continueIfOwed, steer, steerQueue, submitAnswer, dismissQuestion, dismissProblem, questionDraft, saveQuestionDraft, status, evaluating, error, stop, clearError, resumeStream, setReattachSettled } =
+	const { canonicalMessages, finishedResponseId, reconciliation, reconcile, pluginQuestionAvailability, pluginQuestionDraft, pluginProblemAvailability, pluginProblemDraft, dismissPluginQuestion, readRecord, readStats, messages, activeMarkdownPartId, nativeMessages, hasConfirmedConversation, contextTokens, send: sessionSend, continueIfOwed, steer, steerQueue, submitAnswer, dismissQuestion, dismissProblem, questionDraft, saveQuestionDraft, status, evaluating, error, stop, clearError, resumeStream, setReattachSettled } =
 		useChatSession({ chatId, initialMessages, initialError, initiallyInFlight });
+
+	const pacingControl = useRef({ deliberate() {}, pause() {}, cancel() {} });
+	const send = useCallback((...args: Parameters<typeof sessionSend>) => {
+		if (args[0].type !== "continue") pacingControl.current.deliberate();
+		return sessionSend(...args);
+	}, [sessionSend]);
 
 	const controller = useOptionalInteractionLayers();
 	const sessionFindScopeRef = useRef<HTMLDivElement | null>(null);
@@ -341,6 +348,7 @@ export function Chat({
 		const modelRevision = submissionModel.capture();
 		const attempt = submissionRunner.begin(target, pluginManager?.captureSubmissionInterceptors() ?? [], () => submissionMounted.current && submissionModel.isCurrent(modelRevision) && submissionLive.current.surfaceTarget === target.surfaceTarget && !!findSurfaceBoundary(target.surfaceTarget) && current());
 		if (!attempt) return false;
+		pacingControl.current.deliberate(); // Fence expiry before asynchronous submission preparation.
 		setPreparationError(undefined);
 		try {
 			const input = await attempt.finalize(async () => { await finishDictation(); return capture(); });
@@ -614,6 +622,7 @@ export function Chat({
 	const turnInFlightRef = useRef(turnInFlight);
 	turnInFlightRef.current = turnInFlight;
 	const attachToRunningTurn = useCallback(() => {
+		pacingControl.current.cancel();
 		setTurnInFlight(true);
 		void resumeStream();
 	}, [resumeStream]);
@@ -702,6 +711,7 @@ export function Chat({
 		setComposerDraftRevision((revision) => revision + 1);
 	}, []);
 	const recordComposerText = useCallback((v: string) => {
+		pacingControl.current.pause();
 		textRef.current = v; composerEditRevision.current++;
 	}, []);
 	// Saved slot completeness is live, but the session's selected route
@@ -1139,9 +1149,11 @@ export function Chat({
 	// recovers from it. Later compaction requires new input instead.
 	const retryable = !pluginOwnsDock && (status === "ready" || status === "error") && !busy && !compacting && endsInFailedTurn(nativeMessages);
 	const retryFailedTurn = () => retryFailedResponse(send, draftRef);
-	const learnResponse = kind !== "practice" && status === "ready" && !busy && !compacting && !error && !submissionRunner.occupied && !pluginOwnsDock
-		? learnResponseState(canonicalMessages) : undefined;
-	const learnContinue = learnResponse && (learnResponse.outcome === undefined || learnResponse.outcome === "continue") ? learnResponse : undefined;
+	const learnAllowed = kind !== "practice" && status === "ready" && !busy && !compacting && !error && !submissionRunner.occupied && !pluginOwnsDock;
+	const learnResponse = learnResponseState(canonicalMessages);
+	const learnContinue = learnAllowed && learnResponse && (learnResponse.outcome === undefined || learnResponse.outcome === "continue") ? learnResponse : undefined;
+	const pacing = useLearnPacing({ response: learnResponse, allowed: learnAllowed, active: pathname === `/chat/${encodeURIComponent(chatId)}`, error: !!error, finishedResponseId, send: sessionSend });
+	pacingControl.current = pacing;
 	const sendAllowed = !pluginOwnsDock && reconciliation === "ready" && !pending && !activeProblem && !compacting && !submissionRunner.occupied;
 	const pendingTextTarget = textTarget();
 	const pendingTextInput = !!pendingTextTarget && !!pluginManager?.hasPendingSubmissionInput(pendingTextTarget);
@@ -1194,6 +1206,23 @@ export function Chat({
 		// sync must never automatically replace a reply that failed to save.
 		continueIfOwed(record.messages);
 	}, [readRecord, continueIfOwed]);
+
+	// Next client navigation may reuse an idle page's old record seed. A
+	// returning Learn view needs current manual controls, never a revived clock.
+	// Running mounts keep attach-first; this read also discovers missed work.
+	useEffect(() => {
+		if (kind === "practice" || initiallyInFlight || pathname !== `/chat/${encodeURIComponent(chatId)}`) return;
+		const controller = new AbortController();
+		void readRecord({ signal: controller.signal, isCurrent: () => !controller.signal.aborted }).then(record => {
+			if (!record || controller.signal.aborted) return;
+			if (Array.isArray(record.turns)) setTurns(record.turns);
+			setPricing(record.pricing);
+			if (record.compacting !== undefined) setCompacting(record.compacting);
+			if (record.turnInFlight) attachToRunningTurn();
+			else continueIfOwed(record.messages);
+		}).catch(() => {});
+		return () => controller.abort();
+	}, [kind, initiallyInFlight, pathname, chatId, readRecord, attachToRunningTurn, continueIfOwed]);
 
 	// The settled terminal's other half (stream-reattach wave): the
 	// transport resolved turn-settled — no turn running, the record is
@@ -1576,6 +1605,7 @@ export function Chat({
 		// this only keeps the affordance honest). On finish, record-changed
 		// (emitted by the compaction write itself) carries the marker in.
 		if (p.chatId !== chatId) return;
+		if (p.running) pacingControl.current.cancel(); // Invalidate queued expiry before React commits.
 		setCompacting(p.running);
 	});
 	useServerEvent("record-changed", (p) => {
@@ -2066,8 +2096,11 @@ export function Chat({
 						<PendingTurnIndicator evaluating={evaluating} />
 					) : learnContinue ? (
 						<div role="status" className="flex items-center justify-between gap-3 px-3 py-2 text-sm text-muted-foreground">
-							<span>Continue when ready</span>
-							<Button type="button" variant="ghost" onClick={() => { void send({ type: "learn-continue", responseId: learnContinue.responseId }); }}>Continue</Button>
+							<span>{pacing.seconds !== undefined ? `Continuing in ${pacing.seconds}s` : learnContinue.outcome === "continue" ? "Paused" : "Continue when ready"}</span>
+							<div className="flex gap-2">
+								{pacing.seconds !== undefined && <Button type="button" variant="ghost" onClick={pacing.pause}>Pause</Button>}
+								<Button type="button" variant="ghost" onClick={pacing.advance}>{pacing.seconds !== undefined ? "Continue now" : "Continue"}</Button>
+							</div>
 						</div>
 					) : undefined}
 					viewReader={inputViewReader}
@@ -2167,6 +2200,7 @@ export function Chat({
 					}
 					onSubmitAnswer={(output) => {
 						if (!pending) return;
+						pacingControl.current.deliberate();
 						// THE ANSWER IS THE QUESTION CALL'S TOOL RESULT (fork 1, owner
 						// 2026-09-26): one input event, one turn — the hook appends
 						// the optimistic graded result (the AnsweredCard shows at

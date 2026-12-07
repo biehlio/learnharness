@@ -15,6 +15,7 @@ writeFileSync(process.env.LH_AUTH_FILE!, "{}");
 (globalThis as Record<string, unknown>).React = React;
 const { Chat } = await import("../components/chat.tsx");
 const { SessionModel } = await import("../components/session-core.ts");
+const { ServerEventsProvider } = await import("../components/server-events.tsx");
 const { mountPluginChrome } = await import("./helpers/plugin-chrome.tsx");
 const { handleChatRequest } = await import("../src/server/chat-handler.ts");
 const { createTeacherAgent, createPracticeAgent } = await import("../src/agent/teacher-agent.ts");
@@ -47,7 +48,7 @@ function lesson(steps: FauxResponseStep[], kind?: "practice", pluginContribution
 		const url = String(input);
 		if (url === "/api/models") return Response.json({ providers: [{ id: "openrouter", keyPresent: true }], models: [{ ...model, name: "Scripted", input: ["text"], supportedLevels: ["off"], cost: null, contextWindow: 8192, maxTokens: 1024 }], slots: { strong: { model }, cheap: { model }, vision: { model } }, defaults: { model }, rolePins: {} });
 		if (url === "/api/settings") return Response.json({});
-		if (url === `/api/chats/${chat.id}`) return Response.json(chatStore.getChat(chat.id));
+		if (url === `/api/chats/${chat.id}`) return Response.json({ ...chatStore.getChat(chat.id), turnInFlight: !!runningTurn(chat.id) });
 		if (url === `/api/chats/${chat.id}/side-chats`) return Response.json({ threads: [] });
 		if (url === `/api/jobs?chatId=${chat.id}`) return Response.json({ jobs: [], turnInFlight: !!runningTurn(chat.id) });
 		if (url === "/api/chat") return handleChatRequest(new Request("http://fixture/api/chat", init), factory);
@@ -58,11 +59,13 @@ function lesson(steps: FauxResponseStep[], kind?: "practice", pluginContribution
 	return { chat, fetch, session, requests: () => requests };
 }
 
-async function mount(fixture: ReturnType<typeof lesson>, props: { initialError?: string; initiallyCompacting?: boolean } = {}) {
+async function mount(fixture: ReturnType<typeof lesson>, props: { initialError?: string; initiallyCompacting?: boolean; initiallyInFlight?: boolean; initialMessages?: import("../src/core").LhMessage[] } = {}) {
 	const observers = ["ResizeObserver", "IntersectionObserver"] as const;
 	const savedObservers = observers.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
 	Object.assign(globalThis, { ResizeObserver: class { observe() {} unobserve() {} disconnect() {} }, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} } });
-	const mounted = await mountPluginChrome({ activate() {} }, <Chat chatId={fixture.chat.id} kind={fixture.chat.kind === "practice" ? "practice" : "teach"} title="Outcome fixture" initialMessages={chatStore.getChat(fixture.chat.id)!.messages} initialConfigured {...props} />, {
+	const notifications = new Map<string, (data: string) => void>();
+	const connect = () => ({ close() {}, onOpen() {}, onEvent(name: string, callback: (data: string) => void) { notifications.set(name, callback); } });
+	const mounted = await mountPluginChrome({ activate() {} }, <ServerEventsProvider connect={connect}><Chat chatId={fixture.chat.id} kind={fixture.chat.kind === "practice" ? "practice" : "teach"} title="Outcome fixture" initialMessages={chatStore.getChat(fixture.chat.id)!.messages} initialConfigured {...props} /></ServerEventsProvider>, {
 		pathname: `/chat/${fixture.chat.id}`, fetch: fixture.fetch,
 		prepareDom(dom) {
 			const values = new Map<string, string>();
@@ -73,10 +76,10 @@ async function mount(fixture: ReturnType<typeof lesson>, props: { initialError?:
 			Object.defineProperty(dom.window.HTMLElement.prototype, "offsetWidth", { configurable: true, get() { return this.clientWidth; } });
 		},
 	});
-	return { ...mounted, async close() { await mounted.close(); for (const [key, descriptor] of savedObservers) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } } };
+	return { ...mounted, notify(name: string, payload: unknown) { notifications.get(name)?.(JSON.stringify(payload)); }, async close() { await mounted.close(); for (const [key, descriptor] of savedObservers) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } } };
 }
 
-function continueButton(document: Document) { return [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === "Continue"); }
+function continueButton(document: Document) { return [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => /^Continue(?: now)?$/.test(button.textContent?.trim() ?? "")); }
 async function until(condition: () => boolean, label: string) {
 	for (let n = 0; n < 100; n++) { if (condition()) return; await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); }); }
 	assert.fail(`Timed out: ${label}`);
@@ -497,3 +500,196 @@ test("a live invalid outcome stops without a repair call and reload offers manua
 		assert.equal(fixture.requests(), 2);
 	} finally { await rendered.close(); }
 });
+
+test("new Learn feedback counts down a full 15 seconds, repeats for new prose, and immediate controls spend each response once", async t => {
+	const fixture = lesson([
+		fauxAssistantMessage([fauxText("First reading interval."), outcome("continue")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("Second reading interval."), outcome("continue")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("Third reading interval."), outcome("continue")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("Finished."), outcome("complete")], { stopReason: "toolUse" }),
+	]);
+	const rendered = await mount(fixture);
+	t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+	try {
+		await sendEditor(rendered, "Explain");
+		await until(() => rendered.document.body.textContent?.includes("Continuing in 15s") === true, "fresh response countdown");
+		assert.match(rendered.document.querySelector("[data-attachment-composer]")!.previousElementSibling!.textContent!, /Continuing in 15s.*Pause.*Continue now/);
+		await act(async () => { t.mock.timers.tick(14_000); });
+		assert.match(rendered.document.body.textContent!, /Continuing in 1s/);
+		assert.equal(fixture.requests(), 1);
+		await act(async () => { t.mock.timers.tick(1000); });
+		await until(() => rendered.document.body.textContent?.includes("Second reading interval.") === true && rendered.document.body.textContent.includes("Continuing in 15s"), "second interval");
+		assert.equal(fixture.requests(), 2);
+		const pause = [...rendered.document.querySelectorAll<HTMLButtonElement>("button")].find(b => b.textContent?.trim() === "Pause")!;
+		await rendered.click(pause);
+		assert.match(rendered.document.body.textContent!, /Paused/);
+		await act(async () => { t.mock.timers.tick(60_000); });
+		assert.equal(fixture.requests(), 2);
+		await act(async () => { continueButton(rendered.document)!.click(); continueButton(rendered.document)?.click(); });
+		await until(() => rendered.document.body.textContent?.includes("Third reading interval.") === true && rendered.document.body.textContent.includes("Continuing in 15s"), "Continue advances immediately");
+		assert.equal(fixture.requests(), 3);
+		await act(async () => { continueButton(rendered.document)!.click(); continueButton(rendered.document)?.click(); t.mock.timers.tick(15_000); });
+		await until(() => rendered.document.body.textContent?.includes("Finished.") === true && !continueButton(rendered.document), "Continue now and expiry cannot duplicate");
+		await act(async () => { t.mock.timers.tick(60_000); });
+		assert.equal(fixture.requests(), 4);
+	} finally { t.mock.timers.reset(); await rendered.close(); }
+});
+
+test("typing pauses persistently through clearing and deliberate messages still process normally", async t => {
+	const fixture = lesson([
+		fauxAssistantMessage([fauxText("Read first."), outcome("continue")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("Reply processed."), outcome("continue")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("Next after explicit Continue."), outcome("await-input")], { stopReason: "toolUse" }),
+	]);
+	const rendered = await mount(fixture);
+	t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+	try {
+		await sendEditor(rendered, "Explain");
+		await until(() => rendered.document.body.textContent?.includes("Continuing in 15s") === true, "first countdown");
+		const editor = rendered.document.querySelector<HTMLElement>("[data-file-path-input]")!;
+		await act(async () => { editor.replaceChildren(rendered.document.createTextNode("A reply")); editor.dispatchEvent(new window.Event("input", { bubbles: true })); });
+		assert.match(rendered.document.body.textContent!, /Paused/);
+		await act(async () => { t.mock.timers.tick(60_000); });
+		assert.equal(fixture.requests(), 1);
+		await act(async () => { editor.replaceChildren(); editor.dispatchEvent(new window.Event("input", { bubbles: true })); t.mock.timers.tick(60_000); });
+		assert.match(rendered.document.body.textContent!, /Paused/);
+		assert.equal(fixture.requests(), 1);
+		await sendEditor(rendered, "Please explain my reply");
+		await until(() => rendered.document.body.textContent?.includes("Reply processed.") === true && rendered.document.body.textContent.includes("Continuing in 15s"), "deliberate send reopens pacing");
+		await act(async () => { editor.replaceChildren(rendered.document.createTextNode("More thinking")); editor.dispatchEvent(new window.Event("input", { bubbles: true })); });
+		assert.match(rendered.document.body.textContent!, /Paused/);
+		await rendered.click(continueButton(rendered.document)!);
+		await until(() => rendered.document.body.textContent?.includes("Next after explicit Continue.") === true, "Continue is immediate after typing pause");
+		assert.equal(fixture.requests(), 3);
+	} finally { t.mock.timers.reset(); await rendered.close(); }
+});
+
+test("canonical history refreshed after a stale page seed cannot authorize a new countdown", async t => {
+	const fixture = lesson([fauxAssistantMessage([fauxText("Historical feedback."), outcome("continue")], { stopReason: "toolUse" })]);
+	await fixture.session().send({ type: "text", text: "Explain" });
+	const rendered = await mount(fixture, { initialMessages: [] });
+	t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+	try {
+		await act(async () => { rendered.notify("record-changed", { chatId: fixture.chat.id }); });
+		await until(() => !!continueButton(rendered.document), "fresh canonical history adopted");
+		assert.doesNotMatch(rendered.document.body.textContent!, /Continuing in/);
+		await act(async () => { t.mock.timers.tick(60_000); });
+		assert.equal(fixture.requests(), 1);
+	} finally { t.mock.timers.reset(); await rendered.close(); }
+});
+
+for (const result of ["missing", "invalid", "await-input", "complete", "error", "collapsed question", "decision"] as const) {
+	test(`new ${result} response cannot start timed teaching`, async t => {
+		const content = [fauxText("Read this response.")];
+		const calls = result === "missing" || result === "error" ? [] : [outcome(result === "invalid" ? "invalid" : ["collapsed question", "decision"].includes(result) ? "continue" : result)];
+		if (result === "collapsed question") calls.push(fauxToolCall("quiz", quiz, { id: "question" }));
+		if (result === "decision") calls.push(fauxToolCall("ask_user_question", { question: "Accept this direction?" }, { id: "question" }));
+		const fixture = lesson([fauxAssistantMessage([...content, ...calls], { stopReason: result === "error" ? "error" : calls.length ? "toolUse" : "stop", ...(result === "error" ? { errorMessage: "Scripted failure" } : {}) })]);
+		const rendered = await mount(fixture);
+		t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+		try {
+			await sendEditor(rendered, "Explain");
+			await until(() => rendered.document.body.textContent?.includes("Read this response.") === true && !rendered.document.querySelector('[role="status"][aria-label="Thinking"]'), "stopped response");
+			assert.doesNotMatch(rendered.document.body.textContent!, /Continuing in/);
+			assert.equal(!!continueButton(rendered.document), result === "missing" || result === "invalid");
+			if (result === "collapsed question") assert.match(rendered.document.body.textContent!, /Check your understanding/);
+			await act(async () => { t.mock.timers.tick(60_000); });
+			assert.equal(fixture.requests(), 1);
+		} finally { t.mock.timers.reset(); await rendered.close(); }
+	});
+}
+
+test("main work and reconciliation finish before reading time begins; leaving during work pauses without cancelling it", async t => {
+	const next = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>();
+	const fixture = lesson([async () => next.promise, fauxAssistantMessage([fauxText("Explicit next step."), outcome("await-input")], { stopReason: "toolUse" })]);
+	const canonical = Promise.withResolvers<Response>();
+	const fetchFixtureRequest = fixture.fetch;
+	let holdCanonical = false, syncing = false;
+	fixture.fetch = async (input, init) => {
+		if (holdCanonical && String(input) === `/api/chats/${fixture.chat.id}`) { syncing = true; return canonical.promise; }
+		return fetchFixtureRequest(input, init);
+	};
+	const rendered = await mount(fixture);
+	t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+	try {
+		await sendEditor(rendered, "Explain");
+		await until(() => fixture.requests() === 1, "work started");
+		await act(async () => { t.mock.timers.tick(30_000); });
+		assert.ok(rendered.document.querySelector('[role="status"][aria-label="Thinking"]'));
+		await act(async () => { Object.defineProperty(rendered.document, "visibilityState", { configurable: true, value: "hidden" }); rendered.document.dispatchEvent(new window.Event("visibilitychange")); });
+		holdCanonical = true;
+		await act(async () => { next.resolve(fauxAssistantMessage([fauxText("Work finished while away."), outcome("continue")], { stopReason: "toolUse" })); });
+		await until(() => syncing, "reconciliation starts");
+		await act(async () => { t.mock.timers.tick(30_000); });
+		assert.ok(rendered.document.querySelector('[role="status"][aria-label="Thinking"]'));
+		await act(async () => { holdCanonical = false; canonical.resolve(Response.json(chatStore.getChat(fixture.chat.id))); });
+		await until(() => rendered.document.body.textContent?.includes("Paused") === true, "hidden work settles without cancellation");
+		await act(async () => { Object.defineProperty(rendered.document, "visibilityState", { configurable: true, value: "visible" }); rendered.document.dispatchEvent(new window.Event("visibilitychange")); t.mock.timers.tick(60_000); });
+		assert.equal(fixture.requests(), 1);
+		await rendered.click(continueButton(rendered.document)!);
+		await until(() => rendered.document.body.textContent?.includes("Explicit next step.") === true, "return requires explicit Continue");
+		assert.equal(fixture.requests(), 2);
+	} finally { next.resolve(fauxAssistantMessage("Stopped")); canonical.resolve(Response.json(chatStore.getChat(fixture.chat.id))); t.mock.timers.reset(); await rendered.close(); }
+});
+
+test("compaction and newer canonical decisions invalidate an already eligible interval", async t => {
+	const fixture = lesson([fauxAssistantMessage([fauxText("Read first."), outcome("continue")], { stopReason: "toolUse" }), fauxAssistantMessage([fauxText("Manual next."), outcome("continue")], { stopReason: "toolUse" })]);
+	const rendered = await mount(fixture);
+	t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+	try {
+		await sendEditor(rendered, "Explain");
+		await until(() => rendered.document.body.textContent?.includes("Continuing in 15s") === true, "countdown");
+		await act(async () => { t.mock.timers.tick(14_000); rendered.notify("compaction-changed", { chatId: fixture.chat.id, running: true }); t.mock.timers.tick(1000); });
+		assert.equal(continueButton(rendered.document), undefined);
+		await act(async () => { t.mock.timers.tick(60_000); rendered.notify("compaction-changed", { chatId: fixture.chat.id, running: false }); });
+		assert.match(rendered.document.body.textContent!, /Paused/);
+		await act(async () => { t.mock.timers.tick(60_000); });
+		assert.equal(fixture.requests(), 1);
+		await rendered.click(continueButton(rendered.document)!);
+		await until(() => rendered.document.body.textContent?.includes("Manual next.") === true && rendered.document.body.textContent.includes("Continuing in 15s"), "new interval");
+		// Another window resolves the session to a waiting decision. The old
+		// interval must not spend its earlier response's permission.
+		const record = chatStore.getChat(fixture.chat.id)!;
+		const decision = fauxAssistantMessage([fauxText("Choose before continuing."), outcome("await-input")], { stopReason: "toolUse" });
+		const call = decision.content.find(block => block.type === "toolCall")!;
+		chatStore.saveMessages(fixture.chat.id, [...record.messages, { ...decision, id: "new-decision" }, { id: "decision-outcome", role: "toolResult", toolCallId: call.id, toolName: "response_outcome", content: [], details: { outcome: "await-input" }, isError: false, timestamp: Date.now() }]);
+		await act(async () => { rendered.notify("record-changed", { chatId: fixture.chat.id }); });
+		await until(() => rendered.document.body.textContent?.includes("Choose before continuing.") === true && !continueButton(rendered.document), "new canonical decision");
+		await act(async () => { t.mock.timers.tick(60_000); });
+		assert.equal(fixture.requests(), 2);
+	} finally { t.mock.timers.reset(); await rendered.close(); }
+});
+
+test("returning Learn view refreshes a cached idle page seed into paused Continue without notifications", async t => {
+	const fixture = lesson([fauxAssistantMessage([fauxText("Saved while the cached page was away."), outcome("continue")], { stopReason: "toolUse" })]);
+	await fixture.session().send({ type: "text", text: "Explain" });
+	const rendered = await mount(fixture, { initialMessages: [] });
+	t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+	try {
+		await until(() => rendered.document.body.textContent?.includes("Paused") === true && !!continueButton(rendered.document), "return refreshed from durable truth");
+		assert.match(rendered.document.body.textContent!, /Saved while the cached page was away/);
+		await act(async () => { t.mock.timers.tick(60_000); });
+		assert.equal(fixture.requests(), 1);
+	} finally { t.mock.timers.reset(); await rendered.close(); }
+});
+
+for (const initiallyInFlight of [true, false]) {
+	test(`return ${initiallyInFlight ? "reattaches known" : "discovers missed"} running work without resurrecting timed advancement`, async t => {
+		const response = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>();
+		const fixture = lesson([async () => response.promise, fauxAssistantMessage([fauxText("Explicitly continued after return."), outcome("await-input")], { stopReason: "toolUse" })]);
+		const sending = fixture.session().send({ type: "text", text: "Explain" });
+		await until(() => fixture.requests() === 1, "existing server work");
+		const rendered = await mount(fixture, { initiallyInFlight, ...(initiallyInFlight ? {} : { initialMessages: [] }) });
+		t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+		try {
+			await until(() => !!rendered.document.querySelector('[role="status"][aria-label="Thinking"]'), "reattached work remains visible");
+			await act(async () => { response.resolve(fauxAssistantMessage([fauxText("Existing work completed."), outcome("continue")], { stopReason: "toolUse" })); });
+			await until(() => rendered.document.body.textContent?.includes("Existing work completed.") === true && rendered.document.body.textContent.includes("Paused"), "reattached response stays paused");
+			await act(async () => { t.mock.timers.tick(60_000); });
+			assert.equal(fixture.requests(), 1);
+			await rendered.click(continueButton(rendered.document)!);
+			await until(() => rendered.document.body.textContent?.includes("Explicitly continued after return.") === true, "Continue after reattachment");
+			assert.equal(fixture.requests(), 2);
+		} finally { response.resolve(fauxAssistantMessage("Stopped")); await sending; t.mock.timers.reset(); await rendered.close(); }
+	});
+}

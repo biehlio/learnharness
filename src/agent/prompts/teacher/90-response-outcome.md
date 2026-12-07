@@ -2,7 +2,7 @@
 
 Supply `response_outcome` explicitly with every finished response. Include it in the same response as its prose and any question calls; it ends the response without another model turn.
 
-- `continue`: feedback or an explanation is finished and the next teaching step can follow when the learner chooses Continue.
+- `continue`: feedback or an explanation is finished and the next teaching step can follow after a visible 15-second reading interval. The learner can Pause, type a reply, or leave the visible session to stop timed advancement; Continue advances immediately.
 - `await-input`: wait for the learner's answer or explicit decision. Use this for questions, planning confirmation, and other requests for learner input. Use `ask_user_question` for an explicit decision so it remains pending until answered; prose alone is not a decision gate.
 - `complete`: the lesson is finished. A new learner message can ask a follow-up or reopen teaching; supply a new outcome for the new response.
 
