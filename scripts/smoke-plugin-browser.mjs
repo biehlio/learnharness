@@ -806,9 +806,15 @@ export async function verifyPluginBrowser(url, options = {}) {
 		});
 		assert.deepEqual(rail, { width: 36, height: 36, left: 8, top: 8, pointerEvents: "none", buttonPointerEvents: "auto", gapIntercepted: false });
 		evidence.assertions.push("Graph rail matches native 36px controls/8px padding and transparent gaps pass through to the graph");
-		const railButton = await page.$('[data-testid="plugin-graph-actions"] button');
-		const railBounds = await railButton.boundingBox();
-		await page.mouse.move(railBounds.x + railBounds.width / 2, railBounds.y + railBounds.height / 2);
+		// Graph source organization adds the folder filter asynchronously and
+		// moves the rail down. Hover only after that inset and layout settle.
+		await page.waitForSelector('[data-testid="graph-folder-filter"]', { visible: true });
+		await page.locator('[data-testid="plugin-graph-actions"] button').setWaitForStableBoundingBox(true).hover();
+		const railWheelTarget = await page.$eval('[data-testid="plugin-graph-actions"] button', button => {
+			const bounds = button.getBoundingClientRect();
+			return button.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+		});
+		assert.equal(railWheelTarget, true, "The settled rail button must receive the real wheel event, not the folder filter");
 		await page.mouse.wheel({ deltaY: 500 });
 		await page.waitForFunction(() => document.querySelector('[data-testid="plugin-graph-actions"]').scrollTop > 0);
 		await page.$eval('[data-testid="plugin-graph-actions"]', element => { element.scrollTop = 0; });
@@ -886,20 +892,27 @@ export async function verifyPluginBrowser(url, options = {}) {
 		const selectedPremise = `${KNOWLEDGE_OVERLAY} [data-testid="prop-checkbox-${KNOWLEDGE.premiseId}"]`;
 		await page.locator(selectedPremise).click();
 		await assertKnowledge("main picker selection before a newer Settings surface", [KNOWLEDGE.premiseId], 1);
+		const pickerSearch = `${KNOWLEDGE_OVERLAY} input[aria-label="Search nodes"]`;
+		const pickerSearchDraft = "Fixture";
+		await page.locator(pickerSearch).fill(pickerSearchDraft);
+		await page.waitForSelector(selectedPremise, { visible: true });
 		const retainedPicker = await page.$(KNOWLEDGE_OVERLAY);
 		const retainedSelection = await page.$(selectedPremise);
+		const retainedSearch = await page.$(pickerSearch);
 		const pickerFocus = await page.evaluateHandle(() => document.activeElement);
-		// The sidebar is isolated by the picker. Use the existing global command,
-		// not a synthetic click into the inactive background.
+		// Open the global modal above the live main-pane view through the real
+		// command, without clicking away from its focused search draft.
 		await chord(",");
 		await page.waitForSelector('[data-testid="settings-dialog"]', { visible: true });
 		assert.equal(await page.$$eval('[data-testid="settings-dialog"]', nodes => nodes.length), 1);
-		assert.equal(await retainedPicker.evaluate(overlay => overlay.isConnected && !!overlay.closest("[inert]") && getComputedStyle(overlay).display !== "none"), true, "Fresh Settings must cover the same painted picker, not close/remount it");
+		assert.equal(await retainedPicker.evaluate((overlay, selector) => overlay.isConnected && document.querySelector(selector) === overlay && !!overlay.closest('[aria-hidden="true"]') && getComputedStyle(overlay).display !== "none", KNOWLEDGE_OVERLAY), true, "Fresh Settings must accessibility-isolate the same painted main-pane picker, not close/remount it");
 		assert.equal(await retainedSelection.evaluate(input => input.isConnected && input.checked), true);
+		assert.equal(await retainedSearch.evaluate((input, draft) => input.isConnected && input.value === draft, pickerSearchDraft), true);
 		assert.equal(await page.$eval('[data-testid="settings-dialog"]', dialog => {
-			const bounds = dialog.getBoundingClientRect();
-			return dialog.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
-		}), true, "Fresh Settings opens above the retained picker");
+			const bounds = dialog.getBoundingClientRect(), modal = dialog.closest('[role="dialog"]');
+			return modal?.getAttribute("aria-modal") === "true" && modal.contains(document.activeElement)
+				&& dialog.contains(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2));
+		}), true, "Active Settings owns focus and hit-testing above the retained picker");
 		await assertKnowledge("Settings covers the picker without clearing controlled IDs", [KNOWLEDGE.premiseId], 1);
 		await screenshot("foreground-newer-settings");
 		// Passive help must paint above its owning modal without becoming an
@@ -922,19 +935,20 @@ export async function verifyPluginBrowser(url, options = {}) {
 		await page.waitForSelector('[data-testid="settings-dialog"]', { hidden: true });
 		await page.mouse.move(0, 0);
 		await page.waitForFunction(input => document.activeElement === input, { timeout: timeoutMs }, pickerFocus);
-		assert.equal(await retainedPicker.evaluate((overlay, selector) => overlay.isConnected && document.querySelector(selector) === overlay && !overlay.closest("[inert]"), KNOWLEDGE_OVERLAY), true);
+		assert.equal(await retainedPicker.evaluate((overlay, selector) => overlay.isConnected && document.querySelector(selector) === overlay && !overlay.closest('[inert], [aria-hidden="true"]'), KNOWLEDGE_OVERLAY), true);
 		assert.equal(await retainedSelection.evaluate(input => input.isConnected && input.checked), true, "Resuming the same picker retains the actual selection control");
-		await assertFullWindowPicker();
+		assert.equal(await retainedSearch.evaluate((input, { selector, draft }) => input.isConnected && document.querySelector(selector) === input && input.value === draft, { selector: pickerSearch, draft: pickerSearchDraft }), true, "Resuming the same picker retains its exact search field and draft");
+		await assertPaneKnowledgePicker(page);
 		await assertKnowledge("closing fresh Settings resumes the mounted picker and its controlled selection", [KNOWLEDGE.premiseId], 1);
 		await screenshot("foreground-settings-picker-resumed");
-		evidence.foreground.push({ label: "Fresh Settings nests above the same picker and returns focus on close", pickerRetained: true, selectionRetained: true, focusRestored: true, ids: [KNOWLEDGE.premiseId] });
-		await retainedPicker.dispose(); await retainedSelection.dispose(); await pickerFocus.dispose();
+		evidence.foreground.push({ label: "Fresh Settings accessibility-isolates the same main-pane picker and returns focus on close", pickerRetained: true, selectionRetained: true, searchDraft: pickerSearchDraft, settingsOwnsFocusAndHit: true, focusRestored: true, ids: [KNOWLEDGE.premiseId] });
+		await retainedPicker.dispose(); await retainedSelection.dispose(); await retainedSearch.dispose(); await pickerFocus.dispose();
 		await page.keyboard.press("Escape");
 		await page.waitForSelector(KNOWLEDGE_OVERLAY, { hidden: true });
 		await page.locator(`${MOUNT} [data-testid="practice-props-clear"]`).click();
 		await assertKnowledge("main selection cleared explicitly after Settings dismissal proof", [], 2);
 		await health();
-		evidence.assertions.push("Global Mod+, opens absent Settings above the same painted/inert picker; its passive tooltip paints in the owned portal and does not intercept the single Escape closing Settings; the mounted picker selection and eligible focus resume, and the next Escape closes only picker");
+		evidence.assertions.push("Global Mod+, opens absent Settings above the same painted/accessibility-isolated main-pane picker and owns focus/hit-testing; its passive tooltip paints in the owned portal and does not intercept the single Escape closing Settings; the same picker selection, search draft and eligible focus resume within main-pane geometry, and the next Escape closes only picker");
 
 		evidence.stage = "custom Settings-origin picker foreground";
 		await openPlugins();
