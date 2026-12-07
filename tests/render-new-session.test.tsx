@@ -102,7 +102,7 @@ describe("DraftShell — the sessionless surface", () => {
 		assert.ok(html.includes(OPENING_PROMPT_FAILURE));
 		assert.match(html, /<div[^>]*role="textbox"[^>]*contentEditable="true"[^>]*>keep all my text<\/div>/);
 	});
-	it("renders the composer blob, the stats bar, and the fresh-chat empty state", () => {
+	it("renders the mode guidance, Back, picker and retained composer controls", () => {
 		const html = renderToStaticMarkup(
 			<DraftShell
 				busy={false}
@@ -118,12 +118,16 @@ describe("DraftShell — the sessionless surface", () => {
 		assert.ok(html.includes('data-testid="stats-model"'));
 		// No CTA by default: a configured surface stays quiet.
 		assert.ok(!html.includes('data-testid="setup-cta"'));
-		// The same empty state a fresh chat shows.
+		assert.match(html, /New Learn session/);
+		assert.match(html, /What do you want to learn\?/);
+		// Teaching remains the teacher's work, not the mode name.
 		assert.ok(html.includes("The teacher will open by probing what you already know."));
-		// The pointer-events pattern (953b22b): the wrapper stays inert…
-		assert.ok(html.includes("pointer-events-none"));
-		// …and the blob re-enables it.
-		assert.ok(/rounded-2xl[^>]*pointer-events-auto|pointer-events-auto[^>]*rounded-2xl/.test(html));
+		assert.match(html, />Back<\/button>/);
+		assert.match(html, />Pick nodes<\/button>/);
+		assert.ok(html.includes('data-testid="attach-files"'));
+		assert.ok(html.includes('data-testid="dictation-toggle"'));
+		assert.ok(html.includes('data-testid="stats-thinking"'));
+		assert.ok(!html.includes('data-testid="home-mode-switch"'));
 	});
 
 	it("renders the setup CTA above the composer blob when passed (fix wave chunk B: /chat/new mirrors home)", () => {
@@ -173,7 +177,7 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 				mode="practice"
 			/>,
 		);
-		assert.match(html, /New practice session/);
+		assert.match(html, /New Practice session/);
 		assert.ok(html.includes("Pick nodes from your knowledge graph, describe what you want to practice, or bring your own problem."));
 		assert.match(html, /What do you want to practice\?/);
 	});
@@ -202,11 +206,11 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 		);
 		assert.match(picked, /1 node selected/);
 		assert.match(picked, /Clear/);
-		// teach mode with nothing picked renders nothing (home's law)
+		// Learn offers the same picker even before any nodes are selected.
 		const teach = renderToStaticMarkup(
 			<DraftShell busy={false} text="" onChange={() => {}} onSend={() => {}} mode="teach" />,
 		);
-		assert.ok(!teach.includes('data-testid="practice-props-chip"'));
+		assert.match(teach, />Pick nodes<\/button>/);
 	});
 
 	it("startDraftSession carries the picks as graphContext (the home practice contract)", async () => {
@@ -221,6 +225,17 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 			kind: "practice",
 			graphContext: { propositions: [{ id: "n_1", name: "Parity", statement: "Odd + odd = even." }] },
 		});
+	});
+
+	it("Learn sends selected knowledge as context without changing its session kind", async () => {
+		const { f, calls } = fakeFetch("c_learn_context");
+		const picks = [{ id: "n_1", name: "Parity", statement: "Odd + odd = even." }];
+		await startDraftSession("explain parity", f, undefined, picks);
+		assert.deepEqual(calls[0]!.body, {
+			title: "explain parity",
+			graphContext: { propositions: picks },
+		});
+		assert.equal(readOpeningPrompt("c_learn_context"), "explain parity");
 	});
 
 	it("practice with NO picks stays lean — no graphContext key on the wire", async () => {

@@ -6,7 +6,7 @@ interface SessionCreation {
 	graphContext?: { propositions: readonly { id: string; name: string; statement: string }[] };
 }
 
-/** Per source-composer instance. Retain a successful creation if storage
+/** Per unfinished start. Retain a successful creation if storage
  * fails, so an unchanged retry does not create another empty session.
  * Changed text/context/settings is a different start, not a stale title.
  */

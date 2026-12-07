@@ -1,12 +1,13 @@
 "use client";
 
+import { showStartingChoices } from "./starting-flow-navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
-import { DumbbellIcon, FolderPlusIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { DumbbellIcon, FolderPlusIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon, WaypointsIcon } from "lucide-react";
 import { ActivitySection } from "@/components/activity-dock";
 import { CoverageMenuBlock } from "@/components/extraction-coverage";
 import { LhMark } from "@/components/lh-mark";
@@ -455,7 +456,7 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 }
 
 /** The three-way kind filter (practice sessions, owner 2026-10-04):
- *  Teaching / All / Practice — a client-side filter over the same
+ *  Learn / All / Practice — a client-side filter over the same
  *  snapshot, persisted in localStorage, defaulting to All. */
 export type SessionKindFilter = "teach" | "all" | "practice";
 const KIND_FILTER_KEY = "lh:session-kind-filter";
@@ -486,7 +487,7 @@ function SessionsSidebar() {
 	   client-side filter over the poll snapshot — no server round trip. */
 	const newSession = useCallback(() => {
 		closeMobile();
-		router.push("/chat/new");
+		if (!showStartingChoices()) router.push("/chat/new");
 	}, [closeMobile, router]);
 
 	/* FUZZY (owner round 8, 2026-10-05): subsequence match ranked by
@@ -883,17 +884,13 @@ function SessionsSidebar() {
 					{/* Hover mirrors the ghost toggle buttons (owner ask, 2026-09-17):
 					    same size-9 chip geometry, same hover:bg-accent treatment. */}
 					<Hint
-						// Kept (owner, subtlety round 2026-09-25) but to the RIGHT
-						// of the logo, carrying its real shortcut: ⌘G jumps to
-						// the graph view (keyboard-shortcuts routes it to "/",
-						// the same destination as this logo).
 						label="Home"
-						action="jump-graph"
 						side="right"
 					>
 						<Link
 							href="/"
 							onClick={closeMobile}
+							onNavigate={(event) => { if (showStartingChoices()) event.preventDefault(); }}
 							aria-label="Home"
 							className="lh-no-drag flex size-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50"
 						>
@@ -919,25 +916,25 @@ function SessionsSidebar() {
 					<button
 						type="button"
 						data-testid="new-session"
-						title="Teaching"
+						title="New session"
 						onClick={() => void newSession()}
 						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						<PlusIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Teaching</span>
-						<span className="sr-only">create a new teaching session</span>
+						<span className="min-w-0 truncate">New session</span>
 					</button>
-					<button
-						type="button"
-						data-testid="new-session-practice"
-						title="Practice"
-						onClick={() => { closeMobile(); router.push("/chat/new?mode=practice"); }}
-						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-					>
-						<DumbbellIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Practice</span>
-						<span className="sr-only">create a new practice session</span>
-					</button>
+					<Hint label="Knowledge" action="jump-graph" side="right">
+						<Link
+							href="/knowledge"
+							onClick={closeMobile}
+							data-testid="knowledge-entry"
+							aria-current={pathname === "/knowledge" ? "page" : undefined}
+							className={cn("flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground", pathname === "/knowledge" && "bg-accent text-foreground")}
+						>
+							<WaypointsIcon className="size-3 shrink-0" />
+							<span className="min-w-0 truncate">Knowledge</span>
+						</Link>
+					</Hint>
 				</PluginSidebarActions>
 
 				<div className="mx-3 mb-2 flex items-center gap-2">
@@ -1020,7 +1017,7 @@ function SessionsSidebar() {
 				{/* The three-way filter, HEADING THE LIST (owner round 8b,
 				    2026-10-05 — moved below the search): it scopes what the
 				    list shows, so it sits directly above it as a caption row;
-				    search stays the top muscle-memory target. Order: Teaching /
+				    search stays the top muscle-memory target. Order: Learn /
 				    Practice / All — the real modes first, "All" as the escape
 				    hatch on the right, mirroring the create-buttons above.
 				    Persisted client-side. */}
@@ -1039,7 +1036,7 @@ function SessionsSidebar() {
 									: "text-muted-foreground hover:text-foreground",
 							)}
 						>
-							{f === "teach" ? "Teaching" : f === "all" ? "All" : "Practice"}
+							{f === "teach" ? "Learn" : f === "all" ? "All" : "Practice"}
 						</button>
 					))}
 				</div>

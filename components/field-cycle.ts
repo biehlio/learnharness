@@ -9,7 +9,8 @@ import { isInteractionScopeEligible } from "./plugin-input-focus";
  * 2026-10-06): forward-only, wrapping; Tab from outside the chain
  * focuses the FIRST field — "navigate in". Shift+Tab is NOT ours (the
  * global thinking-level cycle owns it — owner ruling the same round),
- * so there is no reverse gear; the chain wraps.
+ * so there is no reverse gear; the chain wraps. The sessionless starting flow
+ * supplies its local choices/control chain instead of text fields only.
  *
  * The event (not a prop bridge): the global Tab handler dispatches
  * `lh:kbd-cycle-fields` and each composer-bearing surface answers with
