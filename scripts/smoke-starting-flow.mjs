@@ -82,7 +82,8 @@ try {
 		await page.keyboard.press("Enter");
 		await heading("New Learn session");
 		await page.type('[role="textbox"]', "Keep this opening");
-		for (const selector of ['[data-testid="attach-files"]', '[aria-label="Send"]', '[data-testid="dictation-toggle"]', '[data-testid="stats-model"]', '[data-testid="stats-thinking"]', back, '[data-testid="practice-props-chip"]', '[role="textbox"]']) {
+		assert.equal(await page.$('[data-testid="practice-props-chip"]'), null, "Learn has no node picker");
+		for (const selector of ['[data-testid="attach-files"]', '[aria-label="Send"]', '[data-testid="dictation-toggle"]', '[data-testid="stats-model"]', '[data-testid="stats-thinking"]', back, '[role="textbox"]']) {
 			await page.keyboard.press("Tab");
 			assert.ok(await focused(selector), `forward cycle follows visual order: ${selector}`);
 		}
@@ -106,6 +107,21 @@ try {
 		await page.keyboard.press("Escape");
 		await page.waitForSelector('[data-testid="chain-table-overlay"]', { hidden: true });
 		assert.equal(await page.$eval('[data-testid="practice-props-chip"]', element => element.textContent), "1 node selected");
+		await tabTo(back);
+		await page.keyboard.press("Enter");
+		await heading("What would you like to do?");
+		await tabTo('[data-starting-mode="teach"]');
+		await page.keyboard.press("Enter");
+		await heading("New Learn session");
+		assert.equal(await page.$('[data-testid="practice-props-chip"]'), null, "Learn hides remembered Practice picks");
+		assert.equal(await page.$('[data-testid="practice-props-clear"]'), null);
+		await tabTo(back);
+		await page.keyboard.press("Enter");
+		await heading("What would you like to do?");
+		await tabTo('[data-starting-mode="practice"]');
+		await page.keyboard.press("Enter");
+		await heading("New Practice session");
+		assert.equal(await page.$eval('[data-testid="practice-props-chip"]', element => element.textContent), "1 node selected", "Practice picks survive a Learn visit");
 		await tabTo('[data-testid="practice-props-clear"]');
 		await page.keyboard.press("Enter");
 		assert.equal(await page.$eval('[data-testid="practice-props-chip"]', element => element.textContent), "Pick nodes");

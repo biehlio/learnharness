@@ -78,11 +78,12 @@ for (const mobile of [false, true]) it(`${mobile ? "mobile" : "desktop"} startin
 		assert.equal(f.document.querySelector('[role="textbox"]'), null);
 		await f.click('[data-starting-mode="teach"]');
 		await f.type("Keep my topic");
+		assert.equal(f.document.querySelector('[data-testid="practice-props-chip"]'), null);
+		await f.back();
+		await f.click('[data-starting-mode="practice"]');
 		await f.click('[data-testid="practice-props-chip"]');
 		assert.ok(f.document.querySelector('[data-testid="chain-table-overlay"]'));
 		await f.click('[data-testid="chain-table-close"]');
-		await f.back();
-		await f.click('[data-starting-mode="practice"]');
 		assert.equal(f.element('[role="textbox"]').textContent, "Keep my topic");
 		assert.equal(f.document.querySelector("h1")?.textContent, "New Practice session");
 		await f.openMobile();
@@ -142,7 +143,7 @@ it("ordinary New session cancels a pending picker without losing the in-flow dra
 	const graph = new Promise<Response>(resolve => { resolveGraph = resolve; });
 	globalThis.fetch = async (url, options) => url === "/api/graph" ? graph : originalFetch(url, options);
 	try {
-		await f.click('[data-starting-mode="teach"]');
+		await f.click('[data-starting-mode="practice"]');
 		await f.type("Keep my topic");
 		await f.click('[data-testid="practice-props-chip"]');
 		await f.click('[data-testid="new-session"]');
@@ -191,10 +192,10 @@ it("one unfinished opening draft survives Knowledge, existing-session visits, an
 	} finally { await f.close(); }
 });
 
-it("selected nodes follow the shared draft across navigation, mode switches, and Clear", async () => {
+it("Practice picks survive navigation and Learn switches without exposing node controls in Learn", async () => {
 	const f = await startingFlow();
 	try {
-		await f.click('[data-starting-mode="teach"]');
+		await f.click('[data-starting-mode="practice"]');
 		await f.type("Explain parity");
 		await f.click('[data-testid="practice-props-chip"]');
 		await act(async () => { f.element('[aria-label="Select everything born in Fixture Learn session"]').click(); });
@@ -207,6 +208,10 @@ it("selected nodes follow the shared draft across navigation, mode switches, and
 		assert.equal(f.element('[data-testid="practice-props-chip"]').textContent, "1 node selected");
 		await f.back();
 		await f.click('[data-starting-mode="teach"]');
+		assert.equal(f.document.querySelector('[data-testid="practice-props-chip"]'), null);
+		assert.equal(f.document.querySelector('[data-testid="practice-props-clear"]'), null);
+		await f.back();
+		await f.click('[data-starting-mode="practice"]');
 		assert.equal(f.element('[data-testid="practice-props-chip"]').textContent, "1 node selected");
 		await f.click('[data-testid="practice-props-clear"]');
 		await f.navigate("/");
@@ -217,14 +222,33 @@ it("selected nodes follow the shared draft across navigation, mode switches, and
 	} finally { await f.close(); }
 });
 
+it("Learn submits without node context after switching from Practice and leaves Practice picks intact on failure", async () => {
+	const f = await startingFlow({ practice: true });
+	try {
+		await f.type("Explain parity");
+		await f.click('[data-testid="practice-props-chip"]');
+		await act(async () => { f.element('[aria-label="Select everything born in Fixture Learn session"]').click(); });
+		await f.click('[data-testid="chain-table-close"]');
+		await f.back();
+		await f.click('[data-starting-mode="teach"]');
+		assert.equal(f.document.querySelector('[data-testid="practice-props-chip"]'), null);
+		assert.equal(f.document.querySelector('[data-testid="practice-props-clear"]'), null);
+		await act(async () => { f.element('[data-testid="composer"]').dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
+		assert.deepEqual(f.writes, [{ path: "/api/chats", body: { title: "Explain parity" } }]);
+		await f.back();
+		await f.click('[data-starting-mode="practice"]');
+		assert.equal(f.element('[data-testid="practice-props-chip"]').textContent, "1 node selected");
+		assert.equal(f.element('[role="textbox"]').textContent, "Explain parity");
+	} finally { await f.close(); }
+});
+
 it("successful creation and opening handoff clear text and picks for the next independent session", async () => {
-	const f = await startingFlow();
+	const f = await startingFlow({ practice: true });
 	const originalFetch = globalThis.fetch;
 	let creations = 0;
 	globalThis.fetch = async (url, options) => url === "/api/chats" && options?.method === "POST"
 		? Response.json({ id: `created_${++creations}` }) : originalFetch(url, options);
 	try {
-		await f.click('[data-starting-mode="teach"]');
 		await f.type("Explain parity");
 		await f.click('[data-testid="practice-props-chip"]');
 		await act(async () => { f.element('[aria-label="Select everything born in Fixture Learn session"]').click(); });
@@ -234,7 +258,7 @@ it("successful creation and opening handoff clear text and picks for the next in
 		assert.deepEqual(readOpeningPromptEntry("created_1"), { text: "Explain parity", attempted: false });
 		await f.navigate("/chat/existing");
 		await f.navigate("/chat/new");
-		await f.click('[data-starting-mode="teach"]');
+		await f.click('[data-starting-mode="practice"]');
 		assert.equal(f.element('[role="textbox"]').textContent, "");
 		assert.equal(f.element('[data-testid="practice-props-chip"]').textContent, "Pick nodes");
 		await f.type("Explain parity");
@@ -249,7 +273,7 @@ it("successful creation and opening handoff clear text and picks for the next in
 });
 
 it("handoff failure retains text and picks across navigation and unchanged retry reuses the created session", async () => {
-	const f = await startingFlow();
+	const f = await startingFlow({ practice: true });
 	const originalFetch = globalThis.fetch;
 	const bodies: unknown[] = [];
 	globalThis.fetch = async (url, options) => {
@@ -260,7 +284,6 @@ it("handoff failure retains text and picks across navigation and unchanged retry
 		return originalFetch(url, options);
 	};
 	try {
-		await f.click('[data-starting-mode="teach"]');
 		await f.type("Explain parity");
 		await f.click('[data-testid="practice-props-chip"]');
 		await act(async () => { f.element('[aria-label="Select everything born in Fixture Learn session"]').click(); });
@@ -272,14 +295,14 @@ it("handoff failure retains text and picks across navigation and unchanged retry
 		assert.equal(bodies.length, 1);
 		await f.navigate("/knowledge");
 		await f.navigate("/chat/new");
-		await f.click('[data-starting-mode="teach"]');
+		await f.click('[data-starting-mode="practice"]');
 		assert.equal(f.element('[role="textbox"]').textContent, "Explain parity");
 		assert.equal(f.element('[data-testid="practice-props-chip"]').textContent, "1 node selected");
 		f.failHandoff(false);
 		await act(async () => { f.element('[data-testid="composer"]').dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
 		assert.equal(bodies.length, 1, "returning to the draft must not lose unchanged-retry identity");
 		assert.deepEqual(f.paths, ["/chat/created_1"]);
-		assert.deepEqual(bodies[0], { title: "Explain parity", graphContext: { propositions: [{ id: "parity", name: "Parity", statement: "Odd + odd = even." }] } });
+		assert.deepEqual(bodies[0], { title: "Explain parity", kind: "practice", graphContext: { propositions: [{ id: "parity", name: "Parity", statement: "Odd + odd = even." }] } });
 		assert.deepEqual(readOpeningPromptEntry("created_1"), { text: "Explain parity", attempted: false });
 	} finally { globalThis.fetch = originalFetch; await f.close(); }
 });
@@ -319,7 +342,7 @@ it("leaving and returning during pending creation cannot start a duplicate sessi
 it("a new window/layout lifetime resets unfinished text and nodes without restoring them from storage", async () => {
 	const f = await startingFlow();
 	try {
-		await f.click('[data-starting-mode="teach"]');
+		await f.click('[data-starting-mode="practice"]');
 		await f.type("Unfinished only");
 		await f.click('[data-testid="practice-props-chip"]');
 		await act(async () => { f.element('[aria-label="Select everything born in Fixture Learn session"]').click(); });
@@ -337,7 +360,7 @@ for (const guard of ["zero keys", "unavailable model"] as const) it(`${guard} pr
 	const f = await startingFlow();
 	try {
 		await f.setCatalog({ ...readyCatalog, models: [], providers: guard === "zero keys" ? [] : readyCatalog.providers });
-		await f.click('[data-starting-mode="teach"]');
+		await f.click('[data-starting-mode="practice"]');
 		await f.type("Explain parity");
 		await f.click('[data-testid="practice-props-chip"]');
 		await act(async () => { f.element('[aria-label="Select everything born in Fixture Learn session"]').click(); });
@@ -347,13 +370,13 @@ for (const guard of ["zero keys", "unavailable model"] as const) it(`${guard} pr
 		assert.ok(f.document.querySelector(guard === "zero keys" ? '[data-testid="setup-dialog"]' : '[data-testid="model-menu"]'));
 		await f.navigate("/knowledge");
 		await f.navigate("/chat/new");
-		await f.click('[data-starting-mode="teach"]');
+		await f.click('[data-starting-mode="practice"]');
 		assert.equal(f.element('[role="textbox"]').textContent, "Explain parity");
 		assert.equal(f.element('[data-testid="practice-props-chip"]').textContent, "1 node selected");
 		await f.setCatalog(readyCatalog);
 		assert.deepEqual(f.writes, [], "configuration changes never send automatically");
 		await act(async () => { f.element('[data-testid="composer"]').dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
-		assert.deepEqual(f.writes, [{ path: "/api/chats", body: { title: "Explain parity", graphContext: { propositions: [{ id: "parity", name: "Parity", statement: "Odd + odd = even." }] } } }]);
+		assert.deepEqual(f.writes, [{ path: "/api/chats", body: { title: "Explain parity", kind: "practice", graphContext: { propositions: [{ id: "parity", name: "Parity", statement: "Odd + odd = even." }] } } }]);
 		assert.ok(f.document.querySelector('[role="alert"]'));
 		assert.equal(f.element('[role="textbox"]').textContent, "Explain parity");
 	} finally { await f.close(); }

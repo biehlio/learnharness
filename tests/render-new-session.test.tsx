@@ -102,7 +102,7 @@ describe("DraftShell — the sessionless surface", () => {
 		assert.ok(html.includes(OPENING_PROMPT_FAILURE));
 		assert.match(html, /<div[^>]*role="textbox"[^>]*contentEditable="true"[^>]*>keep all my text<\/div>/);
 	});
-	it("renders the mode guidance, Back, picker and retained composer controls", () => {
+	it("renders Learn guidance, Back and retained composer controls without node picking", () => {
 		const html = renderToStaticMarkup(
 			<DraftShell
 				busy={false}
@@ -123,7 +123,7 @@ describe("DraftShell — the sessionless surface", () => {
 		// Teaching remains the teacher's work, not the mode name.
 		assert.ok(html.includes("The teacher will open by probing what you already know."));
 		assert.match(html, />Back<\/button>/);
-		assert.match(html, />Pick nodes<\/button>/);
+		assert.ok(!html.includes('data-testid="practice-props-chip"'));
 		assert.ok(html.includes('data-testid="attach-files"'));
 		assert.ok(html.includes('data-testid="dictation-toggle"'));
 		assert.ok(html.includes('data-testid="stats-thinking"'));
@@ -206,11 +206,13 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 		);
 		assert.match(picked, /1 node selected/);
 		assert.match(picked, /Clear/);
-		// Learn offers the same picker even before any nodes are selected.
+		// Practice picks remain remembered but are not exposed in Learn.
 		const teach = renderToStaticMarkup(
-			<DraftShell busy={false} text="" onChange={() => {}} onSend={() => {}} mode="teach" />,
+			<DraftShell busy={false} text="" onChange={() => {}} onSend={() => {}} mode="teach"
+				picks={[{ id: "n_1", name: "Parity", statement: "Odd + odd = even." }]} />,
 		);
-		assert.match(teach, />Pick nodes<\/button>/);
+		assert.ok(!teach.includes('data-testid="practice-props-chip"'));
+		assert.ok(!teach.includes('data-testid="practice-props-clear"'));
 	});
 
 	it("startDraftSession carries the picks as graphContext (the home practice contract)", async () => {
@@ -227,14 +229,11 @@ describe("the practice draft (?mode=practice, 2026-10-04)", () => {
 		});
 	});
 
-	it("Learn sends selected knowledge as context without changing its session kind", async () => {
+	it("Learn ignores remembered Practice picks when creating a session", async () => {
 		const { f, calls } = fakeFetch("c_learn_context");
 		const picks = [{ id: "n_1", name: "Parity", statement: "Odd + odd = even." }];
 		await startDraftSession("explain parity", f, undefined, picks);
-		assert.deepEqual(calls[0]!.body, {
-			title: "explain parity",
-			graphContext: { propositions: picks },
-		});
+		assert.deepEqual(calls[0]!.body, { title: "explain parity" });
 		assert.equal(readOpeningPrompt("c_learn_context"), "explain parity");
 	});
 

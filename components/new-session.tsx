@@ -159,7 +159,7 @@ export function DraftShell({
 											: "The teacher will open by probing what you already know."}</p>
 									</div>
 									<ComposerActions
-										picker={<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />}
+										picker={mode === "practice" && <NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />}
 										setup={setupCta}
 									/>
 									{startError && <p role="alert" className="pointer-events-auto mb-2 text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
