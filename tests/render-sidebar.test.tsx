@@ -52,12 +52,10 @@ it("sidebar entry actions and filters name the learner modes Learn and Practice"
 		</PathnameContext.Provider></AppRouterContext.Provider>,
 	);
 	const { document } = parseHTML(html);
-	for (const [id, label] of [["new-session", "Learn"], ["new-session-practice", "Practice"]]) {
-		const action = document.querySelector(`[data-testid="${id}"]`)!;
-		assert.equal(action.getAttribute("title"), label);
-		assert.equal(action.querySelector("span:not(.sr-only)")?.textContent, label);
-		assert.equal(action.querySelector(".sr-only")?.textContent, `create a new ${label} session`);
-	}
+	const action = document.querySelector('[data-testid="new-session"]')!;
+	assert.equal(action.getAttribute("title"), "New session");
+	assert.equal(action.textContent?.trim(), "New session");
+	assert.ok(!document.querySelector('[data-testid="new-session-practice"]'));
 	assert.equal(document.querySelector('[data-testid="kind-filter-teach"]')?.textContent, "Learn");
 	assert.equal(document.querySelector('[data-testid="kind-filter-practice"]')?.textContent, "Practice");
 	assert.equal(document.querySelector('[data-testid="kind-filter-all"]')?.textContent, "All");

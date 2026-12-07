@@ -1,0 +1,146 @@
+import React, { act } from "react";
+(globalThis as Record<string, unknown>).React = React;
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
+import { AppShell, SidebarProvider } from "../components/sidebar.tsx";
+import { NewSession } from "../components/new-session.tsx";
+import { mountPluginChrome } from "./helpers/plugin-chrome.tsx";
+
+async function startingFlow({ mobile = false, practice = false, configured = true } = {}) {
+	const paths: string[] = [];
+	const writes: { path: string; body: unknown }[] = [];
+	const router = { bfcacheId: "starting-flow", back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push(path: string) { paths.push(path); }, replace() {}, async prefetch() {} };
+	const screen = (mode: "practice" | null) => <AppRouterContext.Provider value={router}><SidebarProvider><AppShell><NewSession initialConfigured={configured} mode={mode} /></AppShell></SidebarProvider></AppRouterContext.Provider>;
+	const f = await mountPluginChrome({ activate() {} }, screen(practice ? "practice" : null), {
+		pathname: practice ? "/chat/new" : "/",
+		prepareDom({ window }) {
+			const storage = new Map<string, string>();
+			const localStorage = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) };
+			Object.defineProperty(window, "localStorage", { configurable: true, value: localStorage });
+			const oldStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+			const oldObserver = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+			Object.defineProperty(globalThis, "localStorage", { configurable: true, value: localStorage });
+			Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, value: class { observe() {} unobserve() {} disconnect() {} } });
+			Object.defineProperty(window, "matchMedia", { configurable: true, value: () => Object.assign(new EventTarget(), { matches: mobile }) });
+			return () => {
+				if (oldStorage) Object.defineProperty(globalThis, "localStorage", oldStorage); else Reflect.deleteProperty(globalThis, "localStorage");
+				if (oldObserver) Object.defineProperty(globalThis, "ResizeObserver", oldObserver); else Reflect.deleteProperty(globalThis, "ResizeObserver");
+			};
+		},
+		fetch: async (url, options) => {
+			if (options?.method && options.method !== "GET") writes.push({ path: String(url), body: JSON.parse(String(options.body)) });
+			if (url === "/api/models") return new Response("catalog unavailable", { status: 503 });
+			if (url === "/api/chats" && options?.method === "POST") return new Response("creation refused", { status: 503 });
+			if (url === "/api/chats") return Response.json({ chats: [] });
+			if (url === "/api/graph") return Response.json({ propositions: [], chains: [], sessions: {}, fileSources: {} });
+			if (url === "/api/graph/sources") return Response.json({ sources: [], organization: { version: 1, folders: [], placements: {} } });
+			return Response.json({});
+		},
+	});
+	const element = (selector: string) => { const result = f.document.querySelector<HTMLElement>(selector); assert.ok(result, selector); return result; };
+	const click = (selector: string) => f.click(element(selector));
+	const back = async () => { const button = [...f.document.querySelectorAll<HTMLElement>("button")].find(button => button.textContent === "Back"); assert.ok(button); await f.click(button); };
+	const type = async (value: string) => act(async () => { const input = element('[role="textbox"]'); input.textContent = value; input.dispatchEvent(new window.Event("input", { bubbles: true })); });
+	const openMobile = async () => { if (mobile) await act(async () => { window.dispatchEvent(new window.CustomEvent("lh:kbd-toggle-sidebar")); }); };
+	return { ...f, paths, writes, element, click, back, type, openMobile, enterPractice: () => f.render(screen("practice")) };
+}
+
+for (const mobile of [false, true]) it(`${mobile ? "mobile" : "desktop"} starting flow chooses, goes Back, switches one shared draft, and resets choices through New session and its shortcut`, async () => {
+	const f = await startingFlow({ mobile });
+	try {
+		assert.equal(f.document.querySelector("h1")?.textContent, "What would you like to do?");
+		assert.equal(f.document.querySelector('[role="textbox"]'), null);
+		await f.click('[data-starting-mode="teach"]');
+		await f.type("Keep my topic");
+		await f.click('[data-testid="practice-props-chip"]');
+		assert.ok(f.document.querySelector('[data-testid="chain-table-overlay"]'));
+		await f.click('[data-testid="chain-table-close"]');
+		await f.back();
+		await f.click('[data-starting-mode="practice"]');
+		assert.equal(f.element('[role="textbox"]').textContent, "Keep my topic");
+		assert.equal(f.document.querySelector("h1")?.textContent, "New Practice session");
+		await f.openMobile();
+		assert.ok(!f.document.querySelector('[data-testid="new-session-practice"]'), "only one creation action");
+		await f.click('[data-testid="new-session"]');
+		assert.equal(f.document.querySelector("h1")?.textContent, "What would you like to do?");
+		if (mobile) assert.equal(f.document.querySelector('[role="dialog"]'), null);
+		await f.click('[data-starting-mode="teach"]');
+		const key = new window.Event("keydown", { bubbles: true, cancelable: true });
+		Object.assign(key, { key: "n", ctrlKey: true });
+		await act(async () => { f.document.body.dispatchEvent(key); });
+		assert.equal(f.document.querySelector("h1")?.textContent, "What would you like to do?");
+		await f.click('[data-starting-mode="practice"]');
+		assert.equal(f.element('[role="textbox"]').textContent, "Keep my topic");
+		assert.deepEqual(f.paths, [], "same-surface actions must not navigate away from the shared draft");
+		assert.deepEqual(f.writes, [], "choices, Back, picker and navigation never create sessions");
+	} finally { await f.close(); }
+});
+
+it("explicit Practice entry exposes Back and retains an editable draft on creation failure", async () => {
+	const f = await startingFlow({ practice: true });
+	try {
+		assert.equal(f.document.querySelector("h1")?.textContent, "New Practice session");
+		await f.type("Practice without a previous Learn session");
+		await act(async () => { f.element('[data-testid="composer"]').dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
+		assert.deepEqual(f.writes, [{ path: "/api/chats", body: { title: "Practice without a previous Learn session", kind: "practice" } }]);
+		assert.ok(f.document.querySelector('[role="alert"]'));
+		assert.equal(f.element('[role="textbox"]').textContent, "Practice without a previous Learn session");
+		await f.back();
+		await f.click('[data-starting-mode="teach"]');
+		assert.equal(f.element('[role="textbox"]').textContent, "Practice without a previous Learn session");
+		await f.click('[data-testid="new-session"]');
+		assert.equal(f.document.querySelector("h1")?.textContent, "What would you like to do?");
+		await f.click('[data-starting-mode="practice"]');
+		assert.equal(f.element('[role="textbox"]').textContent, "Practice without a previous Learn session");
+		assert.deepEqual(f.paths, []);
+	} finally { await f.close(); }
+});
+
+it("setup interception preserves the opening draft without creating a session", async () => {
+	const f = await startingFlow({ configured: false });
+	try {
+		await f.click('[data-starting-mode="teach"]');
+		await f.type("Explain parity");
+		await act(async () => { f.element('[data-testid="composer"]').dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
+		assert.ok(f.document.querySelector('[data-testid="setup-dialog"]'));
+		assert.equal(f.element('[role="textbox"]').textContent, "Explain parity");
+		assert.deepEqual(f.writes, []);
+		assert.deepEqual(f.paths, []);
+	} finally { await f.close(); }
+});
+
+it("ordinary New session cancels a pending picker without losing the in-flow draft", async () => {
+	const f = await startingFlow();
+	const originalFetch = globalThis.fetch;
+	let resolveGraph!: (response: Response) => void;
+	const graph = new Promise<Response>(resolve => { resolveGraph = resolve; });
+	globalThis.fetch = async (url, options) => url === "/api/graph" ? graph : originalFetch(url, options);
+	try {
+		await f.click('[data-starting-mode="teach"]');
+		await f.type("Keep my topic");
+		await f.click('[data-testid="practice-props-chip"]');
+		await f.click('[data-testid="new-session"]');
+		await act(async () => { resolveGraph(Response.json({ propositions: [], chains: [], sessions: {}, fileSources: {} })); });
+		assert.equal(f.document.querySelector("h1")?.textContent, "What would you like to do?");
+		assert.ok(!f.document.querySelector('[data-testid="chain-table-overlay"]'), "late picker response cannot cover the choices");
+		await f.click('[data-starting-mode="practice"]');
+		assert.equal(f.element('[role="textbox"]').textContent, "Keep my topic");
+		assert.deepEqual(f.writes, []);
+	} finally { globalThis.fetch = originalFetch; await f.close(); }
+});
+
+
+it("an explicit Practice entry received by an open starting flow changes its composer without discarding the draft", async () => {
+	const f = await startingFlow();
+	try {
+		await f.click('[data-starting-mode="teach"]');
+		await f.type("Keep my topic");
+		await f.enterPractice();
+		assert.equal(f.document.querySelector("h1")?.textContent, "New Practice session");
+		assert.equal(f.element('[role="textbox"]').textContent, "Keep my topic");
+		await f.back();
+		assert.equal(f.document.querySelector("h1")?.textContent, "What would you like to do?");
+		assert.deepEqual(f.writes, []);
+	} finally { await f.close(); }
+});

@@ -55,6 +55,16 @@ for (const mobile of [false, true]) it(`${mobile ? "mobile" : "desktop"} sidebar
 		assert.equal(paths.at(-1), "/chat/existing");
 		if (mobile) assert.equal(f.document.querySelector('[role="dialog"]'), null);
 		await openMobile();
+		const newSession = f.document.querySelector<HTMLElement>('[data-testid="new-session"]');
+		assert.ok(newSession);
+		await f.click(newSession);
+		assert.equal(paths.at(-1), "/chat/new", "ordinary creation entry opens choices from an existing session");
+		if (mobile) assert.equal(f.document.querySelector('[role="dialog"]'), null);
+		const newKey = new window.Event("keydown", { bubbles: true, cancelable: true });
+		Object.assign(newKey, { key: "n", ctrlKey: true });
+		await act(async () => { f.document.body.dispatchEvent(newKey); });
+		assert.equal(paths.at(-1), "/chat/new", "new-session shortcut retains its ordinary destination");
+		await openMobile();
 		const home = f.document.querySelector<HTMLElement>('a[aria-label="Home"]')!;
 		assert.equal(home.getAttribute("href"), "/", "home logo keeps its current destination");
 		await f.click(home);

@@ -1,5 +1,6 @@
 "use client";
 
+import { showStartingChoices } from "./starting-flow-navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -486,7 +487,7 @@ function SessionsSidebar() {
 	   client-side filter over the poll snapshot — no server round trip. */
 	const newSession = useCallback(() => {
 		closeMobile();
-		router.push("/chat/new");
+		if (!showStartingChoices()) router.push("/chat/new");
 	}, [closeMobile, router]);
 
 	/* FUZZY (owner round 8, 2026-10-05): subsequence match ranked by
@@ -889,6 +890,7 @@ function SessionsSidebar() {
 						<Link
 							href="/"
 							onClick={closeMobile}
+							onNavigate={(event) => { if (showStartingChoices()) event.preventDefault(); }}
 							aria-label="Home"
 							className="lh-no-drag flex size-9 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50"
 						>
@@ -914,24 +916,12 @@ function SessionsSidebar() {
 					<button
 						type="button"
 						data-testid="new-session"
-						title="Learn"
+						title="New session"
 						onClick={() => void newSession()}
 						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						<PlusIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Learn</span>
-						<span className="sr-only">create a new Learn session</span>
-					</button>
-					<button
-						type="button"
-						data-testid="new-session-practice"
-						title="Practice"
-						onClick={() => { closeMobile(); router.push("/chat/new?mode=practice"); }}
-						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-					>
-						<DumbbellIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Practice</span>
-						<span className="sr-only">create a new Practice session</span>
+						<span className="min-w-0 truncate">New session</span>
 					</button>
 					<Hint label="Knowledge" action="jump-graph" side="right">
 						<Link
