@@ -17,7 +17,8 @@
  * 127.0.0.1 on a kernel-assigned
  * free port, NODE_ENV=production, a THROWAWAY LH_DATA_DIR and an EMPTY
  * LH_AUTH_FILE under os.tmpdir() (no real keys or data ever touch it) —
- * polls GET / until 200, then probes the GET-only API surface (graph /
+ * waits for a connection, requires the first GET / to render successfully,
+ * renders a synthetic Chat, then probes the GET-only API surface (graph /
  * models / settings — no side effects). Any non-200, an early server
  * exit, or a 30s boot timeout fails the gate and prints the server's own
  * log tail for diagnosis. The child is ALWAYS killed before exit — a
@@ -67,19 +68,28 @@ function freePort() {
 	});
 }
 
-/** One GET; resolves the status code (0 = connection refused/failed). */
+/** One complete GET (status 0 = connection refused/failed). */
 function get(url) {
 	return new Promise((resolve) => {
 		const req = http.get(url, (res) => {
-			res.resume();
-			resolve(res.statusCode ?? 0);
+			let body = "";
+			res.setEncoding("utf8");
+			res.on("data", chunk => { body += chunk; });
+			res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+			res.on("error", () => resolve({ status: 0, body: "" }));
 		});
-		req.on("error", () => resolve(0));
+		req.on("error", () => resolve({ status: 0, body: "" }));
 		req.setTimeout(5000, () => {
 			req.destroy();
-			resolve(0);
+			resolve({ status: 0, body: "" });
 		});
 	});
+}
+
+function assertRenderedPage(body, marker, route) {
+	if (!body.includes(marker) || /data-dgst=|:E\{"digest":/.test(body)) {
+		throw new Error(`${route} did not render its expected content without an error boundary`);
+	}
 }
 
 async function main() {
@@ -107,6 +117,13 @@ async function main() {
 	const authFile = path.join(home, "auth.json");
 	fs.writeFileSync(authFile, "{}\n", "utf-8");
 	createPluginSmokeFixture(home);
+	// A real, empty session exercises production Chat SSR without a provider.
+	const ssrChatId = "chat_production_ssr_smoke";
+	fs.mkdirSync(path.join(dataDir, "chats"), { recursive: true });
+	fs.writeFileSync(path.join(dataDir, "chats", `${ssrChatId}.json`), JSON.stringify({
+		version: 2, id: ssrChatId, title: "Production SSR smoke", messages: [],
+		createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
+	}));
 	const imports = [];
 	if (ISOLATED_MODE) {
 		// Reject absolute import escapes as well as incidental upward resolution.
@@ -180,16 +197,28 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 		const deadline = Date.now() + BOOT_TIMEOUT_MS;
 		while (Date.now() < deadline) {
 			if (exited) throw new Error(`server exited before answering on ${url}`);
-			boot = await get(url);
-			if (boot === 200) break;
+			const response = await get(url);
+			boot = response.status;
+			// Retry only connection failures. A cold SSR 500 must not be hidden
+			// by the next request succeeding after module initialization settles.
+			if (boot !== 0 && boot !== 200) throw new Error(`cold GET / → ${boot} (expected 200)`);
+			if (boot === 200) {
+				assertRenderedPage(response.body, 'data-testid="new-session"', "cold GET /");
+				break;
+			}
 			await new Promise((r) => setTimeout(r, POLL_MS));
 		}
 		if (boot !== 200) throw new Error(`server never answered 200 on ${url} (last status: ${boot})`);
-		console.log(`[smoke-server] boot ok: GET / → 200 (${url})`);
+		console.log(`[smoke-server] boot ok: cold GET / → 200 (${url})`);
+		const chatResponse = await fetch(`${url}/chat/${ssrChatId}`, { signal: AbortSignal.timeout(30_000) });
+		const chatHtml = await chatResponse.text();
+		if (chatResponse.status !== 200) throw new Error(`synthetic Chat SSR failed (status ${chatResponse.status})`);
+		assertRenderedPage(chatHtml, "Production SSR smoke", "synthetic Chat SSR");
+		console.log("[smoke-server] synthetic Chat SSR → 200, rendered without an error boundary");
 
-		// 2) API surface: every probe must be 200.
+		// 2) API surface: every probe must be 200; cold rendering must stay clean.
 		for (const route of PROBES) {
-			const status = await get(url + route);
+			const { status } = await get(url + route);
 			if (status !== 200) throw new Error(`GET ${route} → ${status} (expected 200)`);
 			console.log(`[smoke-server] GET ${route} → 200`);
 		}

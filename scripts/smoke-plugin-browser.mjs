@@ -608,8 +608,8 @@ export async function verifyPluginBrowser(url, options = {}) {
 			first: node.children[0]?.textContent.trim(), second: node.children[1]?.textContent.trim(),
 		}));
 		assert.equal(sidebarLayout.columns, 2); assert.equal(sidebarLayout.children, 11);
-		assert.equal(sidebarLayout.scrollable, true); assert.match(sidebarLayout.first, /Teaching/); assert.match(sidebarLayout.second, /Practice/);
-		evidence.assertions.push("Sidebar uses row-major Teaching/Practice first row and capped two-column overflow above ten total buttons");
+		assert.equal(sidebarLayout.scrollable, true); assert.equal(sidebarLayout.first, "New session"); assert.equal(sidebarLayout.second, "Knowledge");
+		evidence.assertions.push("Sidebar uses row-major New session/Knowledge first row and capped two-column overflow above ten total buttons");
 		await closeSettings();
 		await openProof();
 		for (const asset of ["/plugin-loader.js", `${PLUGIN}/assets/main.js`, `${PLUGIN}/assets/assets/helper.js`, `${PLUGIN}/assets/assets/markdown-proof.js`, `${PLUGIN}/assets/assets/question-proof.js`, `${PLUGIN}/assets/assets/session-proof.js`]) {
