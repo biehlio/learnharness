@@ -455,7 +455,7 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 }
 
 /** The three-way kind filter (practice sessions, owner 2026-10-04):
- *  Teaching / All / Practice — a client-side filter over the same
+ *  Learn / All / Practice — a client-side filter over the same
  *  snapshot, persisted in localStorage, defaulting to All. */
 export type SessionKindFilter = "teach" | "all" | "practice";
 const KIND_FILTER_KEY = "lh:session-kind-filter";
@@ -914,13 +914,13 @@ function SessionsSidebar() {
 					<button
 						type="button"
 						data-testid="new-session"
-						title="Teaching"
+						title="Learn"
 						onClick={() => void newSession()}
 						className="flex min-w-0 w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					>
 						<PlusIcon className="size-3 shrink-0" />
-						<span className="min-w-0 truncate">Teaching</span>
-						<span className="sr-only">create a new teaching session</span>
+						<span className="min-w-0 truncate">Learn</span>
+						<span className="sr-only">create a new Learn session</span>
 					</button>
 					<button
 						type="button"
@@ -931,7 +931,7 @@ function SessionsSidebar() {
 					>
 						<DumbbellIcon className="size-3 shrink-0" />
 						<span className="min-w-0 truncate">Practice</span>
-						<span className="sr-only">create a new practice session</span>
+						<span className="sr-only">create a new Practice session</span>
 					</button>
 					<Hint label="Knowledge" action="jump-graph" side="right">
 						<Link
@@ -1027,7 +1027,7 @@ function SessionsSidebar() {
 				{/* The three-way filter, HEADING THE LIST (owner round 8b,
 				    2026-10-05 — moved below the search): it scopes what the
 				    list shows, so it sits directly above it as a caption row;
-				    search stays the top muscle-memory target. Order: Teaching /
+				    search stays the top muscle-memory target. Order: Learn /
 				    Practice / All — the real modes first, "All" as the escape
 				    hatch on the right, mirroring the create-buttons above.
 				    Persisted client-side. */}
@@ -1046,7 +1046,7 @@ function SessionsSidebar() {
 									: "text-muted-foreground hover:text-foreground",
 							)}
 						>
-							{f === "teach" ? "Teaching" : f === "all" ? "All" : "Practice"}
+							{f === "teach" ? "Learn" : f === "all" ? "All" : "Practice"}
 						</button>
 					))}
 				</div>

@@ -25,7 +25,7 @@ function render(props: Partial<Parameters<typeof KnowledgeSummary>[0]> = {}) {
 describe("KnowledgeSummary — the quiet home summary (2026-10-06)", () => {
 	it("every count on its OWN line — no dot separators (owner refinement, same day)", () => {
 		const html = render();
-		for (const line of ["12 propositions", "5 chains", "3 teaching sessions", "2 practice sessions", "4 imported notes"]) {
+		for (const line of ["12 propositions", "5 chains", "3 Learn sessions", "2 Practice sessions", "4 imported notes"]) {
 			const i = html.indexOf(line);
 			assert.ok(i !== -1, `${line} renders`);
 			// own-line: the count is its own text node — the char after the
@@ -39,7 +39,7 @@ describe("KnowledgeSummary — the quiet home summary (2026-10-06)", () => {
 	it("the two blocks part with an empty line — graph counts, then session counts", () => {
 		const html = render();
 		const graphBlock = html.indexOf("12 propositions");
-		const sessionsBlock = html.indexOf("3 teaching sessions");
+		const sessionsBlock = html.indexOf("3 Learn sessions");
 		assert.ok(graphBlock !== -1 && sessionsBlock !== -1);
 		assert.ok(sessionsBlock > graphBlock, "sessions come after the graph block");
 		// the parting is a dedicated spacer element (h-4), not a paragraph
@@ -50,8 +50,8 @@ describe("KnowledgeSummary — the quiet home summary (2026-10-06)", () => {
 		const html = render({ propositions: 1, chains: 1, teachSessions: 1, practiceSessions: 1, importedNotes: 1 });
 		assert.ok(html.includes("1 proposition"));
 		assert.ok(html.includes("1 chain"));
-		assert.ok(html.includes("1 teaching session"));
-		assert.ok(html.includes("1 practice session"));
+		assert.ok(html.includes("1 Learn session"));
+		assert.ok(html.includes("1 Practice session"));
 		assert.ok(html.includes("1 imported note"));
 	});
 
@@ -67,6 +67,7 @@ describe("KnowledgeSummary — the quiet home summary (2026-10-06)", () => {
 		assert.ok(html.includes("<p>Start a session to begin learning.</p>"));
 		assert.ok(html.includes("Attach your material with the paperclip or drag and drop.</p>"));
 		assert.ok(html.includes("0 propositions") && html.includes("0 imported notes"));
+		assert.ok(html.includes("0 Learn sessions") && html.includes("0 Practice sessions"));
 		assert.ok(!html.includes("import notes to begin"));
 	});
 
