@@ -1846,7 +1846,10 @@ async function verifySessionExtensions({ page, evidence, admissionCall: call, op
 			semanticDisplay: getComputedStyle(node.querySelector('[data-plugin-session-surface]')).display,
 			semanticBounds: box(node.querySelector('[data-plugin-session-surface]')),
 			topbar: box(document.querySelector("main header")), sidebar: box(document.querySelector("aside")),
-			visibleTitle: node.querySelector("h2")?.textContent, closeVisible: !!node.querySelector('button[aria-label="Close"]'),
+			role: node.querySelector("[data-plugin-session-surface]").getAttribute("role"),
+			accessibleTitle: node.querySelector("[data-plugin-session-surface]").getAttribute("aria-label"),
+			frameTitle: node.querySelector("[data-plugin-session-surface-frame]").getAttribute("aria-label"),
+			visibleHeading: node.querySelector("h2")?.textContent ?? null, closeVisible: !!node.querySelector('button[aria-label="Close"]'),
 			composerCovered: !!document.querySelector('[data-testid="composer"]')?.closest("[inert]") };
 	});
 	evidence.sessionExtensions.push({ label: "surface body geometry", ...regionBounds });
@@ -1856,7 +1859,10 @@ async function verifySessionExtensions({ page, evidence, admissionCall: call, op
 		`Surface must fill the actual native session body boundary (${dimension}): ${JSON.stringify(regionBounds)}`);
 	assert.ok(regionBounds.region.y >= regionBounds.topbar.bottom - 1, "Surface must not cover native topbar");
 	assert.ok(regionBounds.region.x >= regionBounds.sidebar.right - 1, "Surface must not cover sidebar");
-	assert.equal(regionBounds.visibleTitle, "Session extension proof"); assert.equal(regionBounds.closeVisible, true);
+	assert.equal(regionBounds.role, "region");
+	assert.equal(regionBounds.accessibleTitle, SESSION.title); assert.equal(regionBounds.frameTitle, SESSION.title);
+	assert.equal(regionBounds.visibleHeading, null, "Surface title is accessible-only, not a host heading row");
+	assert.equal(regionBounds.closeVisible, true);
 	assert.equal(regionBounds.composerCovered, true, "Covered native input must not remain interactive");
 	await action("nested");
 	await page.waitForSelector('[data-smoke-session-surface="1"]', { visible: true });
@@ -1927,7 +1933,9 @@ async function verifySessionExtensions({ page, evidence, admissionCall: call, op
 	await page.locator('[data-testid="teach-check-reveal"]').click();
 	await page.waitForSelector('[data-smoke-question-editor]:not(:disabled)', { visible: true });
 	const original = '  function canvasAnswer() {\n\treturn "<svg> & PNG";\n}  \n';
-	await page.locator('[data-smoke-question-editor]').fill(original);
+	await page.focus('[data-smoke-question-editor]');
+	await page.keyboard.sendCharacter(original);
+	assert.equal(await page.$eval('[data-smoke-question-editor]', node => node.value), original, "Code draft entry preserves exact whitespace before transformed submission");
 	await page.locator('[data-testid="plugin-question-dock"] [aria-label="Your thinking"]').fill("Separate answer thinking.");
 	const answerArm = await arm(false);
 	const countBefore = hooks(await status()).length;
@@ -1948,10 +1956,16 @@ async function verifySessionExtensions({ page, evidence, admissionCall: call, op
 	assert.ok(modelContent.includes("reading") && modelContent.includes("thinking"), "Provider projection labels separate thinking channels");
 	await release(SESSION.chatId);
 	await page.waitForFunction(() => [...document.querySelectorAll('main img[alt="Submitted image"]')].length === 4);
-	const channelPlacement = await page.$$eval('main img[alt="Submitted image"]', images => images.map(image => ({ src: image.src,
-		thinkingLabel: (() => { let node = image.parentElement; while (node && node.tagName !== "MAIN") { const button = node.querySelector(':scope > button[aria-expanded]'); if (button) return button.textContent.trim(); node = node.parentElement; } return null; })() })));
-	assert.ok(channelPlacement.some(entry => entry.thinkingLabel?.includes("THINKING WHILE READING")), "Reading image has separate visible host container");
-	assert.ok(channelPlacement.some(entry => entry.thinkingLabel?.includes("YOUR THINKING")), "Question-thinking image has visible host thinking container");
+	const channelPlacement = await page.$$eval('main img[alt="Submitted image"]', images => images.map(image => {
+		const block = image.closest('[data-testid="reading-thinking-block"], [data-testid="your-thinking"]');
+		return { src: image.src, thinkingBlock: block?.getAttribute("data-testid") ?? null,
+			thinkingLabel: block?.querySelector('button[aria-expanded]')?.textContent.trim() ?? null,
+			insideAnswerCard: !!image.closest('[data-testid="plugin-question-answered"]') };
+	}));
+	for (const [testId, image, insideAnswerCard] of [["reading-thinking-block", answerArm.reading, false], ["your-thinking", answerArm.thinking, true]]) {
+		assert.deepEqual(channelPlacement.filter(entry => entry.thinkingBlock === testId), [{ src: `data:${image.mimeType};base64,${image.data}`,
+			thinkingBlock: testId, thinkingLabel: "YOUR THINKING", insideAnswerCard }], "Separate host thinking block retains its exact channel image and native card placement");
+	}
 	assert.equal(await page.$eval('[data-smoke-question-answered]', node => node.textContent), original + SESSION.codeSuffix, "Ordinary external renderer preserves transformed code verbatim while host owns images outside it");
 	evidence.sessionExtensions.push({ label: "genuine plugin JSON-string answer transform, code verbatim, three native image channels and actual adapter payload", answerInput, answerResult, channelPlacement, provider: state.requests.at(-1) });
 	await screenshot("session-native-answer-images");
