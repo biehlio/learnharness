@@ -14,8 +14,12 @@ import React from "react";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SessionRow, timeAgo } from "../components/sidebar.tsx";
+import { AppShell, SessionRow, timeAgo } from "../components/sidebar.tsx";
 import type { ChatListItem } from "../src/core/index.ts";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
+import { parseHTML } from "linkedom";
+import { ServerEventsProvider } from "../components/server-events.tsx";
 
 function item(overrides: Partial<ChatListItem>): ChatListItem {
 	return {
@@ -37,6 +41,27 @@ function item(overrides: Partial<ChatListItem>): ChatListItem {
 function render(chat: ChatListItem, active = false) {
 	return renderToStaticMarkup(<SessionRow chat={chat} active={active} onOpen={() => {}} />);
 }
+
+it("sidebar entry actions and filters name the learner modes Learn and Practice", () => {
+	const router = { bfcacheId: "mode-labels", back() {}, forward() {}, refresh() {}, push() {}, replace() {}, async prefetch() {} };
+	const html = renderToStaticMarkup(
+		<AppRouterContext.Provider value={router}><PathnameContext.Provider value="/">
+			<ServerEventsProvider connect={() => ({ close() {}, onOpen() {}, onEvent() {} })}>
+				<AppShell><div /></AppShell>
+			</ServerEventsProvider>
+		</PathnameContext.Provider></AppRouterContext.Provider>,
+	);
+	const { document } = parseHTML(html);
+	for (const [id, label] of [["new-session", "Learn"], ["new-session-practice", "Practice"]]) {
+		const action = document.querySelector(`[data-testid="${id}"]`)!;
+		assert.equal(action.getAttribute("title"), label);
+		assert.equal(action.querySelector("span:not(.sr-only)")?.textContent, label);
+		assert.equal(action.querySelector(".sr-only")?.textContent, `create a new ${label} session`);
+	}
+	assert.equal(document.querySelector('[data-testid="kind-filter-teach"]')?.textContent, "Learn");
+	assert.equal(document.querySelector('[data-testid="kind-filter-practice"]')?.textContent, "Practice");
+	assert.equal(document.querySelector('[data-testid="kind-filter-all"]')?.textContent, "All");
+});
 
 describe("SessionRow", () => {
 	it("no phase strips, no phase colors — the retired decoration", () => {

@@ -154,3 +154,15 @@ test("session keyboard invocation captures a fresh immutable whole-view snapshot
 		assert.ok(Object.isFrozen(contexts[0]!.view.composer)); assert.equal(contexts[0]!.placement, "keyboard"); off();
 	} finally { await f.finish(); }
 });
+
+test("keyboard settings display Learn and Practice for plugin session scopes", async () => {
+	const f = await mountPluginChrome({ activate(ctx) {
+		ctx.registerAction({ id: "session-action", name: "Session action", shortcut: { scope: { sessions: ["teaching", "practice"] } }, run() {} });
+	} }, <KeyboardSection />);
+	try {
+		const row = f.document.querySelector('[data-testid="kbd-row-plugin:fixture:session-action"]');
+		assert.ok(row);
+		assert.match(row.textContent ?? "", /Learn · Practice/);
+		assert.doesNotMatch(row.textContent ?? "", /Teaching/);
+	} finally { await f.close(); }
+});
