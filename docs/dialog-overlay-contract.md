@@ -40,6 +40,8 @@ Native browser Tab and Shift+Tab navigation is disabled, including in dialogs an
 Explicit application bindings still apply within their eligible scope:
 
 - Plain Tab invokes the configured forward field-cycle action or question-choice row/thinking action.
+  On the sessionless starting flow only, that explicit forward cycle includes the
+  mode choices and composer controls in visual order, wrapping forward.
 - Shift+Tab invokes the thinking-level cycle.
 - Shortcut rebinding can record Tab as a binding candidate.
 

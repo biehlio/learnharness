@@ -297,7 +297,12 @@ it("leaving and returning during pending creation cannot start a duplicate sessi
 	try {
 		await f.click('[data-starting-mode="teach"]');
 		await f.type("Only one session");
-		await act(async () => { f.element('[data-testid="composer"]').dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
+		await act(async () => {
+			const composer = f.element('[data-testid="composer"]');
+			composer.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+			composer.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+		});
+		assert.equal(creations, 1, "same-render repeated sends share the draft owner's single-flight guard");
 		await f.navigate("/knowledge");
 		await f.navigate("/chat/new");
 		assert.equal(f.document.querySelector("h1")?.textContent, "What would you like to do?");

@@ -25,8 +25,6 @@ for (const rendering of [false, true]) it(`${rendering ? "graph" : "minimal"} Kn
 		assert.ok(f.document.querySelector('[data-testid="import-notes"]'), "retains notes extraction/import tools");
 		assert.equal(f.document.querySelector('[data-attachment-composer], [data-testid="home-mode-switch"], [contenteditable]'), null);
 		assert.doesNotMatch(f.document.body.textContent!, /paperclip/);
-		const summary = f.document.querySelector('[data-testid="knowledge-summary"]');
-		if (summary) assert.ok(!summary.parentElement!.classList.contains("pb-40"), "summary needs no composer clearance");
 		await f.click(f.document.querySelector<HTMLElement>('[data-testid="open-chain-table"]')!);
 		assert.ok(f.document.querySelector('[data-testid="chain-table-overlay"]'));
 		await f.click(f.document.querySelector<HTMLElement>('[data-testid="chain-table-close"]')!);

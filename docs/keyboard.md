@@ -56,6 +56,12 @@ handling; this is not a guarantee for every OS/IME or layout-specific key.
   session the order is reading-thinking → active dock fields → composer,
   including only fields currently mounted. From elsewhere it enters the first
   field. The expanded select-question dock has its own rows↔thinking cycle below.
+  The sessionless starting flow (Home and `/chat/new`) is a local exception:
+  Tab cycles enabled, visible mode choices and composer controls in visual order,
+  wrapping forward. After choosing Learn or Practice this includes Back, Pick
+  nodes, Clear/setup when present, the editor, attachments, Send, dictation and
+  model/thinking controls. Covered controls remain excluded; this does not enable
+  native traversal or change the field cycle in existing sessions/plugins.
 - **Shift+Tab** cycles the model's thinking level, including while typing; it is
   not backward focus traversal. Connection dialogs can own their own Tab trap.
 - **Esc** acts on the active field or topmost surfaced layer first: for example,

@@ -17,40 +17,13 @@ import { StatsBar } from "@/components/stats-bar";
 import { ChainTableOverlay } from "@/components/chain-table.tsx";
 import { ComposerActions, NodePickerControl } from "@/components/composer-actions";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
-import { SessionStarter } from "@/components/start-session";
 import type { GraphSnapshot } from "@/src/core";
 
+export { startDraftSession } from "./starting-draft";
 export type { DraftPick } from "./starting-draft";
 
 /** Home and /chat/new share this sessionless starting flow. */
 const DOCK = "mx-auto w-full max-w-[46rem] px-4";
-
-/**
- * Create, safely hand over the full opening text, then return a short
- * /chat/<id> target. Storage/creation failures leave the caller's draft
- * intact. The shared draft's starter reuses an already-created session on an
- * unchanged retry. The server stamps settings at birth; no settings PUT.
- */
-export async function startDraftSession(
-	text: string,
-	fetchLike: typeof fetch,
-	mode?: "practice",
-	picks?: readonly DraftPick[],
-	starter = new SessionStarter(),
-	settingsIdentity?: string,
-): Promise<string | null> {
-	const t = text.trim();
-	if (!t) return null;
-	return starter.start(
-		{
-			title: t,
-			...(mode === "practice" ? { kind: "practice" as const } : {}),
-			...(picks && picks.length > 0 ? { graphContext: { propositions: picks } } : {}),
-		},
-		fetchLike,
-		settingsIdentity,
-	);
-}
 
 /** The pure shell (no router) — the render-test seam: the draft view's
  *  visible surface, assembled from the same pieces a fresh chat shows. */
@@ -111,12 +84,15 @@ export function DraftShell({
 	// Voice dictation (STT wave, 2026-09-17): finals append at the end of the
 	// draft text (via the parent's onChange — the truth lives there); the
 	// strip lives in the stats bar's middle slot.
-	// Tab navigates INTO the composer (owner, keyboard round 2026-10-06):
-	// the only text field on this surface — the cycle's whole chain.
-	const cycleComposer = useCallback((): readonly HTMLElement[] =>
-		Array.from(document.querySelectorAll<HTMLElement>('[data-testid="composer"] [data-file-path-input]')),
-		[]);
-	useFieldCycle(cycleComposer);
+	// Starting-flow exception: choices and composer actions join the explicit
+	// forward Tab cycle in visual/DOM order. Shared eligibility still excludes
+	// covered controls; native Tab and the global Shift+Tab law stay unchanged.
+	const startingControlsRef = useRef<HTMLElement>(null);
+	const cycleStartingControls = useCallback((): readonly HTMLElement[] =>
+		Array.from(startingControlsRef.current?.querySelectorAll<HTMLElement>(
+			'button:not([disabled]):not([aria-disabled="true"]), [data-file-path-input]',
+		) ?? []), []);
+	useFieldCycle(cycleStartingControls);
 	const dictation = useDictation({
 		disabled: mode === null,
 		append: (t) => onChange(joinDictation(text, t)),
@@ -158,7 +134,7 @@ export function DraftShell({
 			<div className="flex min-w-0 flex-1 flex-col">
 				<div ref={bodyRef} className="relative flex min-h-0 flex-1">
 					<div className="w-full overflow-y-auto px-0 pb-6 pt-16">
-						<main className={`${DOCK} flex min-h-full flex-col justify-center`} data-session-draft>
+						<main ref={startingControlsRef} className={`${DOCK} flex min-h-full flex-col justify-center`} data-session-draft>
 							{mode === null ? (
 								<div className="space-y-6">
 									<h1 className="text-center text-xl font-medium">What would you like to do?</h1>
@@ -236,7 +212,7 @@ export function NewSession({ initialConfigured, mode: initialMode = null }: { in
 	useEffect(() => { setMode(initialMode); }, [initialMode]);
 	const router = useRouter();
 	const pathname = usePathname();
-	const { text, textRef, applyText, picks, picksRef, applyPicks, busy, setBusy, startingRef, starterRef } = useStartingDraft();
+	const { text, applyText, picks, applyPicks, busy, canStartSession, startSession } = useStartingDraft();
 	const [startError, setStartError] = useState(false);
 	// Picker presentation and its lazy snapshot belong to this visit, not
 	// the shared unfinished text and resolved selection.
@@ -283,8 +259,7 @@ export function NewSession({ initialConfigured, mode: initialMode = null }: { in
 	const [setupOpen, setSetupOpen] = useState(false);
 
 	const send = useCallback(() => {
-		const draft = textRef.current.trim();
-		if (!draft || startingRef.current) return;
+		if (!canStartSession()) return;
 		if (!configured) {
 			setSetupOpen(true);
 			return;
@@ -304,27 +279,11 @@ export function NewSession({ initialConfigured, mode: initialMode = null }: { in
 			openModelPicker();
 			return; // The learner replaces it explicitly, then sends again.
 		}
-		startingRef.current = true;
-		setBusy(true);
 		setStartError(false);
-		void startDraftSession(draft, fetch, mode === "practice" ? "practice" : undefined, picksRef.current,
-			starterRef.current, JSON.stringify(catalog?.slots.strong))
-			.then((target) => {
-				if (target) {
-					router.push(target);
-					applyText("");
-					applyPicks([]);
-					starterRef.current = new SessionStarter();
-				}
-				startingRef.current = false;
-				setBusy(false);
-			})
-			.catch(() => {
-				startingRef.current = false;
-				setBusy(false);
-				setStartError(true);
-			});
-	}, [router, configured, zeroKeys, catalog, mode, applyText, applyPicks, textRef, picksRef, starterRef, startingRef, setBusy]);
+		void startSession(mode === "practice" ? "practice" : undefined,
+			JSON.stringify(catalog?.slots.strong), (target) => router.push(target))
+			.catch(() => setStartError(true));
+	}, [router, configured, zeroKeys, catalog, mode, canStartSession, startSession]);
 
 	return (
 		<>
