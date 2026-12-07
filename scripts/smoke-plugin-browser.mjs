@@ -221,7 +221,7 @@ export async function verifyPluginBrowser(url, options = {}) {
 		return entry.knowledgePickerOpened === true && entry.method === "GET"
 			&& target.origin === base && target.pathname === "/api/graph/sources" && target.search === ""
 			&& entry.failure?.errorText === "net::ERR_ABORTED"
-			&& ["controlled knowledge bubble and full-content shared picker", "knowledge picker retains normal source rename/folder/drag editing", "SPA Home navigation and view reattach", "public dialog-origin picker foreground", "fresh Settings nests above an active main picker", "custom Settings-origin picker foreground"].includes(entry.requestStage ?? entry.stage);
+			&& ["controlled knowledge bubble and full-content shared picker", "knowledge picker retains normal source rename/folder/drag editing", "SPA Knowledge navigation and view reattach", "public dialog-origin picker foreground", "fresh Settings nests above an active main picker", "custom Settings-origin picker foreground"].includes(entry.requestStage ?? entry.stage);
 	};
 	// SessionModel deliberately reader.cancel()s after its explicit SSE [DONE]
 	// terminal. Admit only this chat's exact successful terminal streams: CDP
@@ -782,14 +782,14 @@ export async function verifyPluginBrowser(url, options = {}) {
 		await assertKnowledge("organization edits do not change selected IDs", [], 4);
 		await health();
 		evidence.assertions.push("The same picker permits actual source rename (restored), folder creation, native HTML5 drag into that folder and back to root; dedicated inert notes source leaves transcript identity/title untouched");
-		// Leave it OPEN: the existing global Graph/Home chord must dispose the
+		// Leave it OPEN: the existing global Knowledge chord must dispose the
 		// pane with the view signal, without requiring a sidebar interaction
 		// or adding proof RPCs.
 
-		evidence.stage = "SPA Home navigation and view reattach";
+		evidence.stage = "SPA Knowledge navigation and view reattach";
 		await chord("g");
-		await page.waitForFunction(mount => window.location.pathname === "/" && document.querySelectorAll(mount).length === 0, {}, MOUNT);
-		assert.equal(await page.$$eval(KNOWLEDGE_OVERLAY, nodes => nodes.length), 0, "Route-away must dispose the open knowledge portal, not leave an orphan over Home");
+		await page.waitForFunction(mount => window.location.pathname === "/knowledge" && document.querySelectorAll(mount).length === 0, {}, MOUNT);
+		assert.equal(await page.$$eval(KNOWLEDGE_OVERLAY, nodes => nodes.length), 0, "Route-away must dispose the open knowledge portal, not leave an orphan over Knowledge");
 		assert.equal(await markdownViewOrigin.evaluate(root => !root.isConnected && root.dataset.parentAborted === "true" && !root.querySelector("[data-plugin-ui-widget],svg")), true, "Route-away must abort formatted Markdown without stale SVG/widget descendants");
 		await markdownViewOrigin.dispose();
 		assert.equal(await page.$$eval('[data-smoke-markdown-output]', nodes => nodes.length), 0, "Markdown must not orphan DOM after its plugin view signal ends");
@@ -832,15 +832,15 @@ export async function verifyPluginBrowser(url, options = {}) {
 		assert.equal(await page.$eval(markdownRoot("view"), root => Number(root.dataset.viewMount)), 2);
 		assert.equal(await page.$$eval(`${markdownOutput("view")} [data-plugin-ui-widget]`, nodes => nodes.length), 1);
 		assert.equal(await page.$eval(`${markdownOutput("view")} .lh-prose`, root => root.textContent), "Static plain proof.");
-		evidence.markdown.push({ label: "Home disposes formatted view and returning mounts exactly one fresh Markdown widget", viewMount: 2, rpcCount: evidence.rpc.length });
+		evidence.markdown.push({ label: "Knowledge navigation disposes formatted view and returning mounts exactly one fresh Markdown widget", viewMount: 2, rpcCount: evidence.rpc.length });
 		assert.equal(await page.$$eval(KNOWLEDGE_CHIP, nodes => nodes.length), 1, "Reattached view must not duplicate the picker bubble");
 		assert.equal(await page.$$eval(KNOWLEDGE_OVERLAY, nodes => nodes.length), 0);
 		await assertKnowledge("fresh view mount owns fresh picker state", [], 0);
 		await openKnowledge();
 		await page.locator(`${KNOWLEDGE_OVERLAY} [data-testid="chain-table-close"]`).click();
 		await page.waitForSelector(KNOWLEDGE_OVERLAY, { hidden: true });
-		evidence.assertions.push("Leaving an open picker disposes its full-window modal; return mounts one bubble and reopens exactly one shared overlay without changing proof-RPC counts");
-		evidence.assertions.push("Home navigation disposes view DOM; return remounts once without duplicating activation, links, roots, or SSE");
+		evidence.assertions.push("Leaving an open main-pane picker disposes it; return mounts one bubble and reopens exactly one shared overlay without changing proof-RPC counts");
+		evidence.assertions.push("Knowledge navigation disposes view DOM; return remounts once without duplicating activation, links, roots, or SSE");
 		await screenshot("reattached");
 
 		evidence.stage = "public dialog-origin picker foreground";
@@ -1629,7 +1629,7 @@ export async function verifyPluginBrowser(url, options = {}) {
 		evidence.expectedFrameworkAborts = evidence.failedRequests.filter(expectedFrameworkAbort);
 		evidence.stage = "passed";
 		console.log("[smoke-plugin-browser] expected keyless-app baseline responses:", evidence.expectedFixtureResponses.map(entry => `${new URL(entry.url).pathname} ${entry.status}`).join(", "));
-		console.log("[smoke-plugin-browser] Settings enable → native ESM/relative asset → backend RPC → public display-only Markdown (view/dialog, async built-ins, update/abort/dispose/disable) → controlled full-window modal knowledge picker + native source editing → Home/remount → painted/inert dialog + Settings stack/return-to → native-number Escape/canonical acknowledgment → Agent UI 1→2→1 + held loopback admission/FIFO + panel END cancellations (no generation) → public plugin predict/check via scripted LOOPBACK native teacher, canonical editor/answer/review → Settings disable/assets denied + pending-question fallback/silent dismissal");
+		console.log("[smoke-plugin-browser] Settings enable → native ESM/relative asset → backend RPC → public display-only Markdown (view/dialog, async built-ins, update/abort/dispose/disable) → controlled full-window modal knowledge picker + native source editing → Knowledge/remount → painted/inert dialog + Settings stack/return-to → native-number Escape/canonical acknowledgment → Agent UI 1→2→1 + held loopback admission/FIFO + panel END cancellations (no generation) → public plugin predict/check via scripted LOOPBACK native teacher, canonical editor/answer/review → Settings disable/assets denied + pending-question fallback/silent dismissal");
 	} catch (error) {
 		failed = error;
 		evidence.failure = { message: String(error?.message ?? error), stack: error?.stack };
