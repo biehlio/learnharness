@@ -481,14 +481,18 @@ export async function verifyPluginBrowser(url, options = {}) {
 		const sentinel = await page.$(`${markdownOutput(scope)} [data-smoke-markdown-sentinel]`);
 		const customBaseline = await page.$eval(markdownRoot(scope), root => Number(root.dataset.customMounts));
 		const observation = await page.evaluateHandle(selector => {
-			const output = document.querySelector(selector), state = { pendingObserved: false, svgObserved: false };
-			const observer = new MutationObserver(() => { state.pendingObserved ||= !!output.querySelector('[aria-busy="true"]'); state.svgObserved ||= !!output.querySelector("svg"); });
+			const output = document.querySelector(selector), state = { pendingDiagramObserved: false, renderedDiagramObserved: false };
+			const observer = new MutationObserver(() => {
+				state.pendingDiagramObserved ||= !!output.querySelector('[data-testid="md-mermaid"][aria-busy="true"]');
+				const svg = output.querySelector('[data-testid="md-mermaid"] svg');
+				state.renderedDiagramObserved ||= !!(svg?.querySelector("path,rect,polygon") && svg.textContent.includes("Updated finish") && svg.getBoundingClientRect().width > 0);
+			});
 			observer.observe(output, { subtree: true, childList: true, attributes: true }); return { state, observer };
 		}, markdownOutput(scope));
 		await markdownAction(scope, "race"); await waitMarkdownPlain(scope);
 		const raced = await observation.evaluate(({ state, observer }) => { observer.disconnect(); return state; }); await observation.dispose();
-		evidence.markdown.push({ scope, label: "diagram update superseded by latest plain snapshot", ...raced, latestPlainRetained: true });
-		assert.equal(raced.pendingObserved, true, "The race proof must observe real async Mermaid work before accepting the latest plain snapshot; an unrendered batched update is not evidence");
+		evidence.markdown.push({ scope, label: "observed diagram work superseded by latest plain snapshot", ...raced, latestPlainRetained: true });
+		assert.equal(raced.pendingDiagramObserved || raced.renderedDiagramObserved, true, "The replacement proof must independently observe a pending diagram or rendered real SVG before accepting the latest plain snapshot; an unrendered batched update is not evidence");
 		await markdownAction(scope, "formatted"); await assertStaticFormatted(scope, customBaseline);
 		await screenshot(`markdown-${scope}-formatted`);
 		await markdownAction(scope, "invalid");
