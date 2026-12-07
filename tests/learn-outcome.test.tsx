@@ -59,13 +59,13 @@ function lesson(steps: FauxResponseStep[], kind?: "practice", pluginContribution
 	return { chat, fetch, session, requests: () => requests };
 }
 
-async function mount(fixture: ReturnType<typeof lesson>, props: { initialError?: string; initiallyCompacting?: boolean; initiallyInFlight?: boolean; initialMessages?: import("../src/core").LhMessage[] } = {}) {
+async function mount(fixture: ReturnType<typeof lesson>, props: { initialError?: string; initiallyCompacting?: boolean; initiallyInFlight?: boolean; initialMessages?: import("../src/core").LhMessage[] } = {}, frontend: import("../src/core").PluginFrontendModule = { activate() {} }) {
 	const observers = ["ResizeObserver", "IntersectionObserver"] as const;
 	const savedObservers = observers.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
 	Object.assign(globalThis, { ResizeObserver: class { observe() {} unobserve() {} disconnect() {} }, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} } });
 	const notifications = new Map<string, (data: string) => void>();
 	const connect = () => ({ close() {}, onOpen() {}, onEvent(name: string, callback: (data: string) => void) { notifications.set(name, callback); } });
-	const mounted = await mountPluginChrome({ activate() {} }, <ServerEventsProvider connect={connect}><Chat chatId={fixture.chat.id} kind={fixture.chat.kind === "practice" ? "practice" : "teach"} title="Outcome fixture" initialMessages={chatStore.getChat(fixture.chat.id)!.messages} initialConfigured {...props} /></ServerEventsProvider>, {
+	const mounted = await mountPluginChrome(frontend, <ServerEventsProvider connect={connect}><Chat chatId={fixture.chat.id} kind={fixture.chat.kind === "practice" ? "practice" : "teach"} title="Outcome fixture" initialMessages={chatStore.getChat(fixture.chat.id)!.messages} initialConfigured {...props} /></ServerEventsProvider>, {
 		pathname: `/chat/${fixture.chat.id}`, fetch: fixture.fetch,
 		prepareDom(dom) {
 			const values = new Map<string, string>();
@@ -691,5 +691,64 @@ for (const initiallyInFlight of [true, false]) {
 			await until(() => rendered.document.body.textContent?.includes("Explicitly continued after return.") === true, "Continue after reattachment");
 			assert.equal(fixture.requests(), 2);
 		} finally { response.resolve(fauxAssistantMessage("Stopped")); await sending; t.mock.timers.reset(); await rendered.close(); }
+	});
+}
+
+for (const interruption of ["typing", "typing then clearing", "hide then return"] as const) {
+	test(`delayed submission delivery preserves newer ${interruption} pause`, async t => {
+		const fixture = lesson([
+			fauxAssistantMessage([fauxText("First reading interval."), outcome("continue")], { stopReason: "toolUse" }),
+			fauxAssistantMessage([fauxText("Prepared reply processed."), outcome("continue")], { stopReason: "toolUse" }),
+			fauxAssistantMessage([fauxText("Explicit continuation processed."), outcome("continue")], { stopReason: "toolUse" }),
+			fauxAssistantMessage([fauxText("Finished."), outcome("complete")], { stopReason: "toolUse" }),
+		]);
+		const release = Promise.withResolvers<void>();
+		let hold = false, captured = "";
+		const rendered = await mount(fixture, {}, { activate(context) {
+			context.registerSubmissionInterceptor({ id: "deferred-reply", async intercept(input) {
+				if (!hold || input.type !== "text") return;
+				captured = input.content.text;
+				await release.promise;
+			} });
+		} });
+		t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+		try {
+			await sendEditor(rendered, "Explain");
+			await until(() => rendered.document.body.textContent?.includes("Continuing in 15s") === true, "normal initial send starts pacing");
+			hold = true;
+			await sendEditor(rendered, "Already submitted reply");
+			await until(() => captured === "Already submitted reply", "interceptor holds the captured submission");
+			assert.equal(fixture.requests(), 1, "preparation has not delivered the captured reply");
+			const editor = rendered.document.querySelector<HTMLElement>("[data-file-path-input]")!;
+			await act(async () => {
+				if (interruption === "hide then return") {
+					Object.defineProperty(rendered.document, "visibilityState", { configurable: true, value: "hidden" });
+					rendered.document.dispatchEvent(new window.Event("visibilitychange"));
+					Object.defineProperty(rendered.document, "visibilityState", { configurable: true, value: "visible" });
+					rendered.document.dispatchEvent(new window.Event("visibilitychange"));
+				} else {
+					editor.replaceChildren(rendered.document.createTextNode("New unsent draft"));
+					editor.dispatchEvent(new window.Event("input", { bubbles: true }));
+					if (interruption === "typing then clearing") {
+						editor.replaceChildren(); editor.dispatchEvent(new window.Event("input", { bubbles: true }));
+					}
+				}
+				t.mock.timers.tick(30_000);
+			});
+			assert.equal(fixture.requests(), 1, "an interrupted preparation cannot expire the preceding countdown");
+			await act(async () => { hold = false; release.resolve(); });
+			await until(() => rendered.document.body.textContent?.includes("Prepared reply processed.") === true && !rendered.document.querySelector('[role="status"][aria-label="Thinking"]'), "captured reply processes despite the newer pause");
+			assert.match(rendered.document.body.textContent!, /Paused/);
+			assert.doesNotMatch(rendered.document.body.textContent!, /Continuing in/);
+			if (interruption === "typing") assert.equal(editor.textContent, "New unsent draft", "accepted delivery preserves newer unsent input");
+			await act(async () => { t.mock.timers.tick(60_000); });
+			assert.equal(fixture.requests(), 2);
+			await rendered.click(continueButton(rendered.document)!);
+			await until(() => rendered.document.body.textContent?.includes("Explicit continuation processed.") === true && rendered.document.body.textContent.includes("Continuing in 15s"), "a later explicit Continue reopens pacing immediately");
+			assert.equal(fixture.requests(), 3);
+			await act(async () => { t.mock.timers.tick(15_000); });
+			await until(() => rendered.document.body.textContent?.includes("Finished.") === true && !continueButton(rendered.document), "normal next interval expires exactly once");
+			assert.equal(fixture.requests(), 4);
+		} finally { release.resolve(); t.mock.timers.reset(); await rendered.close(); }
 	});
 }
