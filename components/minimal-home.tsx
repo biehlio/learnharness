@@ -35,12 +35,14 @@ export function KnowledgeSummary({
 	teachSessions,
 	practiceSessions,
 	importedNotes,
+	browsingOnly = false,
 }: {
 	propositions: number;
 	chains: number;
 	teachSessions: number;
 	practiceSessions: number;
 	importedNotes: number;
+	browsingOnly?: boolean;
 }) {
 	const empty =
 		propositions === 0 && chains === 0 && teachSessions === 0 && practiceSessions === 0 && importedNotes === 0;
@@ -74,7 +76,7 @@ export function KnowledgeSummary({
 			{empty && (
 				<div className="pt-2 font-ui text-xs text-muted-foreground/70">
 					<p>Start a session to begin learning.</p>
-					<p className="mt-1">Attach your material with the paperclip or drag and drop.</p>
+					{!browsingOnly && <p className="mt-1">Attach your material with the paperclip or drag and drop.</p>}
 				</div>
 			)}
 		</div>
@@ -82,11 +84,14 @@ export function KnowledgeSummary({
 }
 
 export function MinimalHome({
+	browsingOnly = false,
 	chainSelectOpen = false,
 	practiceSelection,
 	onPracticeSelectionChange,
 	onChainSelectClose,
 }: {
+	/** Knowledge has no composer to clear or attachment instruction to show. */
+	browsingOnly?: boolean;
 	/** The lifted pick set drives the overlay's select mode (Done instead
 	 * of the delete fence); the chip in home's composer reflects it. */
 	chainSelectOpen?: boolean;
@@ -134,9 +139,10 @@ export function MinimalHome({
 
 	return (
 		<div className="relative h-full">
-			{/* The quiet summary — centered, biased up off the composer. */}
-			<div className="pointer-events-none flex h-full items-center justify-center pb-40">
+			{/* Home clears its composer; Knowledge centers without that dock. */}
+			<div className={`pointer-events-none flex h-full items-center justify-center${browsingOnly ? "" : " pb-40"}`}>
 				<KnowledgeSummary
+					browsingOnly={browsingOnly}
 					propositions={snapshot?.propositions.length ?? 0}
 					chains={snapshot?.chains.length ?? 0}
 					teachSessions={teachSessions}

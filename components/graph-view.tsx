@@ -964,12 +964,15 @@ export function observeNodeCardPosition(card: HTMLDivElement, container: HTMLDiv
 }
 
 export function GraphView({
+	browsingOnly = false,
 	chainSelectOpen = false,
 	practiceSelection,
 	onPracticeSelectionChange,
 	onChainSelectClose,
 	folderFilterSlot,
 }: {
+	/** Knowledge has no session composer or paperclip attachment control. */
+	browsingOnly?: boolean;
 	/** Where the folder filter control portals: the home header's top-left
 	 *  chrome, after the sidebar toggle. Absent → no folder filter control. */
 	folderFilterSlot?: HTMLElement | null;
@@ -1521,7 +1524,7 @@ export function GraphView({
 						<div className="text-lg font-medium text-foreground">Knowledge graph</div>
 						<div className="max-w-sm text-sm">
 							<p>Start a session to begin learning.</p>
-							<p className="mt-1 text-xs">Attach your material with the paperclip or drag and drop.</p>
+							{!browsingOnly && <p className="mt-1 text-xs">Attach your material with the paperclip or drag and drop.</p>}
 						</div>
 					</div>
 				</div>

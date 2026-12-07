@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { Home } from "../components/home.tsx";
+import { Knowledge } from "../components/knowledge.tsx";
 import { DraftShell, NewSession } from "../components/new-session.tsx";
 import { PluginViewScreen } from "../components/plugin-view.tsx";
 import { PluginWidgets } from "../components/plugins.tsx";
@@ -23,6 +24,8 @@ const pages: Page[] = [
 	{ name: "New draft", path: "/chat/new", node: draft, floating: true, content: '[data-testid="composer"]' },
 	{ name: "Plugin view", path: "/plugins/fixture/overview", node: <PluginViewScreen pluginId="fixture" viewId="overview" />, floating: false, content: '[data-page-plugin-input]' },
 	{ name: "Unavailable plugin view", path: "/plugins/fixture/missing", node: <PluginViewScreen pluginId="fixture" viewId="missing" />, floating: false, content: 'a[href="/"]' },
+	{ name: "Knowledge graph", path: "/knowledge", node: <Knowledge rendering />, floating: true, content: '[data-testid="open-chain-table"]' },
+	{ name: "Knowledge minimal", path: "/knowledge", node: <Knowledge rendering={false} />, floating: true, content: '[data-testid="knowledge-summary"]' },
 ];
 
 /** Real page components and real surface host; only browser geometry/fetch are
@@ -100,10 +103,10 @@ for (const page of pages) it(`${page.name}: covers page content but not native c
 	assert.equal(body.style.isolation || "", ""); assert.equal(body.style.transform || "", ""); assert.equal(body.style.zIndex || "", "");
 	assert.doesNotMatch(body.className, /\bisolate\b|\bz-\d+\b|\btransform\b/);
 	assert.doesNotMatch(boundary.stack.className, /\bisolate\b|\bz-\d+\b|\btransform\b/);
-	if (page.name.startsWith("Home")) {
+	if (page.name.startsWith("Home") || page.name.startsWith("Knowledge")) {
 		assert.equal(body.className, "absolute inset-0");
 		assert.ok(body.querySelector('main.absolute.inset-0'));
-		assert.ok(body.querySelector('[data-testid="home-mode-switch"]'), "graph and composer share coverage");
+		assert.equal(!!body.querySelector('[data-testid="home-mode-switch"]'), page.name.startsWith("Home"), "only home retains the session composer");
 	} else if (page.floating) assert.equal(body.className, "relative flex min-h-0 flex-1");
 	else {
 		assert.equal(body.className, "relative flex min-h-0 min-w-0 flex-1 flex-col");
