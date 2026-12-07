@@ -39,6 +39,7 @@ import { readPluginQuestionMessageAnnotation, readPluginQuestionCancellation, ty
 import { pluginProblemForCall, type PluginProblemSnapshot } from "./plugin-problems.ts";
 import { activeCompactionOf, type CompactionDetails } from "./compaction.ts";
 import { QUESTION_TOOLS } from "./pending.ts";
+import { RESPONSE_OUTCOME_TOOL } from "./learn-outcome.ts";
 import type { SubagentArtifactData, SubagentResultMeta } from "./contracts/jobs.ts";
 import type { PlanBlockData } from "./contracts/chat.ts";
 
@@ -250,6 +251,7 @@ export function projectView(messages: readonly LhMessage[], live?: LiveTurnState
 					if (!streamingMessage && block.thinking.trim().length === 0) continue;
 					reasoning.push({ type: "reasoning", id: `${m.id}-r${reasoningN++}`, text: block.thinking, state: "done" });
 				} else if (block.type === "toolCall") {
+					if (block.name === RESPONSE_OUTCOME_TOOL) continue;
 					const annotation = readPluginQuestionMessageAnnotation(m, contentIndex);
 					if (annotation.status !== "absent") {
 						// Source position, not reasoning-partitioned/grouped view index.

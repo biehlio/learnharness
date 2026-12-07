@@ -40,7 +40,7 @@ import {
 	type SessionPricing,
 } from "../src/core";
 
-import { copyImmutableData, pendingPluginQuestionOf, pluginQuestionCallsOf } from "../src/core/index.ts";
+import { copyImmutableData, pendingPluginQuestionOf, pluginQuestionCallsOf, learnResponseState } from "../src/core/index.ts";
 import { pluginQuestionOccurrenceKey, samePluginQuestionOccurrence, type PluginQuestionAnswerState, type PluginQuestionSnapshot, type PluginQuestionOccurrence } from "../src/core/index.ts";
 
 import type { PluginProblemSnapshot, PluginProblemSubmissionState } from "../src/core/index.ts";
@@ -614,7 +614,7 @@ export class SessionModel {
 			finally { onPostPending?.(false); }
 		};
 		let response = await post();
-		if (input.type === "plugin-question-answer" || input.type === "plugin-problem-submission") return response;
+		if (input.type === "plugin-question-answer" || input.type === "plugin-problem-submission" || input.type === "learn-continue") return response;
 		let waited = 0;
 		while (response.status === 409) {
 			await response.body?.cancel().catch(() => {});
@@ -910,6 +910,10 @@ export class SessionModel {
 		const refused = () => { settleDelivery(); return false; };
 		const recovering = this.statusValue === "error";
 		if (this.reconciliationValue !== "ready" || (!this.readyRef && !recovering)) return refused();
+		if (input.type === "learn-continue") {
+			const response = learnResponseState(this.base);
+			if (this.getState().error || !response || response.responseId !== input.responseId || (response.outcome !== undefined && response.outcome !== "continue")) return refused();
+		}
 		const pluginPending = pendingPluginQuestionOf(this.base);
 		if (!pluginPending && pluginQuestionCallsOf(this.base).some(call => call.status === "unreadable")) return refused();
 		if (pluginPending) {

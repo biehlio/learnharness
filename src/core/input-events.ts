@@ -29,6 +29,7 @@
  */
 
 import type { QuestionAnswerData } from "./question-core.ts";
+import { learnResponseState } from "./learn-outcome.ts";
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { validatePluginSubmissionImageArray, validatePluginSubmissionImages, type PluginSubmissionImages, type PluginSubmissionOccurrence } from "./plugin-submissions.ts";
 import type { LhMessage } from "./native-messages.ts";
@@ -63,6 +64,8 @@ export type ChatInput =
 	| { type: "text"; text: string; images?: ImageContent[] }
 	| { type: "answer"; toolCallId: string; answer: QuestionAnswerData; occurrence?: PluginSubmissionOccurrence }
 	| { type: "continue" }
+	/** Explicit Learn go-ahead, fenced to the response the learner read. */
+	| { type: "learn-continue"; responseId: string }
 	/** The failed-turn retry (issue #110): the banner's Retry button. */
 	| { type: "retry" }
 	/** Explicit replacement of the current malformed question batch. */
@@ -259,6 +262,9 @@ export function parseChatInput(input: unknown): ChatInput {
 			const { images: _images, ...fields } = answer;
 			return { type: "answer", toolCallId: i.toolCallId, answer: { ...fields, ...(images ? { images } : {}) }, ...(occurrence ? { occurrence } : {}) };
 		}
+		case "learn-continue":
+			if (typeof i.responseId !== "string" || !i.responseId) throw new ChatInputError("learn-continue requires responseId");
+			return { type: "learn-continue", responseId: i.responseId };
 		case "continue":
 			return { type: "continue" };
 		case "retry":
@@ -315,6 +321,11 @@ export function inputAppends(
 				throw new ChatInputError("answer input targets no pending question call");
 			}
 			return [newAnswerResult(input.toolCallId, pending.tool, input.answer)];
+		}
+		case "learn-continue": {
+			const response = record.kind !== "practice" ? learnResponseState(record.messages) : undefined;
+			if (!response || response.responseId !== input.responseId || (response.outcome !== undefined && response.outcome !== "continue")) throw new ChatInputError("This response cannot be continued. Sync the saved session.");
+			return [{ id: newMessageId(), role: "custom", customType: "learn-continue", content: "The learner chose Continue. Take the next teaching step.", display: false, details: { responseId: input.responseId }, timestamp: Date.now() }];
 		}
 		case "continue":
 			return dismissalConclusion(record);

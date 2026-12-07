@@ -116,6 +116,7 @@ import { CoverageRing } from "@/components/extraction-coverage";
 import { Button } from "@/components/ui/button";
 import {
 	activeProblemOf,
+	learnResponseState,
 	pendingQuestionOf,
 	malformedQuestionsOf,
 	dismissedAnswer,
@@ -1138,6 +1139,9 @@ export function Chat({
 	// recovers from it. Later compaction requires new input instead.
 	const retryable = !pluginOwnsDock && (status === "ready" || status === "error") && !busy && !compacting && endsInFailedTurn(nativeMessages);
 	const retryFailedTurn = () => retryFailedResponse(send, draftRef);
+	const learnResponse = kind !== "practice" && status === "ready" && !busy && !compacting && !error && !submissionRunner.occupied && !pluginOwnsDock
+		? learnResponseState(canonicalMessages) : undefined;
+	const learnContinue = learnResponse && (learnResponse.outcome === undefined || learnResponse.outcome === "continue") ? learnResponse : undefined;
 	const sendAllowed = !pluginOwnsDock && reconciliation === "ready" && !pending && !activeProblem && !compacting && !submissionRunner.occupied;
 	const pendingTextTarget = textTarget();
 	const pendingTextInput = !!pendingTextTarget && !!pluginManager?.hasPendingSubmissionInput(pendingTextTarget);
@@ -2058,7 +2062,14 @@ export function Chat({
 				    height morph (typing, a question growing the band, the
 				    fold) and NEVER overlaps the composer. */}
 				<DockOverlay
-					activityStatus={(localStream || turnInFlight || reconciliation === "syncing") ? <PendingTurnIndicator evaluating={evaluating} /> : undefined}
+					activityStatus={(localStream || turnInFlight || reconciliation === "syncing") ? (
+						<PendingTurnIndicator evaluating={evaluating} />
+					) : learnContinue ? (
+						<div role="status" className="flex items-center justify-between gap-3 px-3 py-2 text-sm text-muted-foreground">
+							<span>Continue when ready</span>
+							<Button type="button" variant="ghost" onClick={() => { void send({ type: "learn-continue", responseId: learnContinue.responseId }); }}>Continue</Button>
+						</div>
+					) : undefined}
 					viewReader={inputViewReader}
 					viewTargets={surfaceTarget ? { text: textTarget()!, answer: builtinTarget, thinking: thinkingTarget(), pluginQuestion: pluginQuestionTarget(), pluginProblem: pluginProblemTarget() } : undefined}
 					pending={pending}
