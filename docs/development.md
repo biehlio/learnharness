@@ -54,7 +54,7 @@ The installed app uses your existing server and learning data. It does not run t
 
 ## Configuration
 
-Nonsecret settings are deltas in `<data root>/settings.json`; absent values resolve through `src/core/settings.ts` and `settings-resolution.ts`. Models and role overrides are settings, not environment variables. [Prompt overrides](../src/agent/prompts/README.md) live under `<data root>/prompts/` and require explicit enable switches.
+Nonsecret settings are deltas in `<data root>/settings.json`; absent values resolve through `src/core/settings.ts` and `settings-resolution.ts`. Section PUTs replace their section except dictation: omitted fields are preserved and the merged result is validated, so legacy language-only saves cannot erase engine selection or future configuration. Models and role overrides are settings, not environment variables. [Prompt overrides](../src/agent/prompts/README.md) live under `<data root>/prompts/` and require explicit enable switches.
 
 | Variable | Purpose |
 | --- | --- |
@@ -62,7 +62,7 @@ Nonsecret settings are deltas in `<data root>/settings.json`; absent values reso
 | `LH_AUTH_FILE` | Keys/custom-endpoint binding; default repo-root `auth.json`, outside `data/`. |
 | Provider API-key variables | Optional, selected-provider dependent; UI names are in `src/core/auth-keys.ts`. |
 | `TAVILY_API_KEY`, `BRAVE_API_KEY`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `OLLAMA_API_KEY` | Optional search adapters. Without a Settings pin, the first keyed engine wins: Tavily → Brave → Exa → Firecrawl → Ollama. A pinned engine requires its own key; no silent fallback. Ollama search is hosted at ollama.com, not a local model server. Page fetching is independent; research can fetch known URLs without a search key. |
-| `DEEPGRAM_API_KEY` | Optional dictation token minting. |
+| `DEEPGRAM_API_KEY`, `ELEVENLABS_API_KEY`, `OPENAI_API_KEY`, `GROQ_API_KEY` | Optional dictation credentials: temporary tokens for Deepgram/ElevenLabs; server-side batch transcription for OpenAI/Groq. Custom transcription uses only its dedicated endpoint-bound optional key in Settings, never an environment/provider key. No fresh-install engine default. |
 | `CHROME_PATH` | Chrome/Chromium executable fallback for demo verification; Electron's browser helper is primary. No extra Chromium is downloaded. |
 | `LH_ALLOWED_HOSTS` | Browser-only mode: extra host names the API accepts besides `localhost` and IP addresses. Comma-separated, case-insensitive, port ignored, no wildcards. |
 

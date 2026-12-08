@@ -1032,27 +1032,29 @@ export function Chat({
 		const navigation = ++sideNavigation.current;
 		void recording.finishFor(`side:${id}`).then(() => {
 			if (navigation === sideNavigation.current) sideThread.close(id);
-		});
+		}).catch(() => {});
 	}, [recording.finishFor, sideThread.state?.threadId, sideThread.close]);
 	const openSideThread = useCallback((args: SideThreadOpenArgs) => {
 		const navigation = ++sideNavigation.current;
 		const current = sideThread.state;
 		const source = args.sourceMessageId ?? args.passage?.sourceMessageId ?? (args.questionCallId ? nativeMessages.find((message) => message.role === "assistant" &&
 			message.content.some((block) => block.type === "toolCall" && block.id === args.questionCallId))?.id : undefined);
-		if (current && current.segmentId !== sideSegmentId(nativeMessages, source) && recording.active && recording.destinationId === `side:${current.threadId}`) {
+		// Idle destinations can still retain an unacknowledged recording failure.
+		if (current && current.segmentId !== sideSegmentId(nativeMessages, source)) {
 			void recording.finishFor(`side:${current.threadId}`).then(() => {
 				if (navigation === sideNavigation.current) sideThread.open(args);
-			});
+			}).catch(() => {});
 		} else sideThread.open(args);
-	}, [nativeMessages, recording.active, recording.destinationId, recording.finishFor, sideThread.open, sideThread.state]);
+	}, [nativeMessages, recording.finishFor, sideThread.open, sideThread.state]);
 	const goToCurrentSideStep = sideThread.state && sideThread.currentSegmentId && sideThread.state.segmentId !== sideThread.currentSegmentId
 		? () => openSideThread({ sourceMessageId: sideThread.currentSegmentId!, anchor: sideThread.state!.anchor }) : undefined;
 	const sideDictationFor = (id: string) => {
 		const destinationId = `side:${id}`;
 		const owns = recording.destinationId === destinationId;
 		return { phase: owns ? recording.phase : "idle" as const, active: owns && recording.active,
-			blocked: !owns && recording.active, error: owns ? recording.error : null, levelRef: recording.levelRef,
+			blocked: !owns && recording.active, error: recording.errorFor(destinationId), levelRef: recording.levelRef,
 			toggle: () => recording.toggleFor({ id: destinationId, append: (text) => sideThread.saveDraft(id, joinDictation(sideThread.draftFor(id), text), true) }),
+			dismissError: () => recording.dismissErrorFor(destinationId),
 			finish: () => recording.finishFor(destinationId) };
 	};
 	const sideState = sideThread.state;
@@ -2870,7 +2872,7 @@ export function DockOverlay({
 			e.preventDefault();
 			void finishDictation().then(() => {
 				expandAndRevealRef.current();
-			});
+			}).catch(() => {});
 		};
 		document.addEventListener("keydown", onKeyDown);
 		return () => document.removeEventListener("keydown", onKeyDown);
@@ -2984,7 +2986,7 @@ export function DockOverlay({
 									? () => {
 											void finishDictation().then(() => {
 												expandAndRevealRef.current();
-											});
+											}).catch(() => {});
 										}
 									: undefined
 							}
@@ -3006,7 +3008,7 @@ export function DockOverlay({
 							) : unreadablePlugin ? (
 								<div className="px-4 py-3">
 									{reconciliation === "syncing" && <p role="status" className="text-sm text-muted-foreground">Preparing question…</p>}
-									{reconciliation === "ready" && <><p role="status" className="text-sm text-muted-foreground">Question unavailable</p><Button type="button" variant="ghost" disabled={!pluginReady} onClick={() => { void finishDictation().then(onPluginDismiss); }}>Dismiss question</Button></>}
+									{reconciliation === "ready" && <><p role="status" className="text-sm text-muted-foreground">Question unavailable</p><Button type="button" variant="ghost" disabled={!pluginReady} onClick={() => { void finishDictation().then(onPluginDismiss).catch(() => {}); }}>Dismiss question</Button></>}
 								</div>
 							) : pending ? (
 								<QuestionDock

@@ -18,6 +18,7 @@
  */
 
 import fs from "node:fs";
+import { DICTATION_CHOICE_REQUIRED, resolveDictationRouting } from "../core/dictation-routing.ts";
 import path from "node:path";
 import { SETTINGS_FILE } from "../../config.ts";
 import {
@@ -113,6 +114,13 @@ export function readSettings(): UserSettings | null {
 export function writeSettings(raw: unknown): UserSettings {
 	const settings = sanitizeUserSettings(raw);
 	if (!settings) throw new Error("settings record must be a JSON object");
+	if (settings.dictation === undefined) {
+		const previous = readDictationRouting(false);
+		if (previous.error && previous.error !== DICTATION_CHOICE_REQUIRED) {
+			// SAFETY: null deliberately persists a blocking raw-routing sentinel; the strict reader, never this typed view, authorizes capture.
+			settings.dictation = null as unknown as import("../core/settings.ts").DictationSettings;
+		}
+	}
 	if (!readFileAccessSettings().ok && settings.agent?.fileAccess === undefined) {
 		// A whole-file corruption cannot be carried by readSettings (null).
 		// Saving another preference repairs it into a BLOCKED policy unless
@@ -129,3 +137,15 @@ export const settingsStore: SettingsStore = {
 	readSettings,
 	writeSettings,
 };
+
+/** Read raw routing independently of the lenient general settings view. */
+export function readDictationRouting(deepgramKeyPresent: boolean): import("../core/dictation-routing.ts").DictationRouting {
+ try {
+  const raw: unknown = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return resolveDictationRouting(null);
+  return resolveDictationRouting((raw as Record<string, unknown>).dictation, deepgramKeyPresent);
+ } catch (error) {
+  return (error as NodeJS.ErrnoException).code === "ENOENT" && settingsAreAbsent()
+   ? resolveDictationRouting(undefined, deepgramKeyPresent) : resolveDictationRouting(null);
+ }
+}

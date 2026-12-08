@@ -107,11 +107,7 @@ export function DraftShell({
 	 * which reads its REF mirror, so the post-await timing of React's
 	 * re-render cannot eat the dictated tail. */
 	const handleSend = () => {
-		if (dictation.active) {
-			void dictation.finish().then(onSend);
-			return;
-		}
-		onSend();
+		void dictation.finish().then(onSend).catch(() => {});
 	};
 	/* Run end focuses the composer (owner, 2026-10-01): the hands are on
 	 * the keyboard from the stop — falling edge of `active` only. */

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
+import { DictationBar, type Dictation } from "../components/dictation.tsx";
 import { HostDialog } from "../components/host-dialog.tsx";
 import { InteractionLayersProvider, useInteractionLayers, type CloseOutcome, type InteractionLayersController } from "../components/interaction-layers.tsx";
 import { SettingsDialogProvider, useSettingsDialog } from "../components/settings/settings-dialog-provider.tsx";
@@ -17,7 +18,7 @@ const byTest = (id: string) => {
 	return element;
 };
 
-function fixture() {
+function fixture(dictation?: Dictation) {
 	const dom = parseHTML("<html><head></head><body><div id='root'></div></body></html>");
 	const globals = { React, window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
 	const saved = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -52,7 +53,7 @@ function fixture() {
 		settings = useSettingsDialog();
 		const [children, changeChildren] = useState<string[]>([]);
 		setChildren = changeChildren;
-		return <>{children.map(id => <HostDialog key={id} open layerId={id} aria-label={id}
+		return <>{dictation && <DictationBar dictation={dictation} />}{children.map(id => <HostDialog key={id} open layerId={id} aria-label={id}
 			onClose={() => {
 				closeCalls.push(id);
 				if (outcome === "closed") changeChildren(previous => previous.filter(child => child !== id));
@@ -155,4 +156,25 @@ it("same-instance Settings retarget synchronously invalidates an older pending o
 	await f.open();
 	assert.equal(f.controller().isOpeningCurrent(intent), false);
 	assert.equal(f.settingsReads(), 1);
+});
+
+for (const [message, key] of [
+	["Dictation needs a Deepgram key", "deepgram"],
+	["Dictation needs an ElevenLabs key", "elevenlabs"],
+	["Deepgram rejected authentication (401): check your API key in Settings → Providers → Dictation.", "deepgram"],
+	["ElevenLabs rejected authentication (403): check your API key in Settings → Providers → Dictation.", "elevenlabs"],
+	["ElevenLabs rejected authentication (401): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.", "elevenlabs"],
+	["ElevenLabs rejected authentication (403): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.", "elevenlabs"],
+] as const) it(`${key} credential errors open the correct provider row: ${message}`, async () => {
+	let cleared = false;
+	const noop = () => {};
+	const dictation: Dictation = { phase: "idle", active: false, destinationId: "main", error: message, errorFor: () => message, dismissErrorFor: noop,
+		levelRef: { current: 0 }, toggleFor: noop, finishFor: async () => {}, toggle: noop, stop: noop,
+		finish: async () => {}, cancel: noop, clearError: () => { cleared = true; } };
+	const f = fixture(dictation); await f.mount();
+	await act(async () => { byTest("dictation-toggle").click(); });
+	assert.equal(cleared, false, "opening credentials is not acknowledgment");
+	assert.equal(byTest("settings-nav-keys").getAttribute("aria-current"), "true");
+	assert.ok(byTest(`key-${key}_api_key-editor`));
+	assert.equal(document.querySelector(`[data-testid="key-${key === "deepgram" ? "elevenlabs" : "deepgram"}_api_key-editor"]`), null);
 });

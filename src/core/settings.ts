@@ -35,7 +35,7 @@ import { CLAUDE_CODE_PROVIDER } from "./contracts/claude-code.ts";
 import type { ModelRole } from "../../config.ts";
 import type { ChatSettings } from "./contracts/chat.ts";
 import { isSearchEngineId, type SearchEngineId } from "./search.ts";
-import { isDictationLanguage, type DictationLanguage } from "./dictation.ts";
+import { type ElevenLabsDictationLanguage, type DictationEngineId, type GroqDictationModel, type DictationProvider, type DictationLanguage } from "./dictation.ts";
 import { parseFileAccessSettings, type FileAccessSettings } from "./file-access.ts";
 import { COLOR_OVERRIDE_KEYS, isThemeId, type AppearanceColorOverrides } from "./themes.ts";
 import type { KeyAction } from "./keyboard.ts";
@@ -347,7 +347,17 @@ export interface GeneralSettings {
 
 /** One app-wide dictation preference, shared by every composer. */
 export interface DictationSettings {
+	engine?: DictationEngineId | null;
+	openaiLanguage?: DictationLanguage;
+	groqLanguage?: DictationLanguage;
+	customLanguage?: DictationLanguage;
+	groqModel?: GroqDictationModel;
+	customBaseUrl?: string;
+	customModel?: string;
+	/** Legacy field remains the independent Deepgram preference. */
 	language?: DictationLanguage;
+	provider?: DictationProvider;
+	elevenlabsLanguage?: ElevenLabsDictationLanguage;
 }
 
 /** Agent settings — everything about the non-conversation machinery. */
@@ -561,7 +571,7 @@ export interface FactorySettings {
 	version: number;
 	agent: Required<Pick<AgentSettings, "workerRequestConcurrency">>;
 	general: Required<GeneralSettings>;
-	dictation: Required<DictationSettings>;
+	dictation: DictationSettings & { language: DictationLanguage; elevenlabsLanguage: ElevenLabsDictationLanguage };
 	appearance: {
 		theme: string;
 		background: string | null;
@@ -589,7 +599,7 @@ export const FACTORY_SETTINGS: FactorySettings = {
 	version: CURRENT_SETTINGS_VERSION,
 	agent: { workerRequestConcurrency: 8 },
 	general: { autoUpdate: true },
-	dictation: { language: "en" },
+	dictation: { language: "en", engine: null, elevenlabsLanguage: "auto" },
 	appearance: {
 		theme: "default",
 		background: null, // null = the active theme's background
@@ -936,13 +946,10 @@ export function sanitizeUserSettings(raw: unknown): UserSettings | null {
 	if (r.general !== null && typeof r.general === "object" && !Array.isArray(r.general)) {
 		out.general = sanitizeGeneral(r.general as Record<string, unknown>);
 	}
-	if (r.dictation !== undefined) {
-		const raw = r.dictation;
-		out.dictation = raw !== null && typeof raw === "object" && !Array.isArray(raw) &&
-			isDictationLanguage((raw as Record<string, unknown>).language)
-			? { language: (raw as DictationSettings).language }
-			: {};
-	}
+	// Routing is security-sensitive. Preserve raw errors/conflicts through unrelated
+	// writes; the strict routing reader must see them, not a sanitized default.
+	if (r.dictation !== undefined) out.dictation = r.dictation as DictationSettings;
+
 	if (r.claudeCode !== undefined) {
 		const raw = r.claudeCode;
 		out.claudeCode = raw !== null && typeof raw === "object" && !Array.isArray(raw)

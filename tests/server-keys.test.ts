@@ -25,6 +25,7 @@ import { externalCliEnv } from "../src/core/auth-env.ts";
 for (const varName of [
 	"OPENROUTER_API_KEY",
 	"DEEPGRAM_API_KEY",
+	"ELEVENLABS_API_KEY",
 	"TAVILY_API_KEY",
 	"BRAVE_API_KEY",
 	"EXA_API_KEY",
@@ -368,4 +369,19 @@ describe("corrupt auth.json: saves and deletes fail, nothing changes", () => {
 		assert.equal((await route.PUT(putRequest(), params("TAVILY_API_KEY"))).status, 200);
 		assert.deepEqual(authStore.authVars(), { TAVILY_API_KEY: "tvly-throwaway-0123456789" });
 	});
+});
+
+it("ElevenLabs credentials use the same masked save/replace/delete flow", () => {
+	assert.equal(keyStatuses().find((row) => row.id === "ELEVENLABS_API_KEY")?.source, "none");
+	for (const value of ["synthetic-elevenlabs-first-key", "synthetic-elevenlabs-replacement"]) {
+		const result = saveKey("ELEVENLABS_API_KEY", value);
+		assert.ok(result.ok);
+		assert.equal(keyValue("ELEVENLABS_API_KEY"), value);
+		assert.equal(result.status.source, "file");
+		assert.equal(result.status.masked, `…${value.slice(-4)} (${value.length} chars)`);
+		assert.equal(JSON.stringify(keyStatuses()).includes(value), false);
+	}
+	assert.equal(saveKey("ELEVENLABS_API_KEY", "short").ok, false);
+	assert.equal(deleteKey("ELEVENLABS_API_KEY").present, false);
+	assert.equal(keyValue("ELEVENLABS_API_KEY"), undefined);
 });
