@@ -16,7 +16,7 @@ const { SETTINGS_FILE } = await import("../config.ts");
 const config: DictationRunConfig = { engine: "openai", language: "en", elevenlabsLanguage: "auto", groqModel: "whisper-large-v3-turbo", customBaseUrl: "", customModel: "" };
 const pcm = new Uint8Array([0, 0, 1, 128, 255, 127]);
 const never: typeof fetch = async () => { assert.fail("unexpected transcription forwarding"); };
-beforeEach(() => { writeSettings({ version: 1, dictation: { engine: "openai", openaiLanguage: "en" } }); });
+beforeEach(() => { fs.writeFileSync(authFile, JSON.stringify({ OPENAI_API_KEY: "fake-openai" })); writeSettings({ version: 1, dictation: { engine: "openai", openaiLanguage: "en" } }); });
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 function recording(snapshot = config, options: RequestInit = {}) { return new Request("http://localhost/api/stt/transcribe/openai", { method: "POST", body: pcm, ...options, headers: { "content-type": "application/octet-stream", "x-dictation-config": encodeURIComponent(JSON.stringify(snapshot)), ...options.headers } }); }
 
@@ -50,7 +50,7 @@ test("fresh settings API never infers selection from OpenAI; raw malformed/confl
 	assert.equal(response.status, 200); body = await (await getSettings()).json(); assert.equal(body.dictationRouting.configuration.language, "fr"); assert.equal(body.settings.dictation.customModel, "kept");
 });
 test("reject malformed snapshot, stale route and unsupported engines before forwarding", async () => {
-	for (const engine of ["deepgram", "elevenlabs", "parakeet", "groq", "custom", "bad"]) assert.equal((await batchTranscriptionPost(recording(), engine, { fetchFn: never })).status, 404);
+	for (const engine of ["deepgram", "elevenlabs", "parakeet", "bad"]) assert.equal((await batchTranscriptionPost(recording(), engine, { fetchFn: never })).status, 404);
 	assert.equal((await batchTranscriptionPost(recording(config, { headers: { "x-dictation-config": "%" } }), "openai", { fetchFn: never })).status, 400);
 	assert.equal((await batchTranscriptionPost(recording({ ...config, language: "fr" }), "openai", { fetchFn: never })).status, 409);
 	writeSettings({ version: 1, dictation: { engine: "elevenlabs" } });
@@ -137,4 +137,56 @@ test("partial writes cannot silently repair whole-file corruption into keyed rou
  assert.equal((await (await getSettings()).json()).dictationRouting.configuration, null);
  assert.equal((await put({ engine: "openai" })).status, 200);
  assert.equal((await (await getSettings()).json()).dictationRouting.configuration.engine, "openai");
+});
+
+test("Groq receives its existing credential, selected Whisper model and projected independent language", async () => {
+ fs.writeFileSync(authFile, JSON.stringify({ GROQ_API_KEY: "fake-groq", OPENAI_API_KEY: "not-groq" }));
+ writeSettings({ version: 1, dictation: { engine: "groq", groqModel: "whisper-large-v3", groqLanguage: "zh-TW", language: "pl" } });
+ const snapshot: DictationRunConfig = { ...config, engine: "groq", language: "zh", groqModel: "whisper-large-v3" };
+ const res = await batchTranscriptionPost(recording(snapshot), "groq", { fetchFn: async (url, init) => {
+  assert.equal(url, "https://api.groq.com/openai/v1/audio/transcriptions");
+  assert.deepEqual(init?.headers, { Authorization: "Bearer fake-groq" }); assert.equal(init?.redirect, "error");
+  const form = init?.body as FormData; assert.equal(form.get("model"), "whisper-large-v3"); assert.equal(form.get("language"), "zh");
+  assert.deepEqual(Buffer.from(await (form.get("file") as Blob).arrayBuffer()).subarray(44), Buffer.from(pcm));
+  return Response.json({ text: "Groq words" });
+ } });
+ assert.equal(res.status, 200); assert.deepEqual(await res.json(), { text: "Groq words" });
+});
+
+test("custom key is endpoint-bound, hidden from inventory, cleared before URL publication and not restored by switching back", async () => {
+ const { customSttKeyGet, customSttKeyMutation } = await import("../src/server/custom-stt-key.ts");
+ const { GET: keysGet } = await import("../app/api/keys/route.ts");
+ const put = (body: unknown) => putSettings(new Request("http://localhost/api/settings/dictation", { method: "PUT", body: JSON.stringify(body) }), { params: Promise.resolve({ section: "dictation" }) });
+ const mutate = (baseUrl: string, key = "dedicated-secret") => customSttKeyMutation(new Request("http://localhost/api/stt/custom-key", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ baseUrl, key }) }));
+ assert.equal((await put({ engine: "custom", customBaseUrl: " HTTP://LOCALHOST:8000/v1/ ", customModel: " whisper " })).status, 200);
+ let prefs = (await (await getSettings()).json()).settings.dictation;
+ assert.equal(prefs.customBaseUrl, "http://localhost:8000/v1"); assert.equal(prefs.customModel, "whisper");
+ assert.equal((await mutate("http://localhost:8000/v1")).status, 200);
+ assert.deepEqual(await customSttKeyGet(new Request("http://localhost/api/stt/custom-key")).json(), { keyPresent: true });
+ assert.doesNotMatch(JSON.stringify(await (await keysGet()).json()), /dedicated-secret|customStt/);
+ assert.equal((await put({ engine: "groq" })).status, 200);
+ assert.equal((await put({ engine: "custom" })).status, 200);
+ assert.deepEqual(await customSttKeyGet(new Request("http://localhost/api/stt/custom-key")).json(), { keyPresent: true });
+ assert.equal((await put({ customBaseUrl: "http://localhost:8001/v1" })).status, 200);
+ assert.equal((await mutate("http://localhost:8000/v1")).status, 409);
+ assert.equal((await put({ customBaseUrl: "http://localhost:8000/v1" })).status, 200);
+ assert.deepEqual(await customSttKeyGet(new Request("http://localhost/api/stt/custom-key")).json(), { keyPresent: false });
+});
+
+test("custom transcription uses configured API base/model, optional dedicated key and independent automatic language", async () => {
+ const { customSttKeyMutation } = await import("../src/server/custom-stt-key.ts");
+ const snapshot: DictationRunConfig = { ...config, engine: "custom", language: "multi", customBaseUrl: "http://localhost:8000/prefix/v1", customModel: "my-whisper" };
+ writeSettings({ version: 1, dictation: { engine: "custom", customLanguage: "multi", customBaseUrl: snapshot.customBaseUrl, customModel: snapshot.customModel } });
+ fs.writeFileSync(authFile, JSON.stringify({ OPENAI_API_KEY: "not-custom", GROQ_API_KEY: "not-custom", CUSTOM_API_KEY: "not-custom" }));
+ for (const key of [undefined, "dedicated-secret"]) {
+  if (key) assert.equal((await customSttKeyMutation(new Request("http://localhost/api/stt/custom-key", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ baseUrl: snapshot.customBaseUrl, key }) }))).status, 200);
+  const res = await batchTranscriptionPost(recording(snapshot), "custom", { fetchFn: async (url, init) => {
+   assert.equal(url, "http://localhost:8000/prefix/v1/audio/transcriptions"); assert.equal(init?.redirect, "error");
+   assert.deepEqual(init?.headers, key ? { Authorization: "Bearer dedicated-secret" } : undefined);
+   const form = init?.body as FormData; assert.equal(form.get("model"), "my-whisper"); assert.equal(form.has("language"), false);
+   assert.deepEqual(Buffer.from(await (form.get("file") as Blob).arrayBuffer()).subarray(44), Buffer.from(pcm));
+   return Response.json({ text: "Custom words" });
+  } });
+  assert.equal(res.status, 200); assert.deepEqual(await res.json(), { text: "Custom words" });
+ }
 });

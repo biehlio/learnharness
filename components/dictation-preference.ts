@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { dictationEngineChoice, resolveDictationRouting, type DictationRunConfig, type DictationRouting, type DictationEngineId, type ElevenLabsDictationLanguage, type DictationLanguage, type DictationSettings, type UserSettings } from "@/src/core";
+import { normalizeBaseUrl, type GroqDictationModel, dictationEngineChoice, resolveDictationRouting, type DictationRunConfig, type DictationRouting, type DictationEngineId, type ElevenLabsDictationLanguage, type DictationLanguage, type DictationSettings, type UserSettings } from "@/src/core";
 import { notifySettingsSaved, onSettingsSaved } from "@/components/settings-signal";
 export type { DictationRunConfig } from "@/src/core";
 
@@ -122,18 +122,24 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 		if (writing) return getConfiguration();
 		if (failedWrite || !routing?.configuration) throw new Error(snapshot.error ?? "Dictation settings unavailable");
 		const config = { ...routing.configuration };
-		if (!["deepgram", "elevenlabs", "openai"].includes(config.engine)) throw new Error(`${config.engine} dictation is not available yet. Configure another engine explicitly in Settings.`);
-		if (config.engine === "openai") {
+		if (!["deepgram", "elevenlabs", "openai", "groq", "custom"].includes(config.engine)) throw new Error(`${config.engine} dictation is not available yet. Configure another engine explicitly in Settings.`);
+		if (config.engine === "custom" && (!config.customBaseUrl || normalizeBaseUrl(config.customBaseUrl) !== config.customBaseUrl || !config.customModel.trim())) throw new Error("Configure a transcription server URL and model in Settings.");
+		if (config.engine === "openai" || config.engine === "groq") {
+			const version = revision;
 			const res = await request("/api/keys", { cache: "no-store" });
 			const body = await res.json() as { keys?: { id: string; present: boolean; }[]; };
 			if (!res.ok || !Array.isArray(body.keys)) throw new Error("Could not check dictation credentials");
-			if (!body.keys.some(key => key.id === "OPENAI_API_KEY" && key.present)) throw new Error("Dictation needs an OpenAI key");
+			if (revision !== version || writing) return getConfiguration();
+			const keyId = config.engine === "groq" ? "GROQ_API_KEY" : "OPENAI_API_KEY";
+			if (!body.keys.some(key => key.id === keyId && key.present)) throw new Error(`Dictation needs ${config.engine === "groq" ? "a Groq" : "an OpenAI"} key`);
 		}
 		return Object.freeze(config);
 	}
 	return {
 		load,
 		save: (language: DictationLanguage) => savePreference({ language }),
+		saveGroqModel: (groqModel: GroqDictationModel) => savePreference({ groqModel }),
+		saveCustomEndpoint: (customBaseUrl: string, customModel: string) => savePreference({ customBaseUrl, customModel }),
 		saveEngine: (engine: DictationEngineId) => savePreference({ engine }),
 		saveBatchLanguage: (engine: "openai" | "groq" | "custom", language: DictationLanguage) => savePreference({ [`${engine}Language`]: language }),
 		saveElevenLabsLanguage: (elevenlabsLanguage: ElevenLabsDictationLanguage) => savePreference({ elevenlabsLanguage }),
@@ -173,5 +179,5 @@ function subscribe(listener: () => void) {
 
 export function useDictationLanguage() {
 	const snapshot = useSyncExternalStore(subscribe, store.getSnapshot, store.getServerSnapshot);
-	return { ...snapshot, load: store.load, save: store.save, saveEngine: store.saveEngine, saveBatchLanguage: store.saveBatchLanguage, saveElevenLabsLanguage: store.saveElevenLabsLanguage, getLanguage: store.getLanguage, getConfiguration: store.getConfiguration };
+	return { ...snapshot, load: store.load, save: store.save, saveEngine: store.saveEngine, saveBatchLanguage: store.saveBatchLanguage, saveGroqModel: store.saveGroqModel, saveCustomEndpoint: store.saveCustomEndpoint, saveElevenLabsLanguage: store.saveElevenLabsLanguage, getLanguage: store.getLanguage, getConfiguration: store.getConfiguration };
 }

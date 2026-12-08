@@ -107,3 +107,20 @@ test("malformed server confirmation cannot authorize capture using apparently va
 	const store = createDictationLanguageStore(async () => Response.json({ settings: { version: 1, dictation: { engine: "openai" } }, dictationRouting: { preferences: { engine: "openai" }, configuration: { engine: "openai", language: "invalid" }, error: null } }));
 	await assert.rejects(store.getConfiguration(), /Could not load/);
 });
+
+test("Groq confirms its own credential and custom setup admits optional-key servers without borrowing credentials", async () => {
+ const { state, request } = server({ version: 1, dictation: { engine: "groq", groqLanguage: "fr" } });
+ let keys = [{ id: "OPENAI_API_KEY", present: true }];
+ const store = createDictationLanguageStore((url, init) => url === "/api/keys" ? Promise.resolve(Response.json({ keys })) : request(url, init));
+ await assert.rejects(store.getConfiguration(), /Groq key/);
+ keys = [{ id: "GROQ_API_KEY", present: true }];
+ const groq = await store.getConfiguration(); assert.equal(groq.engine, "groq"); assert.equal(groq.language, "fr"); assert.equal(groq.groqModel, "whisper-large-v3-turbo");
+ assert.equal(await store.saveGroqModel("whisper-large-v3"), true);
+ assert.equal((await store.getConfiguration()).groqModel, "whisper-large-v3");
+ state.record = { version: 1, dictation: { engine: "custom" } };
+ await assert.rejects(store.getConfiguration(), /server URL and model/);
+ assert.equal(await store.saveCustomEndpoint("http://localhost:8000/v1", "my-model"), true);
+ const custom = await store.getConfiguration(); assert.equal(custom.engine, "custom"); assert.equal(custom.customModel, "my-model"); assert.equal(custom.language, "multi");
+ const reload = createDictationLanguageStore(request); assert.equal((await reload.getConfiguration()).customBaseUrl, "http://localhost:8000/v1");
+ assert.ok(Object.isFrozen(custom));
+});

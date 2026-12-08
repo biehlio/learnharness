@@ -45,6 +45,7 @@ import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { useDictationLanguage } from "@/components/dictation-preference";
 import { DICTATION_ENGINES } from "@/src/core";
+import { CustomDictationSettings, GroqDictationModelSetting } from "./dictation-settings";
 import { DictationLanguageSetting, DictationProviderSetting } from "@/components/dictation-language";
 
 /** One pi-ai provider with plain API-key auth (the Platform seam —
@@ -375,8 +376,8 @@ function AddProviderRow({
 }
 
 // OpenAI's dictation editor must not alias its model-key editor.
-const dictationRowId = (id: string) => id === "OPENAI_API_KEY" ? "dictation:OPENAI_API_KEY" : id;
-const isDictationEditor = (row: string | null) => row !== null && ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "dictation:OPENAI_API_KEY"].includes(row);
+const dictationRowId = (id: string) => ["OPENAI_API_KEY", "GROQ_API_KEY"].includes(id) ? `dictation:${id}` : id;
+const isDictationEditor = (row: string | null) => row !== null && ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "dictation:OPENAI_API_KEY", "dictation:GROQ_API_KEY", "dictation:custom"].includes(row);
 
 export function KeysSection({
 	/** A deep-linked row to unfold on arrival (zero-keys wave): the
@@ -406,7 +407,7 @@ export function KeysSection({
 	const [custom, setCustom] = useState<CustomStatus | null>(null);
 	const [addingCustom, setAddingCustom] = useState(false);
 	const [customEditorMounted, setCustomEditorMounted] = useState(false);
-	const hiddenDictationEditor = isDictationEditor(openRow) && openRow !== (dictationKeyId ? dictationRowId(dictationKeyId) : null);
+	const hiddenDictationEditor = isDictationEditor(openRow) && openRow !== (dictationPreference.engine === "custom" ? "dictation:custom" : dictationKeyId ? dictationRowId(dictationKeyId) : null);
 	useEffect(() => {
 		if (hiddenDictationEditor && statuses !== null) setOpenRow(null);
 	}, [hiddenDictationEditor, statuses]);
@@ -616,11 +617,11 @@ export function KeysSection({
 
 			{(["Dictation", "Search"] as const).map((label) => <SettingsGroup key={label} label={label} testid={label === "Dictation" ? "group-dictation" : "group-search"}>
 				{label === "Dictation" && <DictationProviderSetting />}
-				{(label === "Dictation" ? ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "OPENAI_API_KEY"].map(id => statuses.find(status => status.id === id) ?? { id, info: null, present: false, masked: null, source: "none" as const, shadowedByEnv: false }) : toolRows.filter(status => !["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY"].includes(status.id))).map((status) => (
+				{(label === "Dictation" ? ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY"].map(id => statuses.find(status => status.id === id) ?? { id, info: null, present: false, masked: null, source: "none" as const, shadowedByEnv: false }) : toolRows.filter(status => !["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY"].includes(status.id))).map((status) => (
                     <div key={status.id} hidden={label === "Dictation" && status.id !== dictationKeyId} inert={label === "Dictation" && status.id !== dictationKeyId} style={{ display: label === "Dictation" && status.id !== dictationKeyId ? "none" : undefined }}>
 					<KeyTableRow
 						key={status.id}
-						label={status.info?.label ?? (status.id === "OPENAI_API_KEY" ? "OpenAI" : status.id)}
+						label={status.info?.label ?? (status.id === "OPENAI_API_KEY" ? "OpenAI" : status.id === "GROQ_API_KEY" ? "Groq" : status.id)}
 						docsUrl={status.info?.docsUrl}
 						status={status}
 						expanded={openRow === (label === "Dictation" ? dictationRowId(status.id) : status.id)}
@@ -632,14 +633,16 @@ export function KeysSection({
 						}}
 						onCancel={() => setOpenRow(null)}
 						onDelete={() => deleteKey(status.id)}
-						testid={label === "Dictation" && status.id === "OPENAI_API_KEY" ? "dictation-key-openai" : `key-${status.id.toLowerCase()}`}
+						testid={label === "Dictation" && ["OPENAI_API_KEY", "GROQ_API_KEY"].includes(status.id) ? `dictation-key-${status.id === "OPENAI_API_KEY" ? "openai" : "groq"}` : `key-${status.id.toLowerCase()}`}
 					/>
                     </div>
 				))}
 				{label === "Dictation" && <>
 					{dictationPreference.engine && <DictationLanguageSetting />}
+					{dictationPreference.engine === "groq" && <GroqDictationModelSetting />}
+					<CustomDictationSettings shown={dictationPreference.engine === "custom"} expanded={openRow === "dictation:custom"} onToggle={() => setOpenRow(openRow === "dictation:custom" ? null : "dictation:custom")} onFold={() => setOpenRow(null)} />
                     {dictationPreference.engine === "openai" && <p className="text-[11px] text-muted-foreground">OpenAI uses gpt-transcribe after stopping. API credits and model access are required; ChatGPT subscription access alone does not supply API quota. Maximum recording: ten minutes.</p>}
-                    {["groq", "custom", "parakeet"].includes(dictationPreference.engine ?? "") && <p role="status" className="text-xs text-muted-foreground">This engine’s setup and transcription are not available yet. Saved configuration is retained.</p>}
+                    {dictationPreference.engine === "parakeet" && <p role="status" className="text-xs text-muted-foreground">This engine’s setup and transcription are not available yet. Saved configuration is retained.</p>}
 					{dictationPreference.engine === "deepgram" && <p data-testid="dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
 						Create a <a
 							href="https://console.deepgram.com/"

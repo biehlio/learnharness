@@ -22,7 +22,7 @@ export function DictationLanguageSetting() {
 
 /** Small fixed catalog, using the same shell and keyboard behavior as the
  * other settings menus. No search box needed for two or five choices. */
-function DictationChoiceMenu({ label, selected, choices, placeholder, testid, disabled, onPick }: {
+export function DictationChoiceMenu({ label, selected, choices, placeholder, testid, disabled, onPick }: {
 	label: string;
 	selected: string;
 	choices: readonly { id: string; label: string }[];

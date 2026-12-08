@@ -15,6 +15,7 @@
 
 import path from "node:path";
 import { resolveDictationRouting } from "../core/dictation-routing.ts";
+import { normalizeBaseUrl } from "../core/settings.ts";
 import { isDictationEngineId } from "../core/dictation.ts";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { isHexColor, type ChatSettings } from "../core";
@@ -486,7 +487,14 @@ export function parseDictationSettingsBody(body: unknown): SettingsBodyResult<Di
 	const routing = resolveDictationRouting(raw);
 	if (routing.error && routing.error !== "Choose a dictation engine in Settings → Providers → Dictation.") return { ok: false, error: routing.error };
 	const settings = { ...raw } as DictationSettings;
-
+	if (raw.customBaseUrl !== undefined) {
+		if (typeof raw.customBaseUrl !== "string" || raw.customBaseUrl.length > 2048 || (raw.customBaseUrl.trim() && !normalizeBaseUrl(raw.customBaseUrl))) return { ok: false, error: "Invalid transcription server base URL" };
+		settings.customBaseUrl = normalizeBaseUrl(raw.customBaseUrl);
+	}
+	if (raw.customModel !== undefined) {
+		if (typeof raw.customModel !== "string" || raw.customModel.length > 256) return { ok: false, error: "Invalid transcription model name" };
+		settings.customModel = raw.customModel.trim();
+	}
 	return { ok: true, settings };
 }
 

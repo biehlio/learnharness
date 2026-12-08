@@ -106,10 +106,11 @@ let dispose: (() => Promise<void>) | undefined;
 async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>, provider: DictationEngineId = "deepgram", control?: "side" | "draft" | "plugin" | "question") {
 	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
 	const state = {
-		record: { version: 1, dictation: { language, engine: provider, elevenlabsLanguage: "auto", openaiLanguage: "multi", groqLanguage: "multi", customLanguage: "multi" } } as UserSettings,
+		record: { version: 1, dictation: { language, engine: provider, elevenlabsLanguage: "auto", openaiLanguage: "multi", groqLanguage: "multi", customLanguage: "multi", customBaseUrl: "http://localhost:8000/v1", customModel: "my-model" } } as UserSettings,
 		nextRead: delayedRead,
 		nextTranscription: undefined as Promise<Response> | undefined,
 		openaiKeyPresent: true,
+		groqKeyPresent: true,
 		uploads: [] as { pcm: Uint8Array; config: DictationRunConfig; signal: AbortSignal }[],
 		nextWrite: undefined as Promise<Response> | undefined,
 		nextMic: undefined as Promise<{ getTracks: () => { stop: () => void }[] }> | undefined,
@@ -122,7 +123,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		active: false,
 		captures: 0,
 		stops: 0,
-		appends: (provider === "openai" ? ["typed draft"] : []) as string[],
+		appends: (["openai", "groq", "custom"].includes(provider) ? ["typed draft"] : []) as string[],
 		sent: [] as string[],
 		claimed: undefined as ((text: string) => void) | undefined,
 	};
@@ -143,7 +144,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string, init?: RequestInit) => {
-			if (url === "/api/keys") return Response.json({ keys: [{ id: "OPENAI_API_KEY", present: state.openaiKeyPresent }] });
+			if (url === "/api/keys") return Response.json({ keys: [{ id: "OPENAI_API_KEY", present: state.openaiKeyPresent }, { id: "GROQ_API_KEY", present: state.groqKeyPresent }] });
             if (url.startsWith("/api/stt/transcribe/")) {
                 state.uploads.push({ pcm: init!.body as Uint8Array, config: JSON.parse(decodeURIComponent((init!.headers as Record<string, string>)["x-dictation-config"]!)), signal: init!.signal! });
                 return state.nextTranscription ?? Response.json({ text: "OpenAI transcript" });
@@ -1361,4 +1362,22 @@ test("OpenAI missing credentials block the microphone without minting another en
  f.state.openaiKeyPresent = false; f.state.tokenUrls = [];
  await act(async () => { f.dictation.toggle(); });
  assert.equal(f.state.captures, 0); assert.match(f.dictation.error!, /OpenAI key/); assert.deepEqual(f.state.tokenUrls, []);
+});
+
+for (const engine of ["groq", "custom"] as const) test(`${engine} actual draft Send records, uploads fixed configuration, appends once and sends final words`, async () => {
+ const f = await fixture("pl", undefined, engine, "draft");
+ f.state.record.dictation = { ...f.state.record.dictation, groqModel: "whisper-large-v3", groqLanguage: "fr", customBaseUrl: "http://localhost:8000/v1", customModel: "my-model", customLanguage: "pl" };
+ await f.mount();
+ const response = deferred<Response>(); f.state.nextTranscription = response.promise;
+ await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="dictation-toggle"]')!.click(); });
+ const worklet = Worklet.all.at(-1); assert.ok(worklet, "shared capture starts");
+ await act(async () => { worklet.audio(capturedPcm()); });
+ const send = document.querySelector<HTMLButtonElement>('[aria-label="Send"]');
+ assert.ok(send); await act(async () => { send.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
+ assert.deepEqual(f.state.sent, []); assert.equal(f.state.uploads.length, 1);
+ assert.equal(f.state.uploads[0]!.config.engine, engine); assert.equal(f.state.uploads[0]!.config.language, engine === "groq" ? "fr" : "pl");
+ assert.equal(f.state.uploads[0]!.config.groqModel, "whisper-large-v3"); assert.equal(f.state.uploads[0]!.config.customModel, "my-model");
+ await act(async () => { response.resolve(Response.json({ text: "final words" })); });
+ assert.deepEqual(f.state.sent, ["typed draft final words"]); assert.equal(f.state.uploads.length, 1);
+ assert.deepEqual(f.state.tokenUrls, []); assert.equal(f.state.active, false);
 });

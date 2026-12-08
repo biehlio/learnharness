@@ -3,6 +3,8 @@ import { resolveDictationRouting, type DictationRunConfig } from "../core/dictat
 import { readDictationRouting } from "../store/settings.ts";
 import { apiRequestRefusal } from "./desktop-access.ts";
 import { keyValue } from "./keys.ts";
+import { normalizeBaseUrl } from "../core/settings.ts";
+import { customSttKey } from "./custom-stt-key.ts";
 type Config = DictationRunConfig;
 const HEADER_LIMIT = 8192;
 const RESPONSE_LIMIT = 1024 * 1024;
@@ -16,12 +18,12 @@ function recordingConfig(request: Request): Config | undefined {
 	if (!header || header.length > HEADER_LIMIT) return;
 	try {
 		const raw = JSON.parse(decodeURIComponent(header)) as Record<string, unknown>;
-		const parsed = resolveDictationRouting({ engine: raw.engine, language: "en", openaiLanguage: raw.language });
-		if (raw.engine !== "openai" || !parsed.configuration || parsed.configuration.language !== raw.language) return;
+		const parsed = resolveDictationRouting({ engine: raw.engine, language: "en", [`${raw.engine}Language`]: raw.language });
+		if (!["openai", "groq", "custom"].includes(String(raw.engine)) || !parsed.configuration || parsed.configuration.language !== raw.language) return;
 		if (!isGroqDictationModel(raw.groqModel) || !isElevenLabsDictationLanguage(raw.elevenlabsLanguage)) return;
 		if (typeof raw.customBaseUrl !== "string" || raw.customBaseUrl.length > 2048 || typeof raw.customModel !== "string" || raw.customModel.length > 2048) return;
 		return {
-			engine: "openai", language: parsed.configuration.language,
+			engine: parsed.configuration.engine, language: parsed.configuration.language,
 			elevenlabsLanguage: raw.elevenlabsLanguage, groqModel: raw.groqModel,
 			customBaseUrl: raw.customBaseUrl, customModel: raw.customModel,
 		};
@@ -30,7 +32,9 @@ function recordingConfig(request: Request): Config | undefined {
 
 function stillCurrent(config: Config): boolean {
 	const current = readDictationRouting(Boolean(keyValue("DEEPGRAM_API_KEY")?.trim())).configuration;
-	return current?.engine === config.engine && current.language === config.language;
+	return current?.engine === config.engine && current.language === config.language
+		&& (config.engine !== "groq" || current.groqModel === config.groqModel)
+		&& (config.engine !== "custom" || (current.customBaseUrl === config.customBaseUrl && current.customModel === config.customModel));
 }
 
 class BodyLimitError extends Error { }
@@ -131,7 +135,7 @@ function wav(pcm: Uint8Array<ArrayBuffer>): Blob {
 export async function batchTranscriptionPost(request: Request, engine: string, deps = { fetchFn: fetch }): Promise<Response> {
 	const refusal = apiRequestRefusal(request);
 	if (refusal) return failure(refusal, 403);
-	if (engine !== "openai") return failure("Unknown batch dictation engine.", 404);
+	if (!["openai", "groq", "custom"].includes(engine)) return failure("Unknown batch dictation engine.", 404);
 	if (request.headers.get("content-type") !== "application/octet-stream") return failure("Expected PCM audio.", 415);
 	const config = recordingConfig(request);
 	if (!config || config.engine !== engine) return failure("Invalid recording settings.");
@@ -153,13 +157,14 @@ export async function batchTranscriptionPost(request: Request, engine: string, d
 	const signal = AbortSignal.any([request.signal, AbortSignal.timeout(300_000)]);
 	try {
 		signal.throwIfAborted();
-		const key = keyValue("OPENAI_API_KEY");
-		const label = "OpenAI";
-		if (!key?.trim()) return failure("OpenAI dictation needs an API key in Settings.", 503);
-		const endpoint = "https://api.openai.com/v1/audio/transcriptions";
+		if (engine === "custom" && (!config.customBaseUrl || normalizeBaseUrl(config.customBaseUrl) !== config.customBaseUrl || !config.customModel.trim())) return failure("Configure a transcription server URL and model in Settings.", 503);
+		const key = engine === "custom" ? customSttKey(config.customBaseUrl) : keyValue(engine === "groq" ? "GROQ_API_KEY" : "OPENAI_API_KEY");
+		const label = engine === "custom" ? "Transcription server" : engine === "groq" ? "Groq" : "OpenAI";
+		if (engine !== "custom" && !key?.trim()) return failure(`${label} dictation needs an API key in Settings.`, 503);
+		const endpoint = engine === "custom" ? `${config.customBaseUrl}/audio/transcriptions` : engine === "groq" ? "https://api.groq.com/openai/v1/audio/transcriptions" : "https://api.openai.com/v1/audio/transcriptions";
 		const form = new FormData();
 		form.append("file", wav(pcm), "dictation.wav");
-		form.append("model", "gpt-transcribe");
+		form.append("model", engine === "custom" ? config.customModel : engine === "groq" ? config.groqModel : "gpt-transcribe");
 		form.append("response_format", "json");
 		const languageHint = config.language === "multi" ? undefined : config.language;
 		if (languageHint) form.append("language", languageHint);
