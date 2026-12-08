@@ -131,7 +131,7 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 			if (!res.ok || !Array.isArray(body.keys)) throw new Error("Could not check dictation credentials");
 			if (revision !== version || writing) return getConfiguration();
 			const keyId = config.engine === "groq" ? "GROQ_API_KEY" : "OPENAI_API_KEY";
-			if (!body.keys.some(key => key.id === keyId && key.present)) throw new Error(`Dictation needs ${config.engine === "groq" ? "a Groq" : "an OpenAI"} key`);
+			if (!body.keys.some(key => key.id === keyId && key.present === true)) throw new Error(`Dictation needs ${config.engine === "groq" ? "a Groq" : "an OpenAI"} key`);
 		}
 		return Object.freeze(config);
 	}

@@ -140,3 +140,9 @@ for (const failWrite of [false, true]) test(`a Groq configuration save racing cr
  if (failWrite) await failed;
  else { assert.equal((await capture).groqModel, "whisper-large-v3"); assert.ok(Object.isFrozen(await capture)); }
 });
+
+test("Groq readiness refuses malformed credential confirmation instead of treating a truthy value as a saved key", async () => {
+ const { request } = server({ version: 1, dictation: { engine: "groq" } });
+ const store = createDictationLanguageStore((url, init) => url === "/api/keys" ? Promise.resolve(Response.json({ keys: [{ id: "GROQ_API_KEY", present: "unconfirmed" }] })) : request(url, init));
+ await assert.rejects(store.getConfiguration(), /Groq key/);
+});
