@@ -71,7 +71,7 @@ import { PlanBlock, PlanPopup, latestTree } from "@/components/plan-block";
 import { PlanMarginalia, planExists } from "@/components/plan-window";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
-import { ArrowRightIcon, DumbbellIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
+import { ArrowRightIcon, DumbbellIcon, InfoIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
 import type { PlanBlockData } from "@/src/core";
 import { QuestionDock } from "@/components/question-dock";
 import { PluginQuestionDock } from "./plugin-question-dock";
@@ -114,8 +114,10 @@ import {
 } from "@/components/compaction-divider";
 import { CoverageRing } from "@/components/extraction-coverage";
 import { Button } from "@/components/ui/button";
+import { useLearnPacing } from "@/components/use-learn-pacing";
 import {
 	activeProblemOf,
+	learnResponseState,
 	pendingQuestionOf,
 	malformedQuestionsOf,
 	dismissedAnswer,
@@ -247,8 +249,7 @@ function SystemLine({ children, testId }: { children: React.ReactNode; testId?: 
 	);
 }
 
-/** One immediate optimistic placeholder; only its wording changes during
- * host-managed submission evaluation. The spinner keeps its identity. */
+/** Shared activity row; submission evaluation changes only its wording. */
 export function PendingTurnIndicator({ evaluating }: { evaluating: boolean }) {
 	return (
 		<span className="flex items-center gap-2 font-ui text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -312,8 +313,16 @@ export function Chat({
 	// (core/view.ts projectView); sends are ONE explicit input event each
 	// ({chatId, input} — the stash indirection died with the SDK), and the
 	// turn stream is the VERBATIM AgentEvent passthrough the server emits.
-	const { canonicalMessages, reconciliation, reconcile, pluginQuestionAvailability, pluginQuestionDraft, pluginProblemAvailability, pluginProblemDraft, dismissPluginQuestion, readRecord, readStats, messages, activeMarkdownPartId, nativeMessages, hasConfirmedConversation, contextTokens, send, continueIfOwed, steer, steerQueue, submitAnswer, dismissQuestion, dismissProblem, questionDraft, saveQuestionDraft, status, evaluating, error, stop, clearError, resumeStream, setReattachSettled } =
+	const { canonicalMessages, finishedResponseId, reconciliation, reconcile, pluginQuestionAvailability, pluginQuestionDraft, pluginProblemAvailability, pluginProblemDraft, dismissPluginQuestion, readRecord, readStats, messages, activeMarkdownPartId, nativeMessages, hasConfirmedConversation, contextTokens, send: sessionSend, continueIfOwed, steer, steerQueue, submitAnswer, dismissQuestion, dismissProblem, questionDraft, saveQuestionDraft, status, evaluating, error, stop, clearError, resumeStream, setReattachSettled } =
 		useChatSession({ chatId, initialMessages, initialError, initiallyInFlight });
+
+	const pacingControl = useRef({ deliberate() {}, pause() {}, cancel() {} });
+	// Direct actions grant pacing here; prepared submissions grant it once
+	// at preparation start and deliver through sessionSend without reopening it.
+	const send = useCallback((...args: Parameters<typeof sessionSend>) => {
+		if (args[0].type !== "continue") pacingControl.current.deliberate();
+		return sessionSend(...args);
+	}, [sessionSend]);
 
 	const controller = useOptionalInteractionLayers();
 	const sessionFindScopeRef = useRef<HTMLDivElement | null>(null);
@@ -341,6 +350,7 @@ export function Chat({
 		const modelRevision = submissionModel.capture();
 		const attempt = submissionRunner.begin(target, pluginManager?.captureSubmissionInterceptors() ?? [], () => submissionMounted.current && submissionModel.isCurrent(modelRevision) && submissionLive.current.surfaceTarget === target.surfaceTarget && !!findSurfaceBoundary(target.surfaceTarget) && current());
 		if (!attempt) return false;
+		pacingControl.current.deliberate(); // Fence expiry before asynchronous submission preparation.
 		setPreparationError(undefined);
 		try {
 			const input = await attempt.finalize(async () => { await finishDictation(); return capture(); });
@@ -614,6 +624,7 @@ export function Chat({
 	const turnInFlightRef = useRef(turnInFlight);
 	turnInFlightRef.current = turnInFlight;
 	const attachToRunningTurn = useCallback(() => {
+		pacingControl.current.cancel();
 		setTurnInFlight(true);
 		void resumeStream();
 	}, [resumeStream]);
@@ -702,6 +713,7 @@ export function Chat({
 		setComposerDraftRevision((revision) => revision + 1);
 	}, []);
 	const recordComposerText = useCallback((v: string) => {
+		pacingControl.current.pause();
 		textRef.current = v; composerEditRevision.current++;
 	}, []);
 	// Saved slot completeness is live, but the session's selected route
@@ -755,7 +767,7 @@ export function Chat({
 			// Save newer native edits without changing the prepared payload.
 			capture(); saveQuestionDraft(original.key, { readingThinking: readingThinkingRef.current });
 			attempt.deliver();
-			return send({ type: "answer", toolCallId: original.toolCallId, occurrence: target.question.occurrence, answer: { ...answer, ...(images ? { images } : {}) } }, attempt.accepted, original.key, attempt.refused);
+			return sessionSend({ type: "answer", toolCallId: original.toolCallId, occurrence: target.question.occurrence, answer: { ...answer, ...(images ? { images } : {}) } }, attempt.accepted, original.key, attempt.refused);
 		});
 	};
 	const thinkingTarget = (): Extract<PluginSubmissionTarget, { type: "thinking" }> | undefined => {
@@ -771,7 +783,7 @@ export function Chat({
 			if (prepared.type !== "thinking") return false;
 			if (!prepared.content.text.trim() && !prepared.content.images.length) throw new Error("Thinking text or images are required. Your input has been kept.");
 			attempt.deliver();
-			return send({ type: "thinking", problemCallId: target.problem.occurrence.toolCallId, occurrence: target.problem.occurrence, text: prepared.content.text, ...(prepared.content.images.length ? { images: prepared.content.images.map(image => ({ ...image })) } : {}) }, () => { clear(captured); attempt.accepted(); }, undefined, attempt.refused);
+			return sessionSend({ type: "thinking", problemCallId: target.problem.occurrence.toolCallId, occurrence: target.problem.occurrence, text: prepared.content.text, ...(prepared.content.images.length ? { images: prepared.content.images.map(image => ({ ...image })) } : {}) }, () => { clear(captured); attempt.accepted(); }, undefined, attempt.refused);
 		});
 	};
 	const pluginProblemTarget = (): Extract<PluginSubmissionTarget, { type: "plugin-problem-submission" }> | undefined => {
@@ -790,7 +802,7 @@ export function Chat({
 			if (prepared.type !== "plugin-problem-submission") return false;
 			const images = { ...(prepared.submissionImages.length ? { submission: prepared.submissionImages } : {}), ...(prepared.thinking.images.length ? { thinking: prepared.thinking.images } : {}) };
 			attempt.deliver();
-			return send({ type: "plugin-problem-submission", problemId: original.problemId, occurrence, submission: prepared.submission as Extract<ChatInput, { type: "plugin-problem-submission" }>["submission"],
+			return sessionSend({ type: "plugin-problem-submission", problemId: original.problemId, occurrence, submission: prepared.submission as Extract<ChatInput, { type: "plugin-problem-submission" }>["submission"],
 				thinking: prepared.thinking.text, ...(Object.keys(images).length ? { images } : {}),
 			}, () => { onAccepted(); attempt.accepted(); }, undefined, attempt.refused);
 		});
@@ -814,7 +826,7 @@ export function Chat({
 			if (prepared.type !== "plugin-question-answer") return false;
 			const images = submissionImages(prepared, target.channels);
 			attempt.deliver();
-			return send({ type: "plugin-question-answer", questionId: original.questionId, occurrence: original.occurrence, answer: prepared.answer as Extract<ChatInput, { type: "plugin-question-answer" }>["answer"],
+			return sessionSend({ type: "plugin-question-answer", questionId: original.questionId, occurrence: original.occurrence, answer: prepared.answer as Extract<ChatInput, { type: "plugin-question-answer" }>["answer"],
 				...(original.showThinking ? { thinking: prepared.thinking.text } : {}), ...(requiresReveal ? { readingThinking: prepared.readingThinking.text } : {}), ...(images ? { images } : {}),
 			}, attempt.accepted, undefined, attempt.refused);
 		});
@@ -833,7 +845,7 @@ export function Chat({
 			const accepted = () => { if (composerEditRevision.current === capturedRevision && textRef.current.trim() === captured) applyText(""); openingAccepted?.(); attempt.accepted(); };
 			attempt.deliver();
 			if (busyRef.current) return steer(prepared.content.text, prepared.content.images, accepted, attempt.refused);
-			return send({ type: "text", text: prepared.content.text, ...(prepared.content.images.length ? { images: prepared.content.images.map(image => ({ ...image })) } : {}) }, accepted, undefined, attempt.refused);
+			return sessionSend({ type: "text", text: prepared.content.text, ...(prepared.content.images.length ? { images: prepared.content.images.map(image => ({ ...image })) } : {}) }, accepted, undefined, attempt.refused);
 		});
 	};
 
@@ -1139,6 +1151,11 @@ export function Chat({
 	// recovers from it. Later compaction requires new input instead.
 	const retryable = !pluginOwnsDock && (status === "ready" || status === "error") && !busy && !compacting && endsInFailedTurn(nativeMessages);
 	const retryFailedTurn = () => retryFailedResponse(send, draftRef);
+	const learnAllowed = kind !== "practice" && status === "ready" && !busy && !compacting && !error && !submissionRunner.occupied && !pluginOwnsDock;
+	const learnResponse = learnResponseState(canonicalMessages);
+	const learnContinue = learnAllowed && learnResponse && (learnResponse.outcome === undefined || learnResponse.outcome === "continue") ? learnResponse : undefined;
+	const pacing = useLearnPacing({ response: learnResponse, allowed: learnAllowed, active: pathname === `/chat/${encodeURIComponent(chatId)}`, error: !!error, finishedResponseId, send: sessionSend });
+	pacingControl.current = pacing;
 	const sendAllowed = !pluginOwnsDock && reconciliation === "ready" && !pending && !activeProblem && !compacting && !submissionRunner.occupied;
 	const pendingTextTarget = textTarget();
 	const pendingTextInput = !!pendingTextTarget && !!pluginManager?.hasPendingSubmissionInput(pendingTextTarget);
@@ -1191,6 +1208,23 @@ export function Chat({
 		// sync must never automatically replace a reply that failed to save.
 		continueIfOwed(record.messages);
 	}, [readRecord, continueIfOwed]);
+
+	// Next client navigation may reuse an idle page's old record seed. A
+	// returning Learn view needs current manual controls, never a revived clock.
+	// Running mounts keep attach-first; this read also discovers missed work.
+	useEffect(() => {
+		if (kind === "practice" || initiallyInFlight || pathname !== `/chat/${encodeURIComponent(chatId)}`) return;
+		const controller = new AbortController();
+		void readRecord({ signal: controller.signal, isCurrent: () => !controller.signal.aborted }).then(record => {
+			if (!record || controller.signal.aborted) return;
+			if (Array.isArray(record.turns)) setTurns(record.turns);
+			setPricing(record.pricing);
+			if (record.compacting !== undefined) setCompacting(record.compacting);
+			if (record.turnInFlight) attachToRunningTurn();
+			else continueIfOwed(record.messages);
+		}).catch(() => {});
+		return () => controller.abort();
+	}, [kind, initiallyInFlight, pathname, chatId, readRecord, attachToRunningTurn, continueIfOwed]);
 
 	// The settled terminal's other half (stream-reattach wave): the
 	// transport resolved turn-settled — no turn running, the record is
@@ -1573,6 +1607,7 @@ export function Chat({
 		// this only keeps the affordance honest). On finish, record-changed
 		// (emitted by the compaction write itself) carries the marker in.
 		if (p.chatId !== chatId) return;
+		if (p.running) pacingControl.current.cancel(); // Invalidate queued expiry before React commits.
 		setCompacting(p.running);
 	});
 	useServerEvent("record-changed", (p) => {
@@ -1966,7 +2001,7 @@ export function Chat({
 													case "reasoning":
 														return (
 															<Reasoning key={pi} isStreaming={streamingMarkdown} className="mb-2">
-																<ReasoningTrigger />
+																<ReasoningTrigger showActivity={false} />
 																<ReasoningContent>{part.text ?? ""}</ReasoningContent>
 															</Reasoning>
 														);
@@ -2021,24 +2056,6 @@ export function Chat({
 								</Fragment>
 							))}
 
-							{/* THE placeholder, ACTION-gated (owner, optimistic round
-							    3, 2026-10-02): spinner + shimmered Thinking… from the
-							    instant of any action that produces tokens — send,
-							    answer, session start, reattach (status flips to
-							    submitted SYNCHRONOUSLY with the action) — until the
-							    turn's first APPLIED event, where the stream takes over
-							    with the same look: an arrived-but-empty message renders
-							    the thinking ROW (view.ts projects one empty reasoning
-							    part), so submitted ⟺ placeholder and streaming ⟺ a
-							    rendered row, mutually exclusive by construction.
-							    Protocol events (agent_start) apply nothing and release
-							    nothing — the placeholder covers the whole
-							    provider-connect gap. Optional plugin grading/processing
-							    uses EVALUATING… until its POST acknowledges; this changes
-							    only the wording, never the action or stream gates.
-							    turnInFlight: the same state
-							    entered by external discovery (wake) / the poll
-							    fallback. Never collapsible itself. */}
 							{/* Compaction (owner round 15): the same register as the
 						    thinking placeholder — a visible session-wide state while
 						    the summarizer holds the model gate. Mutually exclusive with
@@ -2049,9 +2066,6 @@ export function Chat({
 									<BrailleSpinner label="Compacting context" />
 									<Shimmer duration={1}>COMPACTING CONTEXT…</Shimmer>
 								</span>
-							)}
-							{(status === "submitted" || turnInFlight) && (
-								<PendingTurnIndicator evaluating={evaluating} />
 							)}
 							{openingError && <p role="alert" className="text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
 							{error && (
@@ -2080,6 +2094,20 @@ export function Chat({
 				    height morph (typing, a question growing the band, the
 				    fold) and NEVER overlaps the composer. */}
 				<DockOverlay
+					activityStatus={(localStream || turnInFlight || reconciliation === "syncing") ? (
+						<PendingTurnIndicator evaluating={evaluating} />
+					) : learnContinue ? (
+						<div role="status" className={cn("flex items-center justify-between gap-3 px-3 py-2 text-sm text-muted-foreground", pacing.seconds === undefined && learnContinue.outcome !== "continue" && "rounded-lg border bg-muted/50")}>
+							<span className={pacing.seconds === undefined && learnContinue.outcome !== "continue" ? "flex items-center gap-2" : undefined}>
+								{pacing.seconds === undefined && learnContinue.outcome !== "continue" && <InfoIcon aria-hidden="true" className="size-4 shrink-0" />}
+								{pacing.seconds !== undefined ? `Continuing in ${pacing.seconds}s` : learnContinue.outcome === "continue" ? "Paused" : "Continue when ready"}
+							</span>
+							<div className="flex gap-2">
+								{pacing.seconds !== undefined && <Button type="button" variant="ghost" onClick={pacing.pause}>Pause</Button>}
+								<Button type="button" variant="ghost" onClick={pacing.advance}>{pacing.seconds !== undefined ? "Continue now" : "Continue"}</Button>
+							</div>
+						</div>
+					) : undefined}
 					viewReader={inputViewReader}
 					viewTargets={surfaceTarget ? { text: textTarget()!, answer: builtinTarget, thinking: thinkingTarget(), pluginQuestion: pluginQuestionTarget(), pluginProblem: pluginProblemTarget() } : undefined}
 					pending={pending}
@@ -2177,6 +2205,7 @@ export function Chat({
 					}
 					onSubmitAnswer={(output) => {
 						if (!pending) return;
+						pacingControl.current.deliberate();
 						// THE ANSWER IS THE QUESTION CALL'S TOOL RESULT (fork 1, owner
 						// 2026-09-26): one input event, one turn — the hook appends
 						// the optimistic graded result (the AnsweredCard shows at
@@ -2394,6 +2423,7 @@ function TranscriptElementReporter({ onElement }: { onElement: (element: HTMLEle
 
 /** Host-only composition/test seam; never part of the plugin SDK. */
 export function DockOverlay({
+	activityStatus,
 	viewReader, viewTargets, unavailableOccurrence,
 	pending,
 	onPrepareBuiltin, onBuiltinPendingInput, onPrepareThinking, pendingThinkingInput, onPreparePluginQuestion, preparing, preparationStatus,
@@ -2425,6 +2455,7 @@ export function DockOverlay({
 	setupCta,
 	queuedSteers,
 }: {
+	activityStatus?: React.ReactNode;
 	viewReader?: SessionInputViewReader;
 	viewTargets?: SessionViewTargets;
 	unavailableOccurrence?: import("@/src/core").PluginSubmissionOccurrence;
@@ -2946,6 +2977,7 @@ export function DockOverlay({
 							claim={revealPending}
 						/>
 					)}
+					{activityStatus && <div className="mb-2 px-4">{activityStatus}</div>}
 					<div ref={shellRef} data-attachment-composer="" className="pointer-events-auto overflow-hidden rounded-2xl border bg-card shadow-lg">
 						{preparationStatus}
 						{/* Include descendant margins (notably practice thinking's

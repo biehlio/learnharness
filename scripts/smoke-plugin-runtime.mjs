@@ -313,12 +313,15 @@ export function mountMarkdownProof(ctx, container, signal, scope, mountCount, cu
     invalid() { handle.update({ text: invalidDiagram }); },
     race() {
       const owner = handle; clearTimeout(raceTimer); raceObserver?.disconnect();
-      const retirePending = () => {
-        if (!output.querySelector('[aria-busy="true"]')) return;
+      const supersedeObservedDiagram = () => {
+        const pending = output.querySelector('[data-testid="md-mermaid"][aria-busy="true"]');
+        const svg = output.querySelector('[data-testid="md-mermaid"] svg');
+        const rendered = svg?.querySelector("path,rect,polygon") && svg.textContent.includes("Updated finish") && svg.getBoundingClientRect().width > 0;
+        if (!pending && !rendered) return;
         raceObserver.disconnect(); raceTimer = setTimeout(() => owner.update({ text: "Static latest plain proof." }), 0);
       };
-      raceObserver = new MutationObserver(retirePending); raceObserver.observe(output, { subtree: true, childList: true, attributes: true });
-      owner.update({ text: updatedDiagram }); retirePending();
+      raceObserver = new MutationObserver(supersedeObservedDiagram); raceObserver.observe(output, { subtree: true, childList: true, attributes: true });
+      owner.update({ text: updatedDiagram }); supersedeObservedDiagram();
     },
     abort() { clearTimeout(raceTimer); raceObserver?.disconnect(); widgetScope.abort(); handle.update({ text: formatted() }); probe(); },
     dispose() { clearTimeout(raceTimer); raceObserver?.disconnect(); handle.dispose(); handle.dispose(); handle.update({ text: formatted() }); probe(); },

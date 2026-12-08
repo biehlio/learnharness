@@ -1,4 +1,5 @@
 import { Type } from "typebox";
+import { responseOutcomeTool } from "./tools/response-outcome.ts";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { invalidInputResult, questionResult, serverExecute } from "./tool-execute.ts";
 import {
@@ -443,8 +444,8 @@ export function createTeacherTools(
 	const quizzing: Record<string, AgentTool<any>> =
 		mechanics === "free" ? { explain: teachExplainToolFor(ctx) } : { quiz: teachQuizToolFor(ctx) };
 	// healToolRecord — same standard as the prober's registry (above).
-	return healToolRecord(
-		filterEnabledTools(
+	return healToolRecord({
+		...filterEnabledTools(
 			{
 			...quizzing,
 			ask_user_question: askUserQuestionTool,
@@ -464,5 +465,6 @@ export function createTeacherTools(
 		},
 		withoutMechanics(enabled),
 		),
-	);
+		response_outcome: responseOutcomeTool,
+	});
 }

@@ -17,7 +17,8 @@
  * 127.0.0.1 on a kernel-assigned
  * free port, NODE_ENV=production, a THROWAWAY LH_DATA_DIR and an EMPTY
  * LH_AUTH_FILE under os.tmpdir() (no real keys or data ever touch it) —
- * polls GET / until 200, then probes the GET-only API surface (graph /
+ * waits for a connection, requires the first GET / to render successfully,
+ * renders a synthetic Chat, then probes the GET-only API surface (graph /
  * models / settings — no side effects). Any non-200, an early server
  * exit, or a 30s boot timeout fails the gate and prints the server's own
  * log tail for diagnosis. The child is ALWAYS killed before exit — a
@@ -36,6 +37,7 @@ import * as http from "node:http";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SOURCE_STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -50,11 +52,6 @@ const BOOT_TIMEOUT_MS = 30_000;
 /** GET-only probes — the routes that exercised today's failure class. */
 const PROBES = ["/api/graph", "/api/models", "/api/settings", "/api/plugins"];
 
-if (!fs.existsSync(path.join(SOURCE_STANDALONE, "server.js"))) {
-	console.error("[smoke-server] .next/standalone/server.js missing — run next build first.");
-	process.exit(1);
-}
-
 /** A free TCP port (listen(0) → the kernel assigns one) — mirrors main.cjs. */
 function freePort() {
 	return new Promise((resolve, reject) => {
@@ -67,22 +64,63 @@ function freePort() {
 	});
 }
 
-/** One GET; resolves the status code (0 = connection refused/failed). */
+/** One complete GET. Only a pre-connection refusal returns status 0. */
 function get(url) {
-	return new Promise((resolve) => {
+	return new Promise((resolve, reject) => {
+		let connected = false;
 		const req = http.get(url, (res) => {
-			res.resume();
-			resolve(res.statusCode ?? 0);
+			connected = true;
+			let body = "";
+			res.setEncoding("utf8");
+			res.on("data", chunk => { body += chunk; });
+			res.on("end", () => {
+				if (!res.complete || !res.statusCode) reject(new Error(`GET ${url}: incomplete response`));
+				else resolve({ status: res.statusCode, body });
+			});
+			res.on("aborted", () => reject(new Error(`GET ${url}: response aborted`)));
+			res.on("error", reject);
 		});
-		req.on("error", () => resolve(0));
-		req.setTimeout(5000, () => {
-			req.destroy();
-			resolve(0);
+		req.on("socket", socket => {
+			connected = !socket.connecting;
+			socket.once("connect", () => { connected = true; });
 		});
+		req.on("error", error => {
+			if (!connected && error.code === "ECONNREFUSED") resolve({ status: 0, body: "" });
+			else reject(error);
+		});
+		req.setTimeout(5000, () => req.destroy(new Error(`GET ${url}: timed out`)));
 	});
 }
 
+function assertRenderedPage(body, marker, route) {
+	if (!body.includes(marker) || /data-dgst=|:E\{"digest":/.test(body)) {
+		throw new Error(`${route} did not render its expected content without an error boundary`);
+	}
+}
+
+export async function getRenderedHome(url, hasExited = () => false) {
+	let boot = 0;
+	const deadline = Date.now() + BOOT_TIMEOUT_MS;
+	while (Date.now() < deadline) {
+		if (hasExited()) throw new Error(`server exited before answering on ${url}`);
+		const response = await get(url);
+		boot = response.status;
+		// Only a pre-connection ECONNREFUSED can reach this loop as status 0.
+		// Accepted cold requests must fail on any HTTP or transport error.
+		if (boot !== 0 && boot !== 200) throw new Error(`cold GET / → ${boot} (expected 200)`);
+		if (boot === 200) {
+			assertRenderedPage(response.body, 'data-testid="new-session"', "cold GET /");
+			return;
+		}
+		await new Promise((r) => setTimeout(r, POLL_MS));
+	}
+	throw new Error(`server never answered 200 on ${url} (last status: ${boot})`);
+}
+
 async function main() {
+	if (!fs.existsSync(path.join(SOURCE_STANDALONE, "server.js"))) {
+		throw new Error(".next/standalone/server.js missing — run next build first.");
+	}
 	// Optional source-free proof: run a copy outside the checkout, so missing
 	// dependencies cannot resolve upward into development node_modules.
 	if (ISOLATED_MODE) {
@@ -107,6 +145,13 @@ async function main() {
 	const authFile = path.join(home, "auth.json");
 	fs.writeFileSync(authFile, "{}\n", "utf-8");
 	createPluginSmokeFixture(home);
+	// A real, empty session exercises production Chat SSR without a provider.
+	const ssrChatId = "chat_production_ssr_smoke";
+	fs.mkdirSync(path.join(dataDir, "chats"), { recursive: true });
+	fs.writeFileSync(path.join(dataDir, "chats", `${ssrChatId}.json`), JSON.stringify({
+		version: 2, id: ssrChatId, title: "Production SSR smoke", messages: [],
+		createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
+	}));
 	const imports = [];
 	if (ISOLATED_MODE) {
 		// Reject absolute import escapes as well as incidental upward resolution.
@@ -175,21 +220,18 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 
 	let failed = null;
 	try {
-		// 1) Boot: poll GET / until 200 (or timeout / early exit).
-		let boot = 0;
-		const deadline = Date.now() + BOOT_TIMEOUT_MS;
-		while (Date.now() < deadline) {
-			if (exited) throw new Error(`server exited before answering on ${url}`);
-			boot = await get(url);
-			if (boot === 200) break;
-			await new Promise((r) => setTimeout(r, POLL_MS));
-		}
-		if (boot !== 200) throw new Error(`server never answered 200 on ${url} (last status: ${boot})`);
-		console.log(`[smoke-server] boot ok: GET / → 200 (${url})`);
+		// 1) Boot: the first accepted connection must render successfully.
+		await getRenderedHome(url, () => exited);
+		console.log(`[smoke-server] boot ok: cold GET / → 200 (${url})`);
+		const chatResponse = await fetch(`${url}/chat/${ssrChatId}`, { signal: AbortSignal.timeout(30_000) });
+		const chatHtml = await chatResponse.text();
+		if (chatResponse.status !== 200) throw new Error(`synthetic Chat SSR failed (status ${chatResponse.status})`);
+		assertRenderedPage(chatHtml, "Production SSR smoke", "synthetic Chat SSR");
+		console.log("[smoke-server] synthetic Chat SSR → 200, rendered without an error boundary");
 
-		// 2) API surface: every probe must be 200.
+		// 2) API surface: every probe must be 200; cold rendering must stay clean.
 		for (const route of PROBES) {
-			const status = await get(url + route);
+			const { status } = await get(url + route);
 			if (status !== 200) throw new Error(`GET ${route} → ${status} (expected 200)`);
 			console.log(`[smoke-server] GET ${route} → 200`);
 		}
@@ -220,9 +262,11 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 	console.log(`[smoke-server] smoke passed — the packaged server boots and serves${ISOLATED_MODE ? " outside the source checkout" : ""}${BROWSER_MODE ? ", including live plugin UI" : ""}.`);
 }
 
-main().catch((err) => {
-	console.error(`[smoke-server] FAIL: ${err.message}`);
-	process.exitCode = 1;
-}).finally(() => {
-	if (isolatedRoot) fs.rmSync(isolatedRoot, { recursive: true, force: true });
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	main().catch((err) => {
+		console.error(`[smoke-server] FAIL: ${err.message}`);
+		process.exitCode = 1;
+	}).finally(() => {
+		if (isolatedRoot) fs.rmSync(isolatedRoot, { recursive: true, force: true });
+	});
+}

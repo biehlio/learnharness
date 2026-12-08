@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { HostDialog } from "../components/host-dialog.tsx";
 import { InteractionLayersProvider, useInteractionLayers, type CloseOutcome, type InteractionLayersController } from "../components/interaction-layers.tsx";
-import { SettingsDialogProvider, useSettingsDialog } from "../components/settings/settings-dialog.tsx";
+import { SettingsDialogProvider, useSettingsDialog } from "../components/settings/settings-dialog-provider.tsx";
 import { installModalDom } from "./modal-dom.ts";
 
 let root: Root | undefined;

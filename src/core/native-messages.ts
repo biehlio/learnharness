@@ -81,6 +81,7 @@ export interface LhMarkerMessage {
 		| "practice-thinking"
 		| "plugin-problem-submission"
 		| "practice-next"
+		| "learn-continue"
 		| "problem-dismissed"
 		| "compaction"
 		| "side-question"
@@ -150,6 +151,7 @@ function tailIgnoringSideQuestions<T>(messages: readonly T[]): readonly T[] {
 // ─── explicit learner-facing output ─────────────────────────────────────────
 
 export const SEND_TO_USER_TOOL = "send_to_user";
+export const RESPONSE_OUTCOME_TOOL = "response_outcome";
 
 /** Read the output tool's message without changing the native call. Also
  * accepts partial arguments while streaming; malformed/empty inputs carry
@@ -987,7 +989,7 @@ export function nativeInputCause(message: AgentMessage, history: readonly AgentM
 	if (message.role === "system" || message.role === "assistant") return "neutral";
 	if (message.role === "custom") {
 		if (["probe-handoff", "subagent-steer", "subagent-abort"].includes(message.customType)) return "automatic";
-		if (["practice-thinking", "plugin-problem-submission", "practice-next"].includes(message.customType)) return "learner";
+		if (["practice-thinking", "plugin-problem-submission", "practice-next", "learn-continue"].includes(message.customType)) return "learner";
 		return ["graph-context", "plan-block", "problem-dismissed", "compaction", "side-question", "side-question-told"].includes(message.customType) ? "neutral" : "unrecognizable";
 	}
 	if (message.role === "toolResult") {
@@ -1062,7 +1064,11 @@ export function probeHandoffOwed(record: readonly LhMessage[]): boolean {
 }
 
 export function needsContinuation(record: readonly LhMessage[]): boolean {
-	const messages = tailIgnoringSideQuestions(record);
+	const tail = tailIgnoringSideQuestions(record);
+	// A plan presentation alone still owes no continuation. Only a trailing
+	// result can owe work; internal UI snapshots cannot split its native batch.
+	if (tail.at(-1)?.role !== "toolResult") return false;
+	const messages = tail.filter(message => !(message.role === "custom" && message.customType === "plan-block"));
 	if (pluginQuestionCallsOf(messages).some(call => call.status === "answerable" || call.status === "unreadable")) return false;
 	const start = trailingToolResultStart(messages);
 	if (start === undefined) return false;
@@ -1081,6 +1087,10 @@ export function needsContinuation(record: readonly LhMessage[]): boolean {
 	const content = (owner as { content?: unknown }).content;
 	if (!Array.isArray(content)) return false;
 	const results = messages.slice(start) as ToolResultMessage[];
+	// Outcome acknowledgments finish a response; they never owe inference.
+	// A subsequent real learner answer still owns its normal recovery turn.
+	if (results.some(result => result.toolName === RESPONSE_OUTCOME_TOOL) &&
+		!messages.slice(start).some((result, offset) => nativeInputCause(result, messages.slice(0, start + offset)) === "learner")) return false;
 	if (probeHandoffOwed(messages)) return false;
 	// PRACTICE (owner design, 2026-10-04): a batch acking a problem POSE
 	// owes nothing — terminate:true ended that turn DELIBERATELY (the
