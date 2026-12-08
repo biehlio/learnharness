@@ -14,7 +14,7 @@ import { PluginStandardComposer } from "../components/plugin-composer.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { SideThreadBody } from "../components/side-thread.tsx";
-import type { DictationEngineId, DictationRunConfig, UserSettings } from "../src/core/index.ts";
+import { dictationEngineChoice, resolveDictationRouting, type DictationEngineId, type DictationRunConfig, type UserSettings } from "../src/core/index.ts";
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;
@@ -167,7 +167,11 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 			assert.equal(url, "/api/settings/dictation");
 			assert.equal(init?.method, "PUT");
 			if (state.nextWrite) { const response = state.nextWrite; state.nextWrite = undefined; return response; }
-			state.record = { ...state.record, dictation: JSON.parse(init.body as string) };
+			state.record = { ...state.record, dictation: (() => {
+				const patch = JSON.parse(init.body as string);
+				const merged = { ...resolveDictationRouting(state.record.dictation).preferences, ...patch };
+				return patch.engine ? dictationEngineChoice(merged, patch.engine) : merged;
+			})() };
 			return Response.json({ settings: state.record });
 		},
 	})) {

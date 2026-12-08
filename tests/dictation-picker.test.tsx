@@ -4,7 +4,7 @@ import { afterEach, test } from "node:test";
 import { parseHTML } from "linkedom";
 import { setDictationActive } from "../components/dictation-state.ts";
 import { notifySettingsSaved } from "../components/settings-signal.ts";
-import { AUTH_KEYS, DICTATION_LANGUAGES, type AuthKeyStatus, type ModelCatalogEntry, type UserSettings } from "../src/core/index.ts";
+import { dictationEngineChoice, resolveDictationRouting, AUTH_KEYS, DICTATION_LANGUAGES, type AuthKeyStatus, type ModelCatalogEntry, type UserSettings } from "../src/core/index.ts";
 import { ModelMenuList } from "../components/settings/model-menu.tsx";
 import { InteractionLayersProvider, useInteractionLayers, type InteractionLayersController } from "../components/interaction-layers.tsx";
 let interactionController: InteractionLayersController | undefined;
@@ -68,7 +68,8 @@ async function fixture(failRead = false) {
 			state.writes.push(body.language);
 			if (state.nextWrite) { const next = state.nextWrite; state.nextWrite = undefined; return next; }
 			if (state.failWrite) return Response.json({}, { status: 500 });
-			state.record = { ...state.record, dictation: body };
+			const merged = { ...resolveDictationRouting(state.record.dictation).preferences, ...body };
+			state.record = { ...state.record, dictation: body.engine ? dictationEngineChoice(merged, body.engine) : merged };
 			return Response.json({ settings: state.record });
 		},
 	})) {

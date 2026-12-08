@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createDictationLanguageStore } from "../components/dictation-preference.ts";
-import type { UserSettings } from "../src/core/index.ts";
+import { dictationEngineChoice, resolveDictationRouting, type UserSettings } from "../src/core/index.ts";
 function deferred<T>() { let resolve!: (value: T) => void; return { promise: new Promise<T>(done => { resolve = done; }), resolve }; }
 function server(initial: UserSettings | null = { version: 1, dictation: { provider: "deepgram", language: "en-GB" } }) {
 	const state = { record: initial, reads: 0, failRead: false, failWrite: false, pending: undefined as Promise<Response> | undefined };
@@ -10,7 +10,9 @@ function server(initial: UserSettings | null = { version: 1, dictation: { provid
 		if (init?.method === "PUT") {
 			if (state.pending) return state.pending;
 			if (state.failWrite) return Response.json({}, { status: 500 });
-			state.record = { version: 1, dictation: JSON.parse(init.body as string) };
+			const patch = JSON.parse(init.body as string);
+			const merged = { ...resolveDictationRouting(state.record?.dictation).preferences, ...patch };
+			state.record = { version: 1, dictation: patch.engine ? dictationEngineChoice(merged, patch.engine) : merged };
 		} else { state.reads++; if (state.failRead) return Response.json({}, { status: 500 }); }
 		return Response.json({ settings: state.record });
 	};

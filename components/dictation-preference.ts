@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { normalizeBaseUrl, type GroqDictationModel, dictationEngineChoice, resolveDictationRouting, type DictationRunConfig, type DictationRouting, type DictationEngineId, type ElevenLabsDictationLanguage, type DictationLanguage, type DictationSettings, type UserSettings } from "@/src/core";
+import { normalizeBaseUrl, type GroqDictationModel, resolveDictationRouting, type DictationRunConfig, type DictationRouting, type DictationEngineId, type ElevenLabsDictationLanguage, type DictationLanguage, type DictationSettings, type UserSettings } from "@/src/core";
 import { notifySettingsSaved, onSettingsSaved } from "@/components/settings-signal";
 export type { DictationRunConfig } from "@/src/core";
 
@@ -83,15 +83,14 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 	}
 	function savePreference(patch: DictationSettings): Promise<boolean> {
 		if (writing || snapshot.language === undefined) return Promise.resolve(false);
-		const preference = patch.engine ? dictationEngineChoice(snapshot.preferences, patch.engine) : { ...snapshot.preferences, ...patch };
 		revision++; reading = null;
 		writing = Promise.resolve().then(async () => {
 			try {
-				const res = await request("/api/settings/dictation", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(preference) });
+				const res = await request("/api/settings/dictation", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
 				if (!res.ok) throw new Error();
 				const body = await res.json() as { settings?: UserSettings; };
 				const confirmed = body.settings?.dictation;
-				if (!confirmed || Object.entries(preference).some(([key, value]) => JSON.stringify(confirmed[key as keyof DictationSettings]) !== JSON.stringify(value))) throw new Error();
+				if (!confirmed || Object.entries(patch).some(([key, value]) => JSON.stringify(confirmed[key as keyof DictationSettings]) !== JSON.stringify(value))) throw new Error();
 				const next = resolveDictationRouting(confirmed);
 				if (!next.configuration) throw new Error();
 				needsRead = false;

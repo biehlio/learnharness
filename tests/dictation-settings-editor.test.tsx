@@ -6,7 +6,7 @@ import { InteractionLayersProvider, useInteractionLayers, type InteractionLayers
 import { HostDialog } from "../components/host-dialog.tsx";
 import { KeysSection } from "../components/settings/keys-section.tsx";
 import { installModalDom } from "./modal-dom.ts";
-import type { DictationSettings } from "../src/core/settings.ts";
+import { dictationEngineChoice, resolveDictationRouting, type DictationSettings } from "../src/core/index.ts";
 
 import { notifySettingsSaved } from "../components/settings-signal.ts";
 import { setDictationActive } from "../components/dictation-state.ts";
@@ -39,7 +39,9 @@ async function fixture() {
 			state.writes.push({ path, method, body });
 			if (path === "/api/settings/dictation") {
 				if (state.failWrite) return Response.json({}, { status: 500 });
-				state.section = body as DictationSettings;
+				const patch = body as DictationSettings;
+				const merged = { ...resolveDictationRouting(state.section).preferences, ...patch };
+				state.section = patch.engine ? dictationEngineChoice(merged, patch.engine) : merged;
 				return Response.json({ settings: { version: 1, dictation: state.section } });
 			}
 			if (path === "/api/stt/custom-key") { if (state.nextKeyWrite) return state.nextKeyWrite; state.keyPresent = method === "PUT"; return Response.json({ keyPresent: state.keyPresent }); }
