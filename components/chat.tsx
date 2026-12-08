@@ -2093,13 +2093,20 @@ export function Chat({
 				    anchored to the dock block's top edge, so it rides every
 				    height morph (typing, a question growing the band, the
 				    fold) and NEVER overlaps the composer. */}
+				{/* Keep announcements mounted and stable while the visual countdown
+				    ticks. Its row opts out of the surrounding live transcript. */}
+				<div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+					{!localStream && !turnInFlight && reconciliation !== "syncing" && learnContinue
+						? pacing.seconds !== undefined ? "Continuing in 15s" : learnContinue.outcome === "continue" ? "Paused" : "Continue when ready"
+						: ""}
+				</div>
 				<DockOverlay
 					activityStatus={(localStream || turnInFlight || reconciliation === "syncing") ? (
 						<PendingTurnIndicator evaluating={evaluating} />
 					) : learnContinue ? (
-						<div role="status" className={cn("flex items-center justify-between gap-3 px-3 py-2 text-sm text-muted-foreground", pacing.seconds === undefined && learnContinue.outcome !== "continue" && "rounded-lg border bg-muted/50")}>
-							<span className={pacing.seconds === undefined && learnContinue.outcome !== "continue" ? "flex items-center gap-2" : undefined}>
-								{pacing.seconds === undefined && learnContinue.outcome !== "continue" && <InfoIcon aria-hidden="true" className="size-4 shrink-0" />}
+						<div aria-live="off" className="flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+							<span className="flex items-center gap-2">
+								<InfoIcon aria-hidden="true" className="size-4 shrink-0" />
 								{pacing.seconds !== undefined ? `Continuing in ${pacing.seconds}s` : learnContinue.outcome === "continue" ? "Paused" : "Continue when ready"}
 							</span>
 							<div className="flex gap-2">

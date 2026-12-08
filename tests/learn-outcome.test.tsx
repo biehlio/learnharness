@@ -155,7 +155,7 @@ for (const historical of ["missing", "invalid", "missing acknowledgment"] as con
 			assert.match(rendered.document.body.textContent ?? "", /Continue when ready/);
 			const button = continueButton(rendered.document);
 			assert.ok(button);
-			const panel = button.closest('[role="status"]')!;
+			const panel = button.closest('[aria-live="off"]')!;
 			assert.ok(panel.classList.contains("rounded-lg"));
 			assert.ok(panel.classList.contains("border"));
 			assert.ok(panel.classList.contains("bg-muted/50"), "theme-aware muted background");
@@ -699,6 +699,61 @@ test("new Learn feedback counts down a full 15 seconds, repeats for new prose, a
 	} finally { t.mock.timers.reset(); await rendered.close(); }
 });
 
+test("Learn notices announce countdown starts and state transitions without announcing visual ticks inside the live transcript", async t => {
+	const fixture = lesson([
+		fauxAssistantMessage([fauxText("Read this teaching step."), outcome("continue")], { stopReason: "toolUse" }),
+		fauxAssistantMessage("A manual next step."),
+		fauxAssistantMessage([fauxText("Read another teaching step."), outcome("continue")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxText("Finished."), outcome("complete")], { stopReason: "toolUse" }),
+	]);
+	const rendered = await mount(fixture);
+	t.mock.timers.enable({ apis: ["Date", "setInterval"] });
+	try {
+		const announcement = rendered.document.querySelector('[role="status"][aria-live="polite"][aria-atomic="true"]');
+		assert.ok(announcement, "the polite announcer is mounted before a countdown starts");
+		assert.equal(announcement.textContent, "Continue when ready");
+		await sendEditor(rendered, "Explain");
+		await until(() => !!continueButton(rendered.document), "countdown starts");
+		assert.equal(announcement.textContent, "Continuing in 15s");
+		const button = continueButton(rendered.document)!;
+		const panel = button.closest('[aria-live="off"]');
+		assert.ok(panel, "the visual notice opts out of ancestor transcript announcements");
+		assert.ok(panel.closest('[role="log"]'), "exercise the real live transcript ancestor");
+		assert.ok(!panel.contains(announcement), "stable announcements are separate from visual ticks and controls");
+		assert.equal(panel.querySelector('[role="status"], [aria-live="polite"], [aria-live="assertive"]'), null);
+		assert.equal(button.textContent, "Continue now");
+		for (const control of panel.querySelectorAll("button")) {
+			assert.equal(control.getAttribute("type"), "button", "native keyboard-operable controls remain buttons");
+			assert.equal(control.hasAttribute("disabled"), false);
+			for (let element: Element | null = control; element; element = element.parentElement) {
+				assert.notEqual(element.getAttribute("aria-hidden"), "true");
+				assert.equal(element.hasAttribute("hidden"), false);
+			}
+		}
+		for (let seconds = 14; seconds > 0; seconds--) {
+			await act(async () => { t.mock.timers.tick(1000); });
+			assert.match(panel.textContent!, new RegExp(`Continuing in ${seconds}s`));
+			assert.equal(announcement.textContent, "Continuing in 15s", "live text stays unchanged on every visual tick");
+		}
+		assert.equal(fixture.requests(), 1, "the 15-second interval has not expired early");
+		await rendered.click([...panel.querySelectorAll<HTMLButtonElement>("button")].find(control => control.textContent === "Pause")!);
+		assert.equal(announcement.textContent, "Paused");
+		assert.match(panel.textContent!, /^PausedContinue$/);
+		await act(async () => { t.mock.timers.tick(60_000); });
+		assert.equal(fixture.requests(), 1);
+		await rendered.click(continueButton(rendered.document)!);
+		await until(() => announcement.textContent === "Continue when ready", "manual fallback transition announced");
+		assert.equal(continueButton(rendered.document)!.textContent, "Continue");
+		await rendered.click(continueButton(rendered.document)!);
+		await until(() => announcement.textContent === "Continuing in 15s", "new countdown start announced");
+		assert.equal(rendered.document.querySelector('[role="status"][aria-live="polite"][aria-atomic="true"]'), announcement, "announcer persists across states and working intervals");
+		await rendered.click(continueButton(rendered.document)!);
+		await until(() => rendered.document.body.textContent!.includes("Finished.") && !continueButton(rendered.document), "Continue now advances immediately");
+		assert.equal(announcement.textContent, "", "no stale announcement after continuation ends");
+		assert.equal(fixture.requests(), 4);
+	} finally { t.mock.timers.reset(); await rendered.close(); }
+});
+
 test("typing pauses persistently through clearing and deliberate messages still process normally", async t => {
 	const fixture = lesson([
 		fauxAssistantMessage([fauxText("Read first."), outcome("continue")], { stopReason: "toolUse" }),
@@ -951,9 +1006,11 @@ test("automatic countdown is not recovery authority, explicit fallback Continue 
 	try {
 		await sendEditor(rendered, "Explain");
 		await until(() => rendered.document.body.textContent!.includes("Continuing in 15s"), "countdown");
-		const countdown = continueButton(rendered.document)!.closest('[role="status"]')!;
-		assert.ok(!countdown.classList.contains("bg-muted/50"));
-		assert.equal(countdown.querySelector("svg"), null, "countdown styling unchanged");
+		const countdown = continueButton(rendered.document)!.closest('[aria-live="off"]')!;
+		assert.ok(countdown.classList.contains("rounded-lg"));
+		assert.ok(countdown.classList.contains("border"));
+		assert.ok(countdown.classList.contains("bg-muted/50"));
+		assert.ok(countdown.querySelector('svg[aria-hidden="true"].lucide-info'), "countdown shares the decorative info icon");
 		await act(async () => { t.mock.timers.tick(15_000); });
 		await until(() => rendered.document.body.textContent!.includes("Continue when ready"), "automatic empty response falls back");
 		assert.equal(fixture.requests(), 2, "no correction after automatic continuation");
@@ -1062,7 +1119,7 @@ test("a newly admitted background wake has no empty terminal recovery authority"
 	finally { await rendered.close(); }
 });
 
-test("reading time starts at the recovered response boundary and Paused styling is unchanged", async t => {
+test("reading time starts at the recovered response boundary and Paused shares the info treatment", async t => {
 	const corrective = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>();
 	const fixture = lesson([
 		fauxAssistantMessage([outcome("await-input")], { stopReason: "toolUse" }),
@@ -1082,10 +1139,12 @@ test("reading time starts at the recovered response boundary and Paused styling 
 		await until(() => rendered.document.body.textContent!.includes("Continuing in 15s"), "full reading interval after corrective work");
 		assert.equal(fixture.submissions.length, 1);
 		await rendered.click([...rendered.document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === "Pause")!);
-		const row = continueButton(rendered.document)!.closest('[role="status"]')!;
+		const row = continueButton(rendered.document)!.closest('[aria-live="off"]')!;
 		assert.match(row.textContent!, /Paused/);
-		assert.ok(!row.classList.contains("bg-muted/50"));
-		assert.equal(row.querySelector("svg"), null);
+		assert.ok(row.classList.contains("rounded-lg"));
+		assert.ok(row.classList.contains("border"));
+		assert.ok(row.classList.contains("bg-muted/50"));
+		assert.ok(row.querySelector('svg[aria-hidden="true"].lucide-info'), "Paused shares the decorative info icon");
 		await act(async () => { t.mock.timers.tick(60_000); });
 		assert.equal(fixture.requests(), 2);
 		await rendered.click(continueButton(rendered.document)!);
