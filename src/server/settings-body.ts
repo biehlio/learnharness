@@ -32,7 +32,7 @@ import type {
 import { BACKGROUND_MODEL_ROLES, CACHE_RETENTIONS, COMPACTION_THRESHOLD_FLOOR, CUSTOM_MODEL_PIN_FLOOR, DISCLOSURE_KINDS, EXTRACTION_CHUNK_TOKENS_FLOOR, isTranscriptMaxWidth, MODEL_SLOTS, TRANSCRIPT_WIDTH_MAX_REM, TRANSCRIPT_WIDTH_MIN_REM } from "../core/settings.ts";
 import { WRITABLE_TOOL_KEYS } from "../core/pending.ts";
 import { isSearchEngineId, SEARCH_ENGINES } from "../core/search.ts";
-import { isDictationLanguage, isDictationProvider } from "../core/dictation.ts";
+import { isDictationLanguage, isDictationProvider, isElevenLabsDictationLanguage } from "../core/dictation.ts";
 import { parseFileAccessSettings } from "../core/file-access.ts";
 
 /** Parsed-or-rejected — `ok: false` carries the 400's error message. */
@@ -489,8 +489,8 @@ export function parseDictationSettingsBody(body: unknown): SettingsBodyResult<Di
 		settings.provider = raw.provider;
 	}
 	if (raw.elevenlabsLanguage !== undefined) {
-		if (raw.elevenlabsLanguage !== "auto") return { ok: false, error: "Unsupported ElevenLabs dictation language" };
-		settings.elevenlabsLanguage = "auto";
+		if (!isElevenLabsDictationLanguage(raw.elevenlabsLanguage)) return { ok: false, error: "Unsupported ElevenLabs dictation language" };
+		settings.elevenlabsLanguage = raw.elevenlabsLanguage;
 	}
 	return { ok: true, settings };
 }

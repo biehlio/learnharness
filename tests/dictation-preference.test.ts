@@ -147,3 +147,56 @@ test("failed provider saves do not change the confirmed provider", async () => {
 	assert.equal((await store.getConfiguration()).provider, "deepgram");
 	assert.match(store.getSnapshot().error!, /Could not save/);
 });
+
+test("each provider remembers its own language across switches and reloads", async () => {
+	let record = { version: 1, dictation: { language: "en-GB", provider: "elevenlabs", elevenlabsLanguage: "auto" } };
+	const request: typeof fetch = async (_url, init) => {
+		if (init?.method === "PUT") record = { ...record, dictation: JSON.parse(init.body as string) };
+		return Response.json({ settings: record });
+	};
+	const store = createDictationLanguageStore(request);
+	await store.load();
+	assert.equal(await store.saveElevenLabsLanguage("multi"), true);
+	assert.equal(await store.saveProvider("deepgram"), true);
+	assert.equal(await store.save("fr-CA"), true);
+	assert.equal(await store.saveProvider("elevenlabs"), true);
+	assert.deepEqual(await store.getConfiguration(), { language: "fr-CA", provider: "elevenlabs", elevenlabsLanguage: "multi" });
+	assert.equal(await store.saveElevenLabsLanguage("zho"), true);
+	const reloaded = createDictationLanguageStore(request);
+	assert.deepEqual(await reloaded.getConfiguration(), { language: "fr-CA", provider: "elevenlabs", elevenlabsLanguage: "zho" });
+	assert.equal(await reloaded.saveElevenLabsLanguage("auto"), true);
+	assert.equal(await reloaded.saveProvider("deepgram"), true);
+	assert.deepEqual(await reloaded.getConfiguration(), { language: "fr-CA", provider: "deepgram", elevenlabsLanguage: "auto" });
+});
+
+for (const failure of ["http", "unconfirmed", "invalid"] as const) test(`recording waits for a pending ElevenLabs language save and retains confirmed settings on ${failure} failure`, async () => {
+	let finish!: (response: Response) => void;
+	const preference = { language: "en-GB", provider: "elevenlabs", elevenlabsLanguage: "multi" };
+	const store = createDictationLanguageStore(async (_url, init) => init?.method === "PUT"
+		? new Promise((resolve) => { finish = resolve; })
+		: Response.json({ settings: { version: 1, dictation: preference } }));
+	await store.load();
+	const write = store.saveElevenLabsLanguage("jpn");
+	let captured = false;
+	const configuration = store.getConfiguration().then((value) => { captured = true; return value; });
+	await Promise.resolve();
+	assert.equal(captured, false);
+	assert.equal(store.getSnapshot().elevenlabsLanguage, "multi");
+	assert.equal(store.getSnapshot().saving, true);
+	finish(failure === "http" ? Response.json({}, { status: 500 }) : Response.json({ settings: { version: 1,
+		dictation: { ...preference, elevenlabsLanguage: failure === "invalid" ? "en-GB" : "auto" },
+	} }));
+	assert.equal(await write, false);
+	assert.deepEqual(await configuration, preference);
+	assert.match(store.getSnapshot().error!, /Could not save dictation preference/);
+});
+
+test("an invalid null response cannot falsely confirm an Automatic language save", async () => {
+	const preference = { language: "en-GB", provider: "elevenlabs", elevenlabsLanguage: "multi" };
+	const store = createDictationLanguageStore(async (_url, init) => Response.json({ settings: {
+		version: 1, dictation: { ...preference, ...(init?.method === "PUT" ? { elevenlabsLanguage: null } : {}) },
+	} }));
+	await store.load();
+	assert.equal(await store.saveElevenLabsLanguage("auto"), false);
+	assert.deepEqual(await store.getConfiguration(), preference);
+});

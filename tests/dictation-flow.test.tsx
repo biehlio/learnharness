@@ -896,3 +896,53 @@ test("ElevenLabs synchronous connection failure stops capture and reports the pr
 	assert.equal(f.state.stops, 1);
 	assert.equal(f.dictation.error, "ElevenLabs connection failed");
 });
+
+
+for (const language of ["auto", "multi", "zho"] as const) test(`ElevenLabs ${language} uses its own configuration and retains it on reconnect`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs");
+	f.state.record.dictation!.elevenlabsLanguage = language;
+	await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	const first = Socket.all[0]!;
+	const expected = { model_id: "scribe_v3_live", audio_format: "pcm_16000", commit_strategy: "manual",
+		...(language === "auto" ? {} : language === "multi" ? { multilang_mode: "true" } : { language_code: "zho" }) };
+	const configuration = (socket: Socket) => {
+		const params = new URL(socket.url).searchParams;
+		params.delete("token");
+		return Object.fromEntries(params);
+	};
+	assert.deepEqual(configuration(first), expected, "Deepgram Polish must never reach ElevenLabs");
+	await act(async () => { first.ready(); });
+	f.state.record.dictation = { provider: "deepgram", language: "en", elevenlabsLanguage: "eng" };
+	await act(async () => { notifySettingsSaved("dictation"); first.end(1006); });
+	assert.deepEqual(configuration(Socket.all[1]!), expected);
+	await act(async () => { f.dictation.cancel(); });
+});
+
+for (const succeeds of [true, false]) test(`ElevenLabs recording waits for pending language settings (save succeeds: ${succeeds})`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	const write = deferred<Response>(); f.state.nextWrite = write.promise;
+	let saved!: Promise<boolean>;
+	await act(async () => { saved = f.setting.saveElevenLabsLanguage("multi"); f.dictation.toggle(); });
+	assert.equal(f.state.active, true);
+	assert.equal(f.dictation.phase, "connecting");
+	assert.equal(f.state.captures, 0);
+	assert.equal(Socket.all.length, 0);
+	f.state.record.dictation!.elevenlabsLanguage = "multi";
+	await act(async () => { write.resolve(succeeds ? Response.json({ settings: f.state.record }) : Response.json({}, { status: 500 })); await saved; });
+	assert.equal(await saved, succeeds);
+	const socket = Socket.all[0]!;
+	assert.equal(new URL(socket.url).searchParams.get("multilang_mode"), succeeds ? "true" : null);
+	assert.equal(new URL(socket.url).searchParams.has("language_code"), false);
+	await act(async () => { socket.ready(); });
+	assert.equal(f.state.active, true);
+	assert.equal(f.dictation.phase, "recording");
+	Worklet.all[0]!.audio(new Int16Array([1]).buffer);
+	let finish!: Promise<void>;
+	await act(async () => { finish = f.dictation.finish(); });
+	assert.equal(f.state.active, true);
+	assert.equal(f.dictation.phase, "stopping");
+	await act(async () => { socket.committed("confirmed words"); await finish; });
+	assert.equal(f.state.active, false);
+	assert.deepEqual(f.state.appends, ["confirmed words"]);
+});

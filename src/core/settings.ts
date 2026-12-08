@@ -35,7 +35,7 @@ import { CLAUDE_CODE_PROVIDER } from "./contracts/claude-code.ts";
 import type { ModelRole } from "../../config.ts";
 import type { ChatSettings } from "./contracts/chat.ts";
 import { isSearchEngineId, type SearchEngineId } from "./search.ts";
-import { isDictationLanguage, isDictationProvider, type DictationProvider, type DictationLanguage } from "./dictation.ts";
+import { isDictationLanguage, isDictationProvider, isElevenLabsDictationLanguage, type ElevenLabsDictationLanguage, type DictationProvider, type DictationLanguage } from "./dictation.ts";
 import { parseFileAccessSettings, type FileAccessSettings } from "./file-access.ts";
 import { COLOR_OVERRIDE_KEYS, isThemeId, type AppearanceColorOverrides } from "./themes.ts";
 import type { KeyAction } from "./keyboard.ts";
@@ -350,7 +350,7 @@ export interface DictationSettings {
 	/** Legacy field remains the independent Deepgram preference. */
 	language?: DictationLanguage;
 	provider?: DictationProvider;
-	elevenlabsLanguage?: "auto";
+	elevenlabsLanguage?: ElevenLabsDictationLanguage;
 }
 
 /** Agent settings — everything about the non-conversation machinery. */
@@ -946,7 +946,7 @@ export function sanitizeUserSettings(raw: unknown): UserSettings | null {
 			const fields = raw as Record<string, unknown>;
 			if (isDictationLanguage(fields.language)) preference.language = fields.language;
 			if (isDictationProvider(fields.provider)) preference.provider = fields.provider;
-			if (fields.elevenlabsLanguage === "auto") preference.elevenlabsLanguage = "auto";
+			if (isElevenLabsDictationLanguage(fields.elevenlabsLanguage)) preference.elevenlabsLanguage = fields.elevenlabsLanguage;
 		}
 		out.dictation = preference;
 	}

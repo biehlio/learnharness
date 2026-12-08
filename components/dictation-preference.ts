@@ -2,12 +2,12 @@
 
 import { useSyncExternalStore } from "react";
 import {
-	FACTORY_SETTINGS, isDictationLanguage, isDictationProvider, sanitizeUserSettings,
-	type DictationLanguage, type DictationProvider, type DictationSettings, type UserSettings,
+	FACTORY_SETTINGS, isDictationLanguage, isDictationProvider, isElevenLabsDictationLanguage, sanitizeUserSettings,
+	type ElevenLabsDictationLanguage, type DictationLanguage, type DictationProvider, type DictationSettings, type UserSettings,
 } from "@/src/core";
 import { notifySettingsSaved, onSettingsSaved } from "@/components/settings-signal";
 
-const INITIAL = { provider: undefined as DictationProvider | undefined, elevenlabsLanguage: "auto" as const, language: undefined as DictationLanguage | undefined, saving: false, error: null as string | null };
+const INITIAL = { provider: undefined as DictationProvider | undefined, elevenlabsLanguage: "auto" as ElevenLabsDictationLanguage, language: undefined as DictationLanguage | undefined, saving: false, error: null as string | null };
 
 /** One confirmed preference and one write in flight, shared by every surface.
  * The factory keeps transport tests isolated without a second persistence path.
@@ -58,13 +58,14 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 	function savePreference(patch: DictationSettings): Promise<boolean> {
 		// A different selection must never inherit the previous write's success.
 		if (writing || snapshot.language === undefined) return Promise.resolve(false);
+		const preference = { language: snapshot.language, provider: snapshot.provider, elevenlabsLanguage: snapshot.elevenlabsLanguage, ...patch };
 		revision++;
 		reading = null;
 		writing = Promise.resolve().then(async () => {
 			try {
 				const res = await request("/api/settings/dictation", {
 					method: "PUT", headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ language: snapshot.language, provider: snapshot.provider, elevenlabsLanguage: snapshot.elevenlabsLanguage, ...patch }),
+					body: JSON.stringify(preference),
 				});
 				if (!res.ok) throw new Error();
 				const body = await res.json() as { settings: UserSettings };
@@ -73,10 +74,12 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 				// Legacy response records remain readable, but a provider change must
 				// be explicitly confirmed before capture can use it.
 				const provider = confirmed?.provider ?? "deepgram";
-				if (!isDictationProvider(provider) || (patch.provider && provider !== patch.provider) ||
-					(confirmed?.elevenlabsLanguage !== undefined && confirmed.elevenlabsLanguage !== "auto")) throw new Error();
+				const elevenlabsLanguage = confirmed.elevenlabsLanguage === undefined ? "auto" : confirmed.elevenlabsLanguage;
+				if (!isDictationProvider(provider) || !isElevenLabsDictationLanguage(elevenlabsLanguage) ||
+					provider !== preference.provider || confirmed.language !== preference.language ||
+					elevenlabsLanguage !== preference.elevenlabsLanguage) throw new Error();
 				needsRead = false;
-				publish({ language: confirmed.language, provider, elevenlabsLanguage: "auto", error: null });
+				publish({ language: confirmed.language, provider, elevenlabsLanguage, error: null });
 				saved();
 				return true;
 			} catch {
@@ -108,6 +111,7 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 	return {
 		load, save: (language: DictationLanguage) => savePreference({ language }),
 		saveProvider: (provider: DictationProvider) => savePreference({ provider }),
+		saveElevenLabsLanguage: (elevenlabsLanguage: ElevenLabsDictationLanguage) => savePreference({ elevenlabsLanguage }),
 		getLanguage, getConfiguration,
 		getSnapshot: () => snapshot,
 		getServerSnapshot: () => INITIAL,
@@ -140,5 +144,5 @@ function subscribe(listener: () => void) {
 
 export function useDictationLanguage() {
 	const snapshot = useSyncExternalStore(subscribe, store.getSnapshot, store.getServerSnapshot);
-	return { ...snapshot, load: store.load, save: store.save, saveProvider: store.saveProvider, getLanguage: store.getLanguage, getConfiguration: store.getConfiguration };
+	return { ...snapshot, load: store.load, save: store.save, saveProvider: store.saveProvider, saveElevenLabsLanguage: store.saveElevenLabsLanguage, getLanguage: store.getLanguage, getConfiguration: store.getConfiguration };
 }

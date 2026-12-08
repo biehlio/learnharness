@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DICTATION_LANGUAGES, DICTATION_PROVIDERS, type DictationLanguage } from "@/src/core";
+import { DICTATION_LANGUAGES, DICTATION_PROVIDERS, ELEVENLABS_DICTATION_LANGUAGES, isDictationLanguage, isElevenLabsDictationLanguage, type DictationLanguage, type ElevenLabsDictationLanguage } from "@/src/core";
 import { MenuShell } from "@/components/menu-shell";
 import { useInteractionLayers } from "@/components/interaction-layers";
 import { Hint } from "@/components/ui/hint";
@@ -16,9 +16,7 @@ export function DictationLanguageSetting() {
 	const preference = useDictationLanguage();
 	const active = useDictationActive();
 	return <SettingsRow label="Dictation language" testid="row-dictation-language" dimmed={active}>
-		{preference.provider === "elevenlabs"
-			? <span data-testid="elevenlabs-dictation-language" className="font-ui text-xs">Automatic</span>
-			: <DictationLanguagePicker preference={preference} disabled={active} />}
+		<DictationLanguagePicker key={preference.provider} preference={preference} disabled={active} />
 	</SettingsRow>;
 }
 
@@ -40,11 +38,14 @@ function DictationLanguagePicker({ preference, disabled }: {
 	preference: LanguagePreference;
 	disabled: boolean;
 }) {
-	const { language, saving, error, load, save } = preference;
+	const { provider, saving, error, load, save, saveElevenLabsLanguage } = preference;
+	const language = provider === "elevenlabs" ? preference.elevenlabsLanguage : preference.language;
+	const languages: readonly { code: DictationLanguage | ElevenLabsDictationLanguage; label: string }[] =
+		provider === "elevenlabs" ? ELEVENLABS_DICTATION_LANGUAGES : DICTATION_LANGUAGES;
 	const [open, setOpen] = useState(false);
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const interactions = useInteractionLayers();
-	const label = DICTATION_LANGUAGES.find((item) => item.code === language)?.label ?? "—";
+	const label = languages.find((item) => item.code === language)?.label ?? "—";
 
 	useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
 	useEffect(() => {
@@ -59,9 +60,12 @@ function DictationLanguagePicker({ preference, disabled }: {
 		document.addEventListener("pointerdown", onPointerDown);
 		return () => document.removeEventListener("pointerdown", onPointerDown);
 	}, [open, interactions]);
-	const pick = async (code: DictationLanguage) => {
+	const pick = async (code: DictationLanguage | ElevenLabsDictationLanguage) => {
 		if (disabled || saving || language === undefined) return;
-		if (await save(code)) {
+		const saved = provider === "elevenlabs"
+			? isElevenLabsDictationLanguage(code) && await saveElevenLabsLanguage(code)
+			: isDictationLanguage(code) && await save(code);
+		if (saved) {
 			setOpen(false);
 			if (interactions.isElementEligible(triggerRef.current) || interactions.isPopupOrigin(triggerRef.current)) triggerRef.current?.focus();
 		}
@@ -100,7 +104,7 @@ function DictationLanguagePicker({ preference, disabled }: {
 			}}>
 				{error && <div role="alert" className="mb-1.5 text-destructive">{error}</div>}
 				<SearchMenuList
-					items={DICTATION_LANGUAGES}
+					items={languages}
 					itemKey={(item) => item.code}
 					searchTerms={(item) => [item.code, item.label]}
 					isSelected={(item) => item.code === language}

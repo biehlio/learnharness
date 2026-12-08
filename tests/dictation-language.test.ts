@@ -90,13 +90,44 @@ it("the section route persists language independently and rejects unsupported va
 	assert.deepEqual(readSettings(), providerRecord, "invalid provider-specific writes cannot change saved preferences");
 });
 
-it("provider preferences preserve legacy Deepgram language and reject non-Automatic ElevenLabs writes", () => {
+it("provider preferences preserve legacy Deepgram language and reject invalid ElevenLabs writes", () => {
 	assert.deepEqual(resolveSettings({ version: 1, dictation: { language: "pl" } }).dictation,
 		{ language: "pl", provider: "deepgram", elevenlabsLanguage: "auto" });
 	const preference = { language: "en-GB", provider: "elevenlabs", elevenlabsLanguage: "auto" } as const;
 	assert.deepEqual(parseDictationSettingsBody(preference), { ok: true, settings: preference });
 	assert.deepEqual(sanitizeUserSettings({ version: 1, dictation: preference })?.dictation, preference);
-	for (const value of [{ provider: "other" }, { elevenlabsLanguage: "multi" }, { elevenlabsLanguage: "en-GB" }]) {
+	for (const value of [{ provider: "other" }, { elevenlabsLanguage: "unknown" }, { elevenlabsLanguage: "en-GB" }]) {
 		assert.equal(parseDictationSettingsBody(value).ok, false);
 	}
+});
+
+// Canonical list linked by the Scribe v3 Live model catalog:
+// https://elevenlabs.io/docs/overview/capabilities/speech-to-text#supported-languages
+it("settings persist documented Scribe languages and distinct Automatic/Multilingual modes", async () => {
+	const codes = "afr amh ara hye asm ast aze bel ben bos bul mya yue cat ceb nya hrv ces dan nld eng est fil fin fra ful glg lug kat deu ell guj hau heb hin hun isl ibo ind gle ita jpn jav kea kan kaz khm kor kur kir lao lav lin lit luo ltz mkd msa mal mlt zho mri mar mon nep nso nor oci ori pus fas pol por pan ron rus srp sna snd sin slk slv som spa swa swe tam tgk tel tha tur ukr umb urd uzb vie cym wol xho zul".split(" ");
+	const { PUT } = await import("../app/api/settings/[section]/route.ts");
+	for (const elevenlabsLanguage of ["auto", "multi", ...codes]) {
+		const preference = { language: "en-GB", provider: "elevenlabs", elevenlabsLanguage };
+		const response = await PUT(new Request("http://localhost/api/settings/dictation", {
+			method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(preference),
+		}), { params: Promise.resolve({ section: "dictation" }) });
+		assert.equal(response.status, 200, elevenlabsLanguage);
+		assert.deepEqual(resolveSettings(readSettings()).dictation, preference);
+	}
+});
+
+it("provider-specific validation cannot erase saved preferences through invalid writes or invalid stored fields", async () => {
+	const { PUT } = await import("../app/api/settings/[section]/route.ts");
+	const saved = { version: 1, dictation: { provider: "elevenlabs", language: "en-GB", elevenlabsLanguage: "multi" } } as const;
+	writeSettings(saved);
+	for (const elevenlabsLanguage of ["en-GB", "pt-BR", "zh-Hant", "yor", "cmn", "unknown", null, 3, [], {}]) {
+		const response = await PUT(new Request("http://localhost/api/settings/dictation", {
+			method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...saved.dictation, elevenlabsLanguage }),
+		}), { params: Promise.resolve({ section: "dictation" }) });
+		assert.equal(response.status, 400, String(elevenlabsLanguage));
+		assert.deepEqual(readSettings(), saved);
+		assert.deepEqual(resolveSettings(sanitizeUserSettings({ ...saved, dictation: { ...saved.dictation, elevenlabsLanguage } })).dictation,
+			{ provider: "elevenlabs", language: "en-GB", elevenlabsLanguage: "auto" });
+	}
+	assert.equal(parseDictationSettingsBody({ language: "eng" }).ok, false, "ElevenLabs codes cannot become Deepgram preferences");
 });

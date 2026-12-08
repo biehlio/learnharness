@@ -1,4 +1,4 @@
-import type { DictationLanguage } from "@/src/core";
+import type { ElevenLabsDictationLanguage } from "@/src/core";
 import type { DictationTransport, DictationTransportEvents } from "@/components/dictation-transport";
 import { createWarmMinter } from "@/components/dictation-token";
 
@@ -34,7 +34,7 @@ const COMMIT_DEADLINE_MS = 10_000;
  * acknowledges exactly that segment. Audio waits in the shared capture queue.
  * Sources: ElevenLabs realtime event-reference / transcripts-and-commit-strategies.
  */
-function connect(_language: DictationLanguage, token: string, events: DictationTransportEvents): DictationTransport {
+function connect(language: ElevenLabsDictationLanguage, token: string, events: DictationTransportEvents): DictationTransport {
 	let socket: WebSocket;
 	let ready = false;
 	let disposed = false;
@@ -75,6 +75,8 @@ function connect(_language: DictationLanguage, token: string, events: DictationT
 		ready = false;
 		const url = new URL("wss://api.elevenlabs.io/v1/speech-to-text/realtime");
 		url.search = new URLSearchParams({ model_id: "scribe_v3_live", audio_format: "pcm_16000", commit_strategy: "manual", token: fresh }).toString();
+		if (language === "multi") url.searchParams.set("multilang_mode", "true");
+		else if (language !== "auto") url.searchParams.set("language_code", language);
 		const ws = new WebSocket(url.toString());
 		socket = ws;
 		const valid = () => current() && socket === ws;

@@ -7,7 +7,7 @@ import { Hint } from "@/components/ui/hint";
 import { DICTATION_PROVIDERS, type DictationSettings } from "@/src/core";
 import { deepgramDictationTransport, DICTATION_KEYLESS } from "@/components/deepgram-dictation-transport";
 import { elevenlabsDictationTransport, ELEVENLABS_DICTATION_KEYLESS } from "@/components/elevenlabs-dictation-transport";
-import type { DictationTransport } from "@/components/dictation-transport";
+import type { DictationTransport, DictationTransportEvents } from "@/components/dictation-transport";
 export { createWarmMinter, WARM_TOKEN_TTL_MS, DICTATION_KEYLESS, type WarmMinter } from "@/components/deepgram-dictation-transport";
 import { useDictationLanguage } from "@/components/dictation-preference";
 import { setDictationActive } from "@/components/dictation-state";
@@ -27,7 +27,7 @@ const dictationTransports = { deepgram: deepgramDictationTransport, elevenlabs: 
  * Finals append into the PRIMARY INPUT (see below). Provider protocol,
  * authentication, reconnect, and finalization live in the provider transport adapters;
  * this engine retains capture, pending PCM, generations, and transcript delivery.
- * ElevenLabs uses Automatic Scribe v3 Live, single-use tokens and acknowledged
+ * ElevenLabs uses Scribe v3 Live, single-use tokens and acknowledged
  * <=20s manual segments. Its 10s commit deadline/errors reject finish/send while
  * retaining only confirmed text. Deepgram's tuning and close backstop stay intact.
  *
@@ -290,7 +290,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 	const primary = destination === "primary";
 	const owner = useRef(Symbol("dictation")).current;
 	const { getConfiguration } = useDictationLanguage();
-	const providerRef = useRef(deepgramDictationTransport);
+	const providerRef = useRef<(typeof dictationTransports)[keyof typeof dictationTransports]>(deepgramDictationTransport);
 	const [phase, setPhaseState] = useState<DictationPhase>("idle");
 	const phaseRef = useRef<DictationPhase>("idle");
 	const setPhase = useCallback((next: DictationPhase) => {
@@ -520,7 +520,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		// Mitigation B: the handshake fires the moment the graph is live,
 		// overlapping any remaining token wait — mic-gated, never before it.
 		try {
-			transportRef.current = provider.connect(configuration.language, token, {
+			const events: DictationTransportEvents = {
 				isCurrent: () => gen === genRef.current,
 				onReady: () => {
 					while (pendingRef.current.length && gen === genRef.current) {
@@ -535,7 +535,10 @@ export function useDictation({ append, destination = "primary", disabled = false
 				onFinal: (text) => { bufferRef.current.push(text); },
 				onComplete: (failure) => cleanup(true, failure),
 				onError: setError,
-			});
+			};
+			transportRef.current = configuration.provider === "elevenlabs"
+				? elevenlabsDictationTransport.connect(configuration.elevenlabsLanguage, token, events)
+				: deepgramDictationTransport.connect(configuration.language, token, events);
 		} catch {
 			const failure = new Error(`${configuration.provider === "elevenlabs" ? "ElevenLabs" : "Deepgram"} connection failed`);
 			setError(failure.message);

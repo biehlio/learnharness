@@ -318,7 +318,10 @@ test("provider selection persists, displays Automatic, preserves Deepgram langua
 	await click(eleven());
 	assert.equal(eleven().getAttribute("aria-checked"), "true");
 	assert.match(byTest("row-dictation-language").textContent!, /Automatic/);
-	assert.equal(trigger(), null, "ElevenLabs cannot offer Deepgram languages");
+	await click(trigger());
+	assert.ok(byTest("dictation-language-auto"));
+	assert.equal(document.querySelector('[data-testid="dictation-language-en-GB"]'), null, "no Deepgram aliases");
+	await click(trigger());
 	await f.remount();
 	assert.equal(eleven().getAttribute("aria-checked"), "true");
 	await click(byTest("dictation-provider-deepgram"));
@@ -353,4 +356,59 @@ test("both credential rows stay together and ElevenLabs setup links identify its
 	assert.equal(hint.querySelector("a")!.href, "https://elevenlabs.io/app/settings/api-keys");
 	assert.match(hint.textContent!, /ElevenLabs API key/);
 	assert.ok(byTest("key-deepgram_api_key"), "switching does not hide the other key");
+});
+
+
+test("ElevenLabs picker offers canonical supported languages, remembers modes independently, and preserves failed choices", async () => {
+	const f = await fixture();
+	await click(trigger()); await click(byTest("dictation-language-en-GB"));
+	await click(byTest("dictation-provider-elevenlabs"));
+	assert.match(trigger().textContent!, /Automatic/);
+	await click(trigger());
+	const options = () => [...document.querySelectorAll('[data-testid="dictation-language-list"] button')];
+	assert.equal(options().length, 102, "100 documented languages plus Automatic and Multilingual");
+	assert.deepEqual(options().slice(0, 2).map((item) => item.textContent), ["Automatic", "Multilingual"]);
+	assert.equal(byTest("dictation-language-yor"), null, "v2 WER-only language is not a Live catalog entry");
+	assert.ok(byTest("dictation-language-zho"));
+	await search("Cantonese"); await key(input(), "Enter");
+	assert.equal(f.state.record.dictation?.elevenlabsLanguage, "yue");
+	assert.equal(f.state.record.dictation?.language, "en-GB");
+	await click(byTest("dictation-provider-deepgram"));
+	assert.match(trigger().textContent!, /English \(en-GB\)/);
+	await click(byTest("dictation-provider-elevenlabs"));
+	assert.match(trigger().textContent!, /Cantonese/);
+	await click(trigger()); await click(byTest("dictation-language-multi"));
+	await f.remount();
+	assert.match(trigger().textContent!, /Multilingual/);
+	f.state.failWrite = true;
+	await click(trigger()); await click(byTest("dictation-language-auto"));
+	assert.match(trigger().textContent!, /Multilingual/);
+	assert.match(menu()!.querySelector('[role="alert"]')!.textContent!, /Could not save/);
+	f.state.failWrite = false;
+	await click(byTest("dictation-language-auto"));
+	assert.match(trigger().textContent!, /Automatic/);
+});
+
+test("ElevenLabs provider and language controls stay locked during saves and active dictation", async () => {
+	const f = await fixture();
+	await click(byTest("dictation-provider-elevenlabs"));
+	let complete!: (response: Response) => void;
+	f.state.nextWrite = new Promise((resolve) => { complete = resolve; });
+	await click(trigger()); await click(byTest("dictation-language-multi"));
+	assert.equal(trigger().disabled, true);
+	assert.equal(byTest("dictation-provider-deepgram").disabled, true);
+	await f.remount();
+	assert.equal(trigger().disabled, true);
+	assert.equal(byTest("dictation-provider-deepgram").disabled, true);
+	f.state.record.dictation!.elevenlabsLanguage = "multi";
+	await act(async () => { complete(Response.json({ settings: f.state.record })); });
+	assert.match(trigger().textContent!, /Multilingual/);
+	await click(trigger());
+	await act(async () => { setDictationActive(true); });
+	assert.equal(menu(), null);
+	assert.equal(trigger().disabled, true);
+	assert.equal(byTest("dictation-provider-deepgram").disabled, true);
+	await act(async () => { setDictationActive(false); });
+	assert.equal(trigger().disabled, false);
+	assert.equal(byTest("dictation-provider-deepgram").disabled, false);
 });

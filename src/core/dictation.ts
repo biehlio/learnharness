@@ -97,3 +97,127 @@ export type DictationProvider = (typeof DICTATION_PROVIDERS)[number]["id"];
 export function isDictationProvider(value: unknown): value is DictationProvider {
 	return DICTATION_PROVIDERS.some(({ id }) => id === value);
 }
+
+/** Canonical Scribe v3 Live languages (ISO 639-3); no Deepgram locale aliases.
+ * The model catalog links scribe_v3_live to this supported-language list:
+ * https://elevenlabs.io/docs/overview/models#scribe-v3-live
+ * https://elevenlabs.io/docs/overview/capabilities/speech-to-text#supported-languages
+ * Realtime accepts ISO 639-1/3; Automatic omits language_code, while Multilingual
+ * enables multilang_mode: https://elevenlabs.io/docs/eleven-api/guides/how-to/speech-to-text/realtime/language-options
+ * The separate WER table is for Scribe v2, not an additional Live language list.
+ */
+const SCRIBE_V3_LIVE_LANGUAGES = [
+	["Afrikaans", "afr"],
+	["Amharic", "amh"],
+	["Arabic", "ara"],
+	["Armenian", "hye"],
+	["Assamese", "asm"],
+	["Asturian", "ast"],
+	["Azerbaijani", "aze"],
+	["Belarusian", "bel"],
+	["Bengali", "ben"],
+	["Bosnian", "bos"],
+	["Bulgarian", "bul"],
+	["Burmese", "mya"],
+	["Cantonese", "yue"],
+	["Catalan", "cat"],
+	["Cebuano", "ceb"],
+	["Chichewa", "nya"],
+	["Croatian", "hrv"],
+	["Czech", "ces"],
+	["Danish", "dan"],
+	["Dutch", "nld"],
+	["English", "eng"],
+	["Estonian", "est"],
+	["Filipino", "fil"],
+	["Finnish", "fin"],
+	["French", "fra"],
+	["Fulah", "ful"],
+	["Galician", "glg"],
+	["Ganda", "lug"],
+	["Georgian", "kat"],
+	["German", "deu"],
+	["Greek", "ell"],
+	["Gujarati", "guj"],
+	["Hausa", "hau"],
+	["Hebrew", "heb"],
+	["Hindi", "hin"],
+	["Hungarian", "hun"],
+	["Icelandic", "isl"],
+	["Igbo", "ibo"],
+	["Indonesian", "ind"],
+	["Irish", "gle"],
+	["Italian", "ita"],
+	["Japanese", "jpn"],
+	["Javanese", "jav"],
+	["Kabuverdianu", "kea"],
+	["Kannada", "kan"],
+	["Kazakh", "kaz"],
+	["Khmer", "khm"],
+	["Korean", "kor"],
+	["Kurdish", "kur"],
+	["Kyrgyz", "kir"],
+	["Lao", "lao"],
+	["Latvian", "lav"],
+	["Lingala", "lin"],
+	["Lithuanian", "lit"],
+	["Luo", "luo"],
+	["Luxembourgish", "ltz"],
+	["Macedonian", "mkd"],
+	["Malay", "msa"],
+	["Malayalam", "mal"],
+	["Maltese", "mlt"],
+	["Mandarin Chinese", "zho"],
+	["Māori", "mri"],
+	["Marathi", "mar"],
+	["Mongolian", "mon"],
+	["Nepali", "nep"],
+	["Northern Sotho", "nso"],
+	["Norwegian", "nor"],
+	["Occitan", "oci"],
+	["Odia", "ori"],
+	["Pashto", "pus"],
+	["Persian", "fas"],
+	["Polish", "pol"],
+	["Portuguese", "por"],
+	["Punjabi", "pan"],
+	["Romanian", "ron"],
+	["Russian", "rus"],
+	["Serbian", "srp"],
+	["Shona", "sna"],
+	["Sindhi", "snd"],
+	["Sinhala", "sin"],
+	["Slovak", "slk"],
+	["Slovenian", "slv"],
+	["Somali", "som"],
+	["Spanish", "spa"],
+	["Swahili", "swa"],
+	["Swedish", "swe"],
+	["Tamil", "tam"],
+	["Tajik", "tgk"],
+	["Telugu", "tel"],
+	["Thai", "tha"],
+	["Turkish", "tur"],
+	["Ukrainian", "ukr"],
+	["Umbundu", "umb"],
+	["Urdu", "urd"],
+	["Uzbek", "uzb"],
+	["Vietnamese", "vie"],
+	["Welsh", "cym"],
+	["Wolof", "wol"],
+	["Xhosa", "xho"],
+	["Zulu", "zul"],
+] as const;
+
+export type ElevenLabsDictationLanguage = "auto" | "multi" | (typeof SCRIBE_V3_LIVE_LANGUAGES)[number][1];
+
+export const ELEVENLABS_DICTATION_LANGUAGES: readonly { code: ElevenLabsDictationLanguage; label: string }[] = [
+	{ code: "auto", label: "Automatic" },
+	{ code: "multi", label: "Multilingual" },
+	...SCRIBE_V3_LIVE_LANGUAGES.map(([label, code]) => ({ code, label }))
+		.sort((a, b) => a.label.localeCompare(b.label, "en")),
+];
+
+export function isElevenLabsDictationLanguage(value: unknown): value is ElevenLabsDictationLanguage {
+	return ELEVENLABS_DICTATION_LANGUAGES.some(({ code }) => code === value);
+}
