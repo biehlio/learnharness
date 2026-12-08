@@ -1,4 +1,6 @@
 "use client";
+
+import { ParakeetDictationSettings } from "./parakeet-dictation-settings";
 /**
  * The Keys section (wave-5 polish, 2026-09-21 — owner design): a MINIMAL
  * key-value table. Provider left, masked key right, no description hints
@@ -637,9 +639,10 @@ export function KeysSection({
                     </div>
 				))}
 				{label === "Dictation" && <>
-					{dictationPreference.engine && <DictationLanguageSetting />}
+					{dictationPreference.engine && dictationPreference.engine !== "parakeet" && <DictationLanguageSetting />}
+                    {dictationPreference.engine === "parakeet" && <ParakeetDictationSettings />}
                     {dictationPreference.engine === "openai" && <p className="text-[11px] text-muted-foreground">OpenAI uses gpt-transcribe after stopping. API credits and model access are required; ChatGPT subscription access alone does not supply API quota. Maximum recording: ten minutes.</p>}
-                    {["groq", "custom", "parakeet"].includes(dictationPreference.engine ?? "") && <p role="status" className="text-xs text-muted-foreground">This engine’s setup and transcription are not available yet. Saved configuration is retained.</p>}
+                    {["groq", "custom"].includes(dictationPreference.engine ?? "") && <p role="status" className="text-xs text-muted-foreground">This engine’s setup and transcription are not available yet. Saved configuration is retained.</p>}
 					{dictationPreference.engine === "deepgram" && <p data-testid="dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
 						Create a <a
 							href="https://console.deepgram.com/"

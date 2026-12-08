@@ -110,6 +110,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		nextRead: delayedRead,
 		nextTranscription: undefined as Promise<Response> | undefined,
 		openaiKeyPresent: true,
+		parakeetReady: true,
 		uploads: [] as { pcm: Uint8Array; config: DictationRunConfig; signal: AbortSignal }[],
 		nextWrite: undefined as Promise<Response> | undefined,
 		nextMic: undefined as Promise<{ getTracks: () => { stop: () => void }[] }> | undefined,
@@ -122,7 +123,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		active: false,
 		captures: 0,
 		stops: 0,
-		appends: (provider === "openai" ? ["typed draft"] : []) as string[],
+		appends: (["openai", "parakeet"].includes(provider) ? ["typed draft"] : []) as string[],
 		sent: [] as string[],
 		claimed: undefined as ((text: string) => void) | undefined,
 	};
@@ -143,6 +144,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string, init?: RequestInit) => {
+			if (url === "/api/stt/local") return Response.json({ model: { state: state.parakeetReady ? "ready" : "missing" } });
 			if (url === "/api/keys") return Response.json({ keys: [{ id: "OPENAI_API_KEY", present: state.openaiKeyPresent }] });
             if (url.startsWith("/api/stt/transcribe/")) {
                 state.uploads.push({ pcm: init!.body as Uint8Array, config: JSON.parse(decodeURIComponent((init!.headers as Record<string, string>)["x-dictation-config"]!)), signal: init!.signal! });
@@ -1294,8 +1296,9 @@ for (const provider of ["deepgram", "elevenlabs"] as const) for (const processed
 	assert.deepEqual(f.state.appends, []); assert.equal(f.state.stops, 1);
 });
 
-for (const control of ["side", "draft", "plugin", "question"] as const) test(`OpenAI ${control} actual Send waits for batch completion, blocks active and idle failures, and Dismiss retains the draft`, async () => {
- const f = await fixture("pl", undefined, "openai", control); await f.mount();
+for (const engine of ["openai", "parakeet"] as const) {
+for (const control of ["side", "draft", "plugin", "question"] as const) test(`${engine} ${control} actual Send waits for batch completion, blocks active and idle failures, and Dismiss retains the draft`, async () => {
+ const f = await fixture("pl", undefined, engine, control); await f.mount();
  if (control === "question") await act(async () => { document.querySelector<HTMLButtonElement>('[role="radio"]')!.click(); });
  const toggle = () => document.querySelector<HTMLButtonElement>(control === "side" ? '[data-testid="side-dictation-toggle"]' : '[data-testid="dictation-toggle"]')!;
  const submit = async () => { await act(async () => { const button = document.querySelector<HTMLButtonElement>(control === "side" ? '[aria-label="Send side question"]' : control === "question" ? '[data-testid="question-dock"] button[type="submit"]' : '[aria-label="Send"]')!; assert.ok(button); if (button.type === "submit") button.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); else button.click(); }); };
@@ -1305,15 +1308,15 @@ for (const control of ["side", "draft", "plugin", "question"] as const) test(`Op
  Worklet.all.at(-1)!.samples(new Float32Array([-1, 0, 1]));
  await submit(); assert.deepEqual(f.state.sent, []);
  assert.deepEqual([...f.state.uploads[0]!.pcm], [0, 128, 0, 0, 255, 127]);
- assert.equal(f.state.uploads[0]!.config.engine, "openai");
- await act(async () => { response.resolve(Response.json({ message: "OpenAI API quota exhausted (429)." }, { status: 502 })); });
+ assert.equal(f.state.uploads[0]!.config.engine, engine);
+ await act(async () => { response.resolve(Response.json({ message: `${engine} transcription failed` }, { status: 502 })); });
  await submit(); assert.deepEqual(f.state.sent, []);
  const dismiss = [...document.querySelectorAll("button")].find(button => button.textContent === "Dismiss error"); assert.ok(dismiss);
  await act(async () => { dismiss.click(); }); await submit(); assert.equal(f.state.sent.length, 1);
 });
 
-test("OpenAI success uploads exact PCM with fixed config, waits through async transcript delivery, and appends once", async () => {
- const f = await fixture("pl", undefined, "openai"); await f.mount();
+test(`${engine} success uploads exact PCM with fixed config, waits through async transcript delivery, and appends once`, async () => {
+ const f = await fixture("pl", undefined, engine); await f.mount();
  const delivered = deferred<void>(); const appended: string[] = [];
  await act(async () => { f.dictation.toggleFor({ id: "plugin:async", append: async text => { appended.push(text); await delivered.promise; } }); });
  Worklet.all[0]!.audio(new Int16Array([99, -1, 0, 32767, 99]).subarray(1, 4));
@@ -1321,7 +1324,7 @@ test("OpenAI success uploads exact PCM with fixed config, waits through async tr
  f.state.record.dictation = { engine: "deepgram", language: "fr" };
  let finished = false; let finish!: Promise<void>;
  await act(async () => { finish = f.dictation.finishFor("plugin:async").then(() => { finished = true; }); });
- assert.equal(f.state.uploads[0]!.config.engine, "openai"); assert.equal(f.state.uploads[0]!.config.language, "multi");
+ assert.equal(f.state.uploads[0]!.config.engine, engine); assert.equal(f.state.uploads[0]!.config.language, "multi");
  assert.deepEqual([...f.state.uploads[0]!.pcm], [255, 255, 0, 0, 255, 127]);
  await act(async () => { response.resolve(Response.json({ text: "batch final words" })); });
  assert.deepEqual(appended, ["batch final words"]); assert.equal(finished, false); assert.equal(f.state.active, true);
@@ -1329,16 +1332,16 @@ test("OpenAI success uploads exact PCM with fixed config, waits through async tr
  assert.equal(f.state.uploads.length, 1);
 });
 
-test("OpenAI cancellation aborts upload and prevents late transcript delivery", async () => {
- const f = await fixture("pl", undefined, "openai"); await f.mount(); await act(async () => { f.dictation.toggle(); });
+test(`${engine} cancellation aborts upload and prevents late transcript delivery`, async () => {
+ const f = await fixture("pl", undefined, engine); await f.mount(); await act(async () => { f.dictation.toggle(); });
  Worklet.all[0]!.audio(new Int16Array([1, 2])); const response = deferred<Response>(); f.state.nextTranscription = response.promise;
  await act(async () => { f.dictation.stop(); }); assert.equal(f.state.uploads.length, 1);
  await act(async () => { f.dictation.cancel(); response.resolve(Response.json({ text: "must not append" })); });
  assert.equal(f.state.uploads[0]!.signal.aborted, true); assert.deepEqual(f.state.appends, ["typed draft"]); assert.equal(f.state.active, false);
 });
 
-test("OpenAI reaches the ten-minute PCM cap, drains capture, transcribes once and locks preferences through delivery", async () => {
- const f = await fixture("pl", undefined, "openai"); await f.mount(); await act(async () => { f.dictation.toggle(); });
+test(`${engine} reaches the ten-minute PCM cap, drains capture, transcribes once and locks preferences through delivery`, async () => {
+ const f = await fixture("pl", undefined, engine); await f.mount(); await act(async () => { f.dictation.toggle(); });
  const response = deferred<Response>(); f.state.nextTranscription = response.promise;
  await act(async () => { Worklet.all[0]!.audio(new Int16Array(10 * 60 * 16000 + 10).fill(1)); });
  assert.equal(f.state.uploads.length, 1); assert.equal(f.state.uploads[0]!.pcm.byteLength, 19_200_000);
@@ -1346,6 +1349,7 @@ test("OpenAI reaches the ten-minute PCM cap, drains capture, transcribes once an
  await act(async () => { response.resolve(Response.json({ text: "bounded recording" })); });
  assert.deepEqual(f.state.appends, ["typed draft", "bounded recording"]); assert.equal(f.state.active, false);
 });
+}
 test("an external engine change needs fresh confirmation without a notification, and a fresh failure never opens the mic", async () => {
  const f = await fixture(); await f.mount();
  f.state.record.dictation = { engine: "openai", openaiLanguage: "fr" };

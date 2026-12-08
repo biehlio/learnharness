@@ -107,3 +107,16 @@ test("malformed server confirmation cannot authorize capture using apparently va
 	const store = createDictationLanguageStore(async () => Response.json({ settings: { version: 1, dictation: { engine: "openai" } }, dictationRouting: { preferences: { engine: "openai" }, configuration: { engine: "openai", language: "invalid" }, error: null } }));
 	await assert.rejects(store.getConfiguration(), /Could not load/);
 });
+
+test("Parakeet capture freshly requires a downloaded host model without downloading automatically", async () => {
+ const { request } = server({ version: 1, dictation: { engine: "parakeet", language: "fr" } });
+ let ready = false; let checks = 0;
+ const store = createDictationLanguageStore(async (url, init) => {
+  if (url === "/api/stt/local") { assert.equal(init?.cache, "no-store"); checks++; return Response.json({ model: { state: ready ? "ready" : "missing" } }); }
+  return request(url, init);
+ });
+ await assert.rejects(store.getConfiguration(), /Download.*Parakeet/);
+ ready = true; assert.equal((await store.getConfiguration()).language, "multi");
+ ready = false; await assert.rejects(store.getConfiguration(), /Download.*Parakeet/);
+ assert.equal(checks, 3);
+});

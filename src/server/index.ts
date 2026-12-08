@@ -69,3 +69,5 @@ export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
 
 export { batchTranscriptionPost } from "./batch-stt.ts";
+
+export { localSttStatusResponse, localSttDownloadResponse, localSttRemoveResponse } from "./local-stt/http.ts";

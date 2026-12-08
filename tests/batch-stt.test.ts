@@ -50,7 +50,7 @@ test("fresh settings API never infers selection from OpenAI; raw malformed/confl
 	assert.equal(response.status, 200); body = await (await getSettings()).json(); assert.equal(body.dictationRouting.configuration.language, "fr"); assert.equal(body.settings.dictation.customModel, "kept");
 });
 test("reject malformed snapshot, stale route and unsupported engines before forwarding", async () => {
-	for (const engine of ["deepgram", "elevenlabs", "parakeet", "groq", "custom", "bad"]) assert.equal((await batchTranscriptionPost(recording(), engine, { fetchFn: never })).status, 404);
+	for (const engine of ["deepgram", "elevenlabs", "groq", "custom", "bad"]) assert.equal((await batchTranscriptionPost(recording(), engine, { fetchFn: never })).status, 404);
 	assert.equal((await batchTranscriptionPost(recording(config, { headers: { "x-dictation-config": "%" } }), "openai", { fetchFn: never })).status, 400);
 	assert.equal((await batchTranscriptionPost(recording({ ...config, language: "fr" }), "openai", { fetchFn: never })).status, 409);
 	writeSettings({ version: 1, dictation: { engine: "elevenlabs" } });
@@ -137,4 +137,14 @@ test("partial writes cannot silently repair whole-file corruption into keyed rou
  assert.equal((await (await getSettings()).json()).dictationRouting.configuration, null);
  assert.equal((await put({ engine: "openai" })).status, 200);
  assert.equal((await (await getSettings()).json()).dictationRouting.configuration.engine, "openai");
+});
+
+test("Parakeet sends exact bounded PCM to host inference without cloud keys or forwarding", async () => {
+ writeSettings({ version: 1, dictation: { engine: "parakeet", language: "fr" } });
+ const snapshot = { ...config, engine: "parakeet" as const, language: "multi" as const };
+ const response = await batchTranscriptionPost(recording(snapshot), "parakeet", {
+  fetchFn: never,
+  transcribeLocal: async (audio, signal) => { assert.deepEqual(audio, pcm); assert.equal(signal.aborted, false); return "Host transcript"; },
+ });
+ assert.equal(response.status, 200); assert.deepEqual(await response.json(), { text: "Host transcript" });
 });
