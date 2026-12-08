@@ -5,7 +5,12 @@ import { apiRequestRefusal } from "./desktop-access.ts";
 import { keyValue } from "./keys.ts";
 import { normalizeBaseUrl } from "../core/settings.ts";
 import { customSttKey } from "./custom-stt-key.ts";
+import { transcribeParakeet } from "./local-stt/http.ts";
 type Config = DictationRunConfig;
+interface BatchTranscriptionDeps {
+ fetchFn?: typeof fetch;
+ transcribeLocal?: (pcm: Uint8Array, signal: AbortSignal) => Promise<string>;
+}
 const HEADER_LIMIT = 8192;
 const RESPONSE_LIMIT = 1024 * 1024;
 const OPENAI_ERROR_LIMIT = 16 * 1024;
@@ -19,7 +24,7 @@ function recordingConfig(request: Request): Config | undefined {
 	try {
 		const raw = JSON.parse(decodeURIComponent(header)) as Record<string, unknown>;
 		const parsed = resolveDictationRouting({ engine: raw.engine, language: "en", [`${raw.engine}Language`]: raw.language });
-		if (!["openai", "groq", "custom"].includes(String(raw.engine)) || !parsed.configuration || parsed.configuration.language !== raw.language) return;
+		if (!["openai", "groq", "custom", "parakeet"].includes(String(raw.engine)) || !parsed.configuration || parsed.configuration.language !== raw.language) return;
 		if (!isGroqDictationModel(raw.groqModel) || !isElevenLabsDictationLanguage(raw.elevenlabsLanguage)) return;
 		if (typeof raw.customBaseUrl !== "string" || raw.customBaseUrl.length > 2048 || typeof raw.customModel !== "string" || raw.customModel.length > 2048) return;
 		return {
@@ -132,10 +137,10 @@ function wav(pcm: Uint8Array<ArrayBuffer>): Blob {
 
 /** POST handler shared by the dynamic batch routes. Dependency injection is
  * limited to the transport and on-device inference for offline tests. */
-export async function batchTranscriptionPost(request: Request, engine: string, deps = { fetchFn: fetch }): Promise<Response> {
+export async function batchTranscriptionPost(request: Request, engine: string, deps: BatchTranscriptionDeps = {}): Promise<Response> {
 	const refusal = apiRequestRefusal(request);
 	if (refusal) return failure(refusal, 403);
-	if (!["openai", "groq", "custom"].includes(engine)) return failure("Unknown batch dictation engine.", 404);
+	if (!["openai", "groq", "custom", "parakeet"].includes(engine)) return failure("Unknown batch dictation engine.", 404);
 	if (request.headers.get("content-type") !== "application/octet-stream") return failure("Expected PCM audio.", 415);
 	const config = recordingConfig(request);
 	if (!config || config.engine !== engine) return failure("Invalid recording settings.");
@@ -157,6 +162,12 @@ export async function batchTranscriptionPost(request: Request, engine: string, d
 	const signal = AbortSignal.any([request.signal, AbortSignal.timeout(300_000)]);
 	try {
 		signal.throwIfAborted();
+		if (engine === "parakeet") {
+			const text = await (deps.transcribeLocal ?? transcribeParakeet)(pcm, signal);
+			signal.throwIfAborted();
+			if (typeof text !== "string" || text.length > RESPONSE_LIMIT) return failure("Host returned an invalid transcription.", 502);
+			return response({ text });
+		}
 		if (engine === "custom" && (!config.customBaseUrl || normalizeBaseUrl(config.customBaseUrl) !== config.customBaseUrl || !config.customModel.trim())) return failure("Configure a transcription server URL and model in Settings.", 503);
 		const key = engine === "custom" ? customSttKey(config.customBaseUrl) : keyValue(engine === "groq" ? "GROQ_API_KEY" : "OPENAI_API_KEY");
 		const label = engine === "custom" ? "Transcription server" : engine === "groq" ? "Groq" : "OpenAI";
@@ -168,7 +179,7 @@ export async function batchTranscriptionPost(request: Request, engine: string, d
 		form.append("response_format", "json");
 		const languageHint = config.language === "multi" ? undefined : config.language;
 		if (languageHint) form.append("language", languageHint);
-		const upstream = await deps.fetchFn(endpoint, {
+		const upstream = await (deps.fetchFn ?? fetch)(endpoint, {
 			method: "POST", redirect: "error", cache: "no-store", signal,
 			headers: key ? { Authorization: `Bearer ${key.trim()}` } : undefined,
 			body: form,
@@ -186,6 +197,6 @@ export async function batchTranscriptionPost(request: Request, engine: string, d
 	} catch {
 		if (request.signal.aborted) return failure("Dictation cancelled.", 499);
 		if (signal.aborted) return failure("Transcription timed out.", 504);
-		return failure("Transcription could not be completed. Check your dictation provider settings and try again.", 502);
+		return failure(engine === "parakeet" ? "Parakeet transcription could not be completed. Check the speech model in Settings and try again. No cloud service was used." : "Transcription could not be completed. Check your dictation provider settings and try again.", 502);
 	}
 }

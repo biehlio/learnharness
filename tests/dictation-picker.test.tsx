@@ -60,6 +60,7 @@ async function fixture(failRead = false) {
 		requestAnimationFrame: (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0),
 		cancelAnimationFrame: clearTimeout,
 		fetch: async (url: string, init?: RequestInit) => {
+			if (url === "/api/stt/local") return Response.json({ model: { state: "ready", totalBytes: 670_000_000, id: "fixture", label: "Fixture" } });
 			if (url === "/api/keys") return Response.json({ keys: state.keys, providers: [] });
 			if (url === "/api/settings") return state.failRead ? Response.json({}, { status: 500 }) : Response.json({ settings: state.record });
 			assert.equal(url, "/api/settings/dictation");
@@ -467,4 +468,17 @@ test("contextual settings can retry failed routing reads without opening the mic
  assert.ok(byTest("dictation-engine-retry")); assert.match(byTest("row-dictation-provider").textContent!, /Could not load/);
  f.state.failRead = false; await click(byTest("dictation-engine-retry"));
  assert.equal(byTest("dictation-engine").disabled, false); assert.match(byTest("dictation-engine").textContent!, /Deepgram/); assert.deepEqual(f.state.writes, []);
+});
+
+test("contextual Parakeet settings show host model management and Automatic only, retaining other preferences", async () => {
+ const f = await fixture(); const { KeysSection } = await import("../components/settings/keys-section.tsx"); await f.render(<KeysSection />);
+ await chooseEngine("parakeet");
+ const group = byTest("group-dictation");
+ assert.match(group.textContent!, /Parakeet TDT 0.6B v3.*Ready.*Remove/);
+ assert.match(group.textContent!, /25 European languages.*Automatic/);
+ assert.equal(group.querySelector('[data-testid="dictation-language"]'), null);
+ assert.equal(byTest("key-deepgram_api_key").parentElement!.hidden, true);
+ assert.doesNotMatch(group.textContent!, /not available yet/);
+ await chooseEngine("deepgram"); assert.match(trigger().textContent!, /English/);
+ assert.doesNotMatch(group.textContent!, /Parakeet TDT 0.6B v3/);
 });

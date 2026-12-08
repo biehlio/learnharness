@@ -112,6 +112,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		nextDelivery: undefined as Promise<void> | undefined,
 		openaiKeyPresent: true,
 		groqKeyPresent: true,
+		parakeetReady: true,
 		uploads: [] as { pcm: Uint8Array; config: DictationRunConfig; signal: AbortSignal }[],
 		nextWrite: undefined as Promise<Response> | undefined,
 		nextMic: undefined as Promise<{ getTracks: () => { stop: () => void }[] }> | undefined,
@@ -124,7 +125,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		active: false,
 		captures: 0,
 		stops: 0,
-		appends: (["openai", "groq", "custom"].includes(provider) ? ["typed draft"] : []) as string[],
+		appends: (["openai", "groq", "custom", "parakeet"].includes(provider) ? ["typed draft"] : []) as string[],
 		sent: [] as string[],
 		claimed: undefined as ((text: string) => void) | undefined,
 	};
@@ -145,6 +146,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string, init?: RequestInit) => {
+			if (url === "/api/stt/local") return Response.json({ model: { state: state.parakeetReady ? "ready" : "missing" } });
 			if (url === "/api/keys") return Response.json({ keys: [{ id: "OPENAI_API_KEY", present: state.openaiKeyPresent }, { id: "GROQ_API_KEY", present: state.groqKeyPresent }] });
             if (url.startsWith("/api/stt/transcribe/")) {
                 state.uploads.push({ pcm: init!.body as Uint8Array, config: JSON.parse(decodeURIComponent((init!.headers as Record<string, string>)["x-dictation-config"]!)), signal: init!.signal! });
@@ -1296,7 +1298,7 @@ for (const provider of ["deepgram", "elevenlabs"] as const) for (const processed
 	assert.deepEqual(f.state.appends, []); assert.equal(f.state.stops, 1);
 });
 
-for (const engine of ["openai", "groq", "custom"] as const) {
+for (const engine of ["openai", "groq", "custom", "parakeet"] as const) {
 for (const control of ["side", "draft", "plugin", "question"] as const) test(`${engine} ${control} actual Send waits for batch completion, blocks active and idle failures, and Dismiss retains the draft`, async () => {
  const f = await fixture("pl", undefined, engine, control); await f.mount();
  if (control === "question") await act(async () => { document.querySelector<HTMLButtonElement>('[role="radio"]')!.click(); });
@@ -1410,4 +1412,21 @@ for (const engine of ["groq", "custom"] as const) test(`${engine} retry cancella
  await act(async () => { await f.dictation.finishFor("side:first"); });
  assert.equal(f.dictation.errorFor("side:first"), null); assert.equal(f.state.appends.at(-1), "recovered words");
  await assert.rejects(f.dictation.finishFor("side:other"), /failed/);
+});
+
+test("Parakeet missing model blocks capture; failed retry does not acknowledge a captured native failure", async () => {
+ const f = await fixture("pl", undefined, "parakeet"); await f.mount();
+ f.state.parakeetReady = false;
+ await act(async () => { f.dictation.toggle(); });
+ assert.equal(f.state.captures, 0); assert.match(f.dictation.error!, /Download.*Parakeet/);
+ f.state.parakeetReady = true;
+ await act(async () => { f.dictation.toggle(); }); Worklet.all.at(-1)!.samples(new Float32Array([0, 0]));
+ f.state.nextTranscription = Promise.resolve(Response.json({ message: "Native worker stopped" }, { status: 502 }));
+ await act(async () => { f.dictation.stop(); });
+ await assert.rejects(f.dictation.finish(), /Native worker/);
+ assert.deepEqual(f.state.appends, ["typed draft"]);
+ f.state.parakeetReady = false;
+ await act(async () => { f.dictation.toggle(); });
+ await assert.rejects(f.dictation.finish(), /Native worker|Download/);
+ assert.deepEqual(f.state.appends, ["typed draft"]);
 });

@@ -51,7 +51,7 @@ test("fresh settings API never infers selection from OpenAI; raw malformed/confl
 	assert.equal(response.status, 200); body = await (await getSettings()).json(); assert.equal(body.dictationRouting.configuration.language, "fr"); assert.equal(body.settings.dictation.customModel, "kept");
 });
 test("reject malformed snapshot, stale route and unsupported engines before forwarding", async () => {
-	for (const engine of ["deepgram", "elevenlabs", "parakeet", "bad"]) assert.equal((await batchTranscriptionPost(recording(), engine, { fetchFn: never })).status, 404);
+	for (const engine of ["deepgram", "elevenlabs", "bad"]) assert.equal((await batchTranscriptionPost(recording(), engine, { fetchFn: never })).status, 404);
 	assert.equal((await batchTranscriptionPost(recording(config, { headers: { "x-dictation-config": "%" } }), "openai", { fetchFn: never })).status, 400);
 	assert.equal((await batchTranscriptionPost(recording({ ...config, language: "fr" }), "openai", { fetchFn: never })).status, 409);
 	writeSettings({ version: 1, dictation: { engine: "elevenlabs" } });
@@ -283,4 +283,48 @@ test("custom forwarding refuses real HTTP redirects without delivering audio or 
   assert.equal((await batchTranscriptionPost(recording(snapshot), "custom")).status, 502);
   assert.equal(authorization, "Bearer dedicated-fake"); assert.equal(redirected, false);
  } finally { server.closeAllConnections(); await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+});
+
+test("Parakeet sends exact bounded PCM to host inference without cloud keys or forwarding", async () => {
+ writeSettings({ version: 1, dictation: { engine: "parakeet", language: "fr" } });
+ const snapshot = { ...config, engine: "parakeet" as const, language: "multi" as const };
+ const response = await batchTranscriptionPost(recording(snapshot), "parakeet", {
+  fetchFn: never,
+  transcribeLocal: async (audio, signal) => { assert.deepEqual(audio, pcm); assert.equal(signal.aborted, false); return "Host transcript"; },
+ });
+ assert.equal(response.status, 200); assert.deepEqual(await response.json(), { text: "Host transcript" });
+});
+
+test("Parakeet setup/native failures stay explicit and never forward to a cloud provider", async () => {
+ writeSettings({ version: 1, dictation: { engine: "parakeet" } });
+ const snapshot = { ...config, engine: "parakeet" as const, language: "multi" as const };
+ for (const reason of ["not downloaded", "checksum mismatch", "worker crashed", "busy", "PRIVATE /model/path"]) {
+  const response = await batchTranscriptionPost(recording(snapshot), "parakeet", { fetchFn: never, transcribeLocal: async () => { throw new Error(reason); } });
+  assert.equal(response.status, 502); const message = (await response.json()).message;
+  assert.match(message, /Parakeet.*speech model in Settings.*No cloud/); assert.doesNotMatch(message, /PRIVATE/);
+ }
+});
+
+test("Parakeet enforces upload bounds, stale routing, cancellation and transcription timeout before returning success", async t => {
+ writeSettings({ version: 1, dictation: { engine: "parakeet" } });
+ const snapshot = { ...config, engine: "parakeet" as const, language: "multi" as const };
+ let calls = 0;
+ const native = async () => { calls++; return "host"; };
+ const run = (options: RequestInit = {}) => batchTranscriptionPost(recording(snapshot, options), "parakeet", { fetchFn: never, transcribeLocal: native });
+ assert.equal((await run({ headers: { origin: "http://attacker.invalid" } })).status, 403);
+ assert.equal((await run({ body: new Uint8Array(1) })).status, 400);
+ assert.equal((await run({ body: new Uint8Array(DICTATION_MAX_PCM_BYTES + 2) })).status, 413);
+ assert.equal((await run({ headers: { "x-dictation-config": encodeURIComponent(JSON.stringify({ ...snapshot, language: "en" })) } })).status, 400);
+ const body = new ReadableStream<Uint8Array>({ pull(controller) { writeSettings({ version: 1, dictation: { engine: "openai" } }); controller.enqueue(pcm); controller.close(); } });
+ assert.equal((await run({ body, duplex: "half" } as RequestInit)).status, 409); assert.equal(calls, 0);
+ writeSettings({ version: 1, dictation: { engine: "parakeet", language: "pl", openaiLanguage: "fr" } });
+ assert.equal((await run()).status, 200, "unrelated independent language changes do not invalidate Automatic Parakeet");
+ const abort = new AbortController();
+ const pending = batchTranscriptionPost(recording(snapshot, { signal: abort.signal }), "parakeet", { fetchFn: never, transcribeLocal: async (_pcm, signal) => { abort.abort(); signal.throwIfAborted(); return "never"; } });
+ assert.equal((await pending).status, 499);
+ const timeout = new AbortController();
+ t.mock.method(AbortSignal, "timeout", () => timeout.signal);
+ const timed = await batchTranscriptionPost(recording(snapshot), "parakeet", { fetchFn: never, transcribeLocal: async (_pcm, signal) => { timeout.abort(); signal.throwIfAborted(); return "never"; } });
+ assert.equal(timed.status, 504);
+ assert.deepEqual(fs.readdirSync(path.join(tmp, "data")), ["settings.json"], "no captured audio on disk");
 });

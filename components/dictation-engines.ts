@@ -327,7 +327,7 @@ export function warmDictation(provider: DictationEngineId) {
 
 /** Prepare auth alongside mic acquisition; connect remains capture-graph gated. */
 export function startDictationSession(config: DictationRunConfig, events: SessionEvents): DictationSession {
- if (config.engine === "openai" || config.engine === "groq" || config.engine === "custom") return batchSession(config, events);
+ if (config.engine === "openai" || config.engine === "groq" || config.engine === "custom" || config.engine === "parakeet") return batchSession(config, events);
  if (config.engine !== "deepgram" && config.engine !== "elevenlabs") throw new Error("Selected dictation engine is not available yet");
  const token = (config.engine === "elevenlabs" ? tokens : warmTokens).mint();
  void token.catch(() => {});

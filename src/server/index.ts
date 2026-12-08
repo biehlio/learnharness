@@ -71,3 +71,4 @@ export { customProviderGet, customProviderMutation } from "./custom-provider-htt
 export { batchTranscriptionPost } from "./batch-stt.ts";
 
 export { customSttKeyGet, customSttKeyMutation, clearCustomSttKey } from "./custom-stt-key.ts";
+export { localSttStatusResponse, localSttDownloadResponse, localSttRemoveResponse } from "./local-stt/http.ts";

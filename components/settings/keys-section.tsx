@@ -1,4 +1,5 @@
 "use client";
+
 /**
  * The Keys section (wave-5 polish, 2026-09-21 — owner design): a MINIMAL
  * key-value table. Provider left, masked key right, no description hints
@@ -23,6 +24,7 @@
  * effect immediately. Plaintext never returns from the store.
  */
 
+import { ParakeetDictationSettings } from "./parakeet-dictation-settings";
 import { useEffect, useRef, useState } from "react";
 import {
 	AUTH_KEYS,
@@ -638,11 +640,11 @@ export function KeysSection({
                     </div>
 				))}
 				{label === "Dictation" && <>
-					{dictationPreference.engine && <DictationLanguageSetting />}
+					{dictationPreference.engine && dictationPreference.engine !== "parakeet" && <DictationLanguageSetting />}
 					{dictationPreference.engine === "groq" && <GroqDictationModelSetting />}
 					<CustomDictationSettings shown={dictationPreference.engine === "custom"} expanded={openRow === "dictation:custom"} onToggle={() => setOpenRow(openRow === "dictation:custom" ? null : "dictation:custom")} onFold={() => setOpenRow(null)} />
                     {dictationPreference.engine === "openai" && <p className="text-[11px] text-muted-foreground">OpenAI uses gpt-transcribe after stopping. API credits and model access are required; ChatGPT subscription access alone does not supply API quota. Maximum recording: ten minutes.</p>}
-                    {dictationPreference.engine === "parakeet" && <p role="status" className="text-xs text-muted-foreground">This engine’s setup and transcription are not available yet. Saved configuration is retained.</p>}
+                    {dictationPreference.engine === "parakeet" && <ParakeetDictationSettings />}
 					{dictationPreference.engine === "deepgram" && <p data-testid="dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
 						Create a <a
 							href="https://console.deepgram.com/"

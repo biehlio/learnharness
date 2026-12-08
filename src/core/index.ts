@@ -114,3 +114,5 @@ export type * from "./plugin-tree.ts";
 export * from "./plugin-agents.ts";
 
 export * from "./dictation-routing.ts";
+
+export * from "./local-stt.ts";

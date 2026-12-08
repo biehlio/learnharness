@@ -122,7 +122,7 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 		if (writing) return getConfiguration();
 		if (failedWrite || !routing?.configuration) throw new Error(snapshot.error ?? "Dictation settings unavailable");
 		const config = { ...routing.configuration };
-		if (!["deepgram", "elevenlabs", "openai", "groq", "custom"].includes(config.engine)) throw new Error(`${config.engine} dictation is not available yet. Configure another engine explicitly in Settings.`);
+		if (!["deepgram", "elevenlabs", "openai", "groq", "custom", "parakeet"].includes(config.engine)) throw new Error(`${config.engine} dictation is not available yet. Configure another engine explicitly in Settings.`);
 		if (config.engine === "custom" && (!config.customBaseUrl || normalizeBaseUrl(config.customBaseUrl) !== config.customBaseUrl || !config.customModel.trim())) throw new Error("Configure a transcription server URL and model in Settings.");
 		if (config.engine === "openai" || config.engine === "groq") {
 			const version = revision;
@@ -132,6 +132,12 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 			if (revision !== version || writing) return getConfiguration();
 			const keyId = config.engine === "groq" ? "GROQ_API_KEY" : "OPENAI_API_KEY";
 			if (!body.keys.some(key => key.id === keyId && key.present === true)) throw new Error(`Dictation needs ${config.engine === "groq" ? "a Groq" : "an OpenAI"} key`);
+		}
+		if (config.engine === "parakeet") {
+			const res = await request("/api/stt/local", { cache: "no-store" });
+			const body = await res.json() as { model?: { state?: string } };
+			if (!res.ok || !body.model) throw new Error("Could not check the Parakeet speech model in Settings");
+			if (body.model.state !== "ready") throw new Error("Download the Parakeet speech model in Settings → Providers → Dictation before recording");
 		}
 		return Object.freeze(config);
 	}

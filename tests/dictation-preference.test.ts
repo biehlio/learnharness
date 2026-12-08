@@ -146,3 +146,16 @@ test("Groq readiness refuses malformed credential confirmation instead of treati
  const store = createDictationLanguageStore((url, init) => url === "/api/keys" ? Promise.resolve(Response.json({ keys: [{ id: "GROQ_API_KEY", present: "unconfirmed" }] })) : request(url, init));
  await assert.rejects(store.getConfiguration(), /Groq key/);
 });
+
+test("Parakeet capture freshly requires a downloaded host model without downloading automatically", async () => {
+ const { request } = server({ version: 1, dictation: { engine: "parakeet", language: "fr" } });
+ let ready = false; let checks = 0;
+ const store = createDictationLanguageStore(async (url, init) => {
+  if (url === "/api/stt/local") { assert.equal(init?.cache, "no-store"); checks++; return Response.json({ model: { state: ready ? "ready" : "missing" } }); }
+  return request(url, init);
+ });
+ await assert.rejects(store.getConfiguration(), /Download.*Parakeet/);
+ ready = true; assert.equal((await store.getConfiguration()).language, "multi");
+ ready = false; await assert.rejects(store.getConfiguration(), /Download.*Parakeet/);
+ assert.equal(checks, 3);
+});
