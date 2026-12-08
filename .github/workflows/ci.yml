@@ -19,6 +19,8 @@ env:
 jobs:
   quality:
     name: Typecheck, tests, lint
+    env:
+      LH_VALIDATION_MODE: ci
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
