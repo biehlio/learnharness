@@ -168,12 +168,12 @@ for (const [message, key] of [
 ] as const) it(`${key} credential errors open the correct provider row: ${message}`, async () => {
 	let cleared = false;
 	const noop = () => {};
-	const dictation: Dictation = { phase: "idle", active: false, destinationId: "main", error: message,
+	const dictation: Dictation = { phase: "idle", active: false, destinationId: "main", error: message, errorFor: () => message, dismissErrorFor: noop,
 		levelRef: { current: 0 }, toggleFor: noop, finishFor: async () => {}, toggle: noop, stop: noop,
 		finish: async () => {}, cancel: noop, clearError: () => { cleared = true; } };
 	const f = fixture(dictation); await f.mount();
 	await act(async () => { byTest("dictation-toggle").click(); });
-	assert.equal(cleared, true);
+	assert.equal(cleared, false, "opening credentials is not acknowledgment");
 	assert.equal(byTest("settings-nav-keys").getAttribute("aria-current"), "true");
 	assert.ok(byTest(`key-${key}_api_key-editor`));
 	assert.equal(document.querySelector(`[data-testid="key-${key === "deepgram" ? "elevenlabs" : "deepgram"}_api_key-editor"]`), null);

@@ -221,3 +221,8 @@ export const ELEVENLABS_DICTATION_LANGUAGES: readonly { code: ElevenLabsDictatio
 export function isElevenLabsDictationLanguage(value: unknown): value is ElevenLabsDictationLanguage {
 	return ELEVENLABS_DICTATION_LANGUAGES.some(({ code }) => code === value);
 }
+
+/** Browser-safe guidance shared by the token route and its strict client allowlist. */
+export function elevenLabsAuthenticationError(status: 401 | 403): string {
+	return `ElevenLabs rejected authentication (${status}): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.`;
+}

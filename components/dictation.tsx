@@ -244,8 +244,11 @@ export type Dictation = {
 	blocked?: boolean;
 	toggleFor: (destination: DictationDestination) => void;
 	finishFor: (destinationId: string) => Promise<void>;
-	/** Terminal-state explanation, shown inside the wide button (cleared on the next start). */
+	/** Terminal-state explanation for the latest recording. */
 	error: string | null;
+	/** Failed completion remains attached to its fixed destination until acknowledged. */
+	errorFor: (destinationId: string) => string | null;
+	dismissErrorFor: (destinationId: string) => void;
 	/** Latest observed RMS, 0..1 — sampled by the meter's own tick, never reset. */
 	levelRef: { current: number };
 	/** Not idle — from the click until the stop completes (the optimistic window). */
@@ -259,7 +262,8 @@ export type Dictation = {
 	 *  ended — Deepgram's last finals have landed in the target field. A
 	 *  submit path awaits this before building its payload, so a learner
 	 *  who forgets to stop dictation before Enter never loses the spoken
-	 *  reasoning. Idle → resolves immediately (the common no-run submit
+	 *  reasoning. Idle → rejects an unacknowledged failed completion, otherwise resolves
+	 *  immediately (the common no-run submit
 	 *  pays nothing). Every terminal path runs cleanup(), and cleanup()
 	 *  settles the waiters. Cancel (Esc) normally resolves after discarding
 	 *  buffered speech; cancel/dispose during asynchronous transcript delivery
@@ -269,9 +273,8 @@ export type Dictation = {
 	 *  semantics (owner, 2026-09-17 round 3): Esc is a cancel, not a stop —
 	 *  before, it flushed exactly like the toggle did. */
 	cancel: () => void;
-	/** Clear the terminal error without starting a run (zero-keys wave):
-	 * the keyless click leaves for Settings and the surface must come
-	 * back clean. */
+	/** Clear presentation only; failed completion still requires explicit
+	 * dismissErrorFor acknowledgment or a successful new recording. */
 	clearError: () => void;
 };
 
@@ -335,7 +338,8 @@ export function useDictation({ append, destination = "primary", disabled = false
 	/** Resolvers waiting for the run to fully end (finish(), owner
 	 *  2026-10-01): released by cleanup() — every terminal path runs it. */
 	const waitersRef = useRef<Array<{ resolve: () => void; reject: (error: unknown) => void }>>([]);
-	const appendFailureRef = useRef<{ error: unknown } | null>(null);
+	const completionFailuresRef = useRef(new Map<string, { error: unknown }>());
+	const [, renderErrors] = useState(0);
 	const appendPendingRef = useRef(false);
 
 	/** Flush into this run's fixed destination. Called exactly once at cleanup; the
@@ -348,7 +352,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 	}, []);
 
 	/** Full teardown of one run's machinery. Idempotent; generation-guarded by callers. */
-	const cleanup = useCallback((warmNext = true, transportFailure?: Error) => {
+	const cleanup = useCallback((warmNext = true, transportFailure?: Error, successful = false) => {
 		const endGen = ++genRef.current;
 		let appended: void | Promise<void> = undefined;
 		// A second cleanup (cancel/dispose) cannot turn an unfinished async
@@ -376,8 +380,12 @@ export function useDictation({ append, destination = "primary", disabled = false
 		const complete = (failed: { error: unknown } | null) => {
 			if (endGen !== genRef.current) return;
 			appendPendingRef.current = false;
-			appendFailureRef.current = failed;
-			if (failed) setError(failed.error instanceof Error ? failed.error.message : "Dictation transcript could not be applied");
+			const id = destinationRef.current?.id ?? "main";
+			if (failed) completionFailuresRef.current.set(id, failed);
+			else if (successful) completionFailuresRef.current.delete(id);
+			const retained = completionFailuresRef.current.get(id);
+			if (retained) setError(retained.error instanceof Error ? retained.error.message : "Dictation transcript could not be applied");
+			renderErrors(revision => revision + 1);
 			if (recordingOwner === owner) {
 				recordingOwner = null;
 				recordingTarget = null;
@@ -387,7 +395,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 			// A plugin's async onTranscript is part of finishing, not a
 			// fire-and-forget notification: send must see its controlled text.
 			for (const waiter of waitersRef.current.splice(0)) {
-				if (failed) waiter.reject(failed.error);
+				if (retained) waiter.reject(retained.error);
 				else waiter.resolve();
 			}
 			if (warmNext) providerRef.current.refreshToken();
@@ -413,7 +421,6 @@ export function useDictation({ append, destination = "primary", disabled = false
 		recordingTarget = target.append;
 		setDictationActive(true);
 		setError(null);
-		appendFailureRef.current = null;
 		setPhase("connecting");
 		bufferRef.current = []; // fresh run, fresh buffer (round 2)
 		pendingRef.current = []; // fresh run, fresh queue (mitigation A)
@@ -520,9 +527,11 @@ export function useDictation({ append, destination = "primary", disabled = false
 		// Mitigation B: the handshake fires the moment the graph is live,
 		// overlapping any remaining token wait — mic-gated, never before it.
 		try {
+			let transportFailed = false;
 			const events: DictationTransportEvents = {
 				isCurrent: () => gen === genRef.current,
 				onReady: () => {
+					transportFailed = false;
 					while (pendingRef.current.length && gen === genRef.current) {
 						if (!transportRef.current!.sendAudio(pendingRef.current[0]!)) break;
 						pendingRef.current.shift();
@@ -533,8 +542,8 @@ export function useDictation({ append, destination = "primary", disabled = false
 					} else setPhase("recording");
 				},
 				onFinal: (text) => { bufferRef.current.push(text); },
-				onComplete: (failure) => cleanup(true, failure),
-				onError: setError,
+				onComplete: (failure) => cleanup(true, failure, !failure && !transportFailed),
+				onError: (message) => { transportFailed = true; setError(message); },
 			};
 			transportRef.current = configuration.provider === "elevenlabs"
 				? elevenlabsDictationTransport.connect(configuration.elevenlabsLanguage, token, events)
@@ -578,7 +587,8 @@ export function useDictation({ append, destination = "primary", disabled = false
 	const finishCurrent = useCallback((): Promise<void> => {
 		return new Promise((resolve, reject) => {
 			if (phaseRef.current === "idle") {
-				if (appendFailureRef.current) reject(appendFailureRef.current.error);
+				const failure = completionFailuresRef.current.get(destinationRef.current?.id ?? "main");
+				if (failure) reject(failure.error);
 				else resolve();
 				return;
 			}
@@ -587,7 +597,21 @@ export function useDictation({ append, destination = "primary", disabled = false
 			if (phaseRef.current === "recording" || phaseRef.current === "connecting") stop();
 		});
 	}, [stop]);
-	const finishFor = useCallback((id: string) => destinationRef.current?.id === id ? finishCurrent() : Promise.resolve(), [finishCurrent]);
+	const finishFor = useCallback((id: string) => {
+		if (destinationRef.current?.id === id) return finishCurrent();
+		const failure = completionFailuresRef.current.get(id);
+		return failure ? Promise.reject(failure.error) : Promise.resolve();
+	}, [finishCurrent]);
+	const errorFor = (id: string) => {
+		const failure = completionFailuresRef.current.get(id);
+		return failure ? failure.error instanceof Error ? failure.error.message : "Dictation transcript could not be applied"
+			: (destinationRef.current?.id ?? "main") === id ? error : null;
+	};
+	const dismissErrorFor = (id: string) => {
+		completionFailuresRef.current.delete(id);
+		if ((destinationRef.current?.id ?? "main") === id) setError(null);
+		renderErrors(revision => revision + 1);
+	};
 	// A main submission must not stop or wait for side-input recording.
 	const finish = useCallback(() => finishFor("main"), [finishFor]);
 
@@ -634,6 +658,8 @@ export function useDictation({ append, destination = "primary", disabled = false
 		toggleFor,
 		finishFor,
 		error,
+		errorFor,
+		dismissErrorFor,
 		levelRef,
 		active: phase !== "idle",
 		toggle,
@@ -653,11 +679,11 @@ export function useDictation({ append, destination = "primary", disabled = false
  *   active    optimistic from the CLICK: red stop pill + the fixed-width
  *             meter (no interim text ever shifts it). Spinner while
  *             Deepgram flushes the last final.
- *   error     the wide button again, label swapped for the failure reason
- *             (full text in the tooltip), cleared on the next click.
+ *   error     retry/settings plus a separate explicit Dismiss error control.
  */
 export function DictationBar({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
-	const { phase, error, levelRef, toggle, active, clearError, blocked } = dictation;
+	const { phase, levelRef, toggle, active, blocked } = dictation;
+	const error = dictation.errorFor("main");
 	const { open: openSettings } = useSettingsDialog();
 	/** Credential failures open the affected provider's row, even if the
 	 * selected preference changed after the failed recording. Other errors retry. */
@@ -708,31 +734,33 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 
 	if (!active) {
 		return (
-			<Hint
-				// The error line truncates in the button; its tooltip reveals it.
-				label={error ?? "Dictate"}
-				action={error ? undefined : "toggle-dictation"}
-				side="top"
-			>
-				<button
-					type="button"
-					onClick={() => {
-						if (credentialKey) {
-							clearError();
-							openSettings("keys", credentialKey);
-						} else {
-							toggle();
-						}
-					}}
-					disabled={disabled || blocked}
-					aria-label={error ? `Dictation failed: ${error}` : "Start dictation"}
-					data-testid="dictation-toggle"
-					className="flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground"
+			<div className="flex w-full min-w-0 items-center gap-2">
+				<div className="min-w-0 flex-1"><Hint
+					// The error line truncates in the button; its tooltip reveals it.
+					label={error ?? "Dictate"}
+					action={error ? undefined : "toggle-dictation"}
+					side="top"
 				>
-					<MicIcon className="size-3.5" />
-					<span className="max-w-full truncate">{error ?? "Dictate"}</span>
-				</button>
-			</Hint>
+					<button
+						type="button"
+						onClick={() => {
+							if (credentialKey) {
+								openSettings("keys", credentialKey);
+							} else {
+								toggle();
+							}
+						}}
+						disabled={disabled || blocked}
+						aria-label={error ? `Dictation failed: ${error}` : "Start dictation"}
+						data-testid="dictation-toggle"
+						className="flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground"
+					>
+						<MicIcon className="size-3.5" />
+						<span className="max-w-full truncate">{error ?? "Dictate"}</span>
+					</button>
+				</Hint></div>
+				{error && <button type="button" onClick={() => dictation.dismissErrorFor("main")} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">Dismiss error</button>}
+			</div>
 		);
 	}
 

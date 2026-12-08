@@ -13,7 +13,7 @@
  * /auth/grant (their docs, token-based auth FAQ) — plain read/transcribe
  * keys return FORBIDDEN here.
  */
-import { isDictationProvider } from "@/src/core";
+import { elevenLabsAuthenticationError, isDictationProvider } from "@/src/core";
 import { keyValue } from "@/src/server";
 
 /** Map an upstream Deepgram /auth/grant non-OK response to an actionable client message. */
@@ -74,7 +74,7 @@ async function mintElevenLabsToken() {
 		});
 		if (!response.ok) {
 			const message = response.status === 401 || response.status === 403
-				? `ElevenLabs rejected authentication (${response.status}): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.`
+				? elevenLabsAuthenticationError(response.status)
 				: `ElevenLabs token grant failed (${response.status})`;
 			return Response.json({ message }, { status: 502 });
 		}

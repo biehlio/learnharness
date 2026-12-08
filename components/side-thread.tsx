@@ -46,7 +46,7 @@ export function sideThreadPlaceholder(state: SideThreadState): string {
 	return state.pendingPassage ? "Ask about this passage…" : state.messages.length ? "Ask a follow-up…" : "Ask a side question…";
 }
 export interface SideThreadHandlers {
-	dictation?: { phase: DictationPhase; active: boolean; blocked: boolean; error: string | null; levelRef?: { current: number }; toggle: () => void; finish: () => Promise<void> };
+	dictation?: { phase: DictationPhase; active: boolean; blocked: boolean; error: string | null; levelRef?: { current: number }; toggle: () => void; dismissError: () => void; finish: () => Promise<void> };
 	readDraft?: () => string;
 	draft?: string;
 	onDraftChange?: (text: string) => void;
@@ -108,7 +108,8 @@ export function SideThreadBody({ state, chatId, draft, readDraft, dictation, onD
 	}, [state.messages, state.streamText]);
 	const submit = async () => {
 		if (state.answering || !isInteractionScopeEligible(inputRef.current, controller)) return;
-		if (dictation?.active) await dictation.finish();
+		try { await dictation?.finish(); }
+		catch { return; } // Retain the draft until the dictation error is acknowledged.
 		if (!isInteractionScopeEligible(inputRef.current, controller)) return;
 		// A dictation flush updates the saved draft synchronously, before
 		// React commits its new prop. Never submit the pre-flush local text.
@@ -166,7 +167,10 @@ export function SideThreadBody({ state, chatId, draft, readDraft, dictation, onD
 					Go to current step <ArrowRight aria-hidden="true" className="size-3.5" />
 				</button>}
 				{state.pendingPassage && <Passage text={state.pendingPassage.text} chatId={chatId} sourceMessageId={state.pendingPassage.sourceMessageId} selector={state.pendingPassage.selector} />}
-				{dictation?.error && <p role="alert" className="font-ui text-xs text-destructive">{dictation.error}</p>}
+				{dictation?.error && <div className="flex items-center gap-2 font-ui text-xs">
+					<p role="alert" className="min-w-0 flex-1 text-destructive">{dictation.error}</p>
+					<button type="button" className="shrink-0 text-muted-foreground hover:text-foreground" onClick={dictation.dismissError}>Dismiss error</button>
+				</div>}
 				<div className="flex items-end gap-1.5">
 					<div data-testid="side-composer-surface" className="relative min-w-0 flex-1 rounded-[10px] border bg-card focus-within:border-primary/50">
 					<Textarea ref={inputRef} aria-label="Side question" data-testid="side-thread-input" className="min-h-9 resize-none border-0 bg-transparent pr-14 font-prose text-sm shadow-none focus-visible:ring-0 dark:bg-transparent" rows={1}

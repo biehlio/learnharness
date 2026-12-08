@@ -33,7 +33,7 @@ async function fixture(recording: boolean, mode: "popover" | "panel" = "popover"
 		const [active, setActive] = useState(recording);
 		return <SideThreadBody state={state} draft={draft} readDraft={() => saved}
 			onDraftChange={(text) => { saved = text; }}
-			dictation={{ active, phase: active ? "recording" : "idle", blocked: false, error: null, levelRef,
+			dictation={{ active, phase: active ? "recording" : "idle", blocked: false, error: null, levelRef, dismissError: () => {},
 				toggle: () => { toggles++; }, finish: async () => {
 					finishes++; saved = "Dictated clarification"; setDraft(saved); setActive(false);
 				} }}

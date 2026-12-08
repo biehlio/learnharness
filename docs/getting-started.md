@@ -29,11 +29,13 @@ Sessions are saved locally, including earlier messages when context is compacted
 
 ## Dictation
 
-1. Create a [Deepgram API key](https://console.deepgram.com/) with the **Member role or higher**, required for [short-lived token minting](https://developers.deepgram.com/reference/auth/tokens/grant).
-2. Add it under **Settings → Providers → Dictation** and choose the language below the key. **Multilingual** supports automatic recognition and mixed-language speech.
+1. Open **Settings → Providers → Dictation** and choose **Deepgram** (the default) or **ElevenLabs**. Add the selected provider's API key; both key rows remain available. Deepgram keys need the **Member role or higher** for [short-lived token minting](https://developers.deepgram.com/reference/auth/tokens/grant).
+2. Choose a language for the selected provider. ElevenLabs starts with **Automatic** language detection; **Multilingual** enables language switching. Each provider remembers its own language choice, including your existing Deepgram preference.
 3. Use the microphone or **Mod+D** to start and stop. Review the text before sending. **Esc cancellation discards the pending transcript**; stop normally to keep it.
 
-Audio streams from your browser directly to Deepgram using a short-lived token. A `403 Insufficient permissions` error while obtaining that token can mean the key's role is insufficient.
+Audio streams from your browser directly to the selected provider using a temporary token; your API key stays server-side. A Deepgram `403 Insufficient permissions` error while obtaining that token can mean the key's role is insufficient. Provider errors never trigger fallback to the other provider.
+
+If finalization fails, only confirmed text is retained and Send stays blocked for that destination. **Dismiss error** keeps that text and unblocks Send; alternatively, complete a new recording successfully. Starting a retry, cancelling it, or opening credential settings does not acknowledge the failed recording.
 
 ## Use local files in a session
 

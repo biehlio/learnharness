@@ -4,10 +4,16 @@ import { afterEach, test } from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { parseHTML } from "linkedom";
-import { finishDictation, useDictation, useDictationTarget, type Dictation } from "../components/dictation.tsx";
+import { DictationBar, finishDictation, useDictation, useDictationTarget, type Dictation } from "../components/dictation.tsx";
 import { notifySettingsSaved } from "../components/settings-signal.ts";
 import { useDictationLanguage } from "../components/dictation-preference.ts";
 import { isDictationActive, useDictationActive } from "../components/dictation-state.ts";
+import { QuestionDock } from "../components/question-dock.tsx";
+import { DraftShell } from "../components/new-session.tsx";
+import { PluginStandardComposer } from "../components/plugin-composer.tsx";
+import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
+import { SideThreadBody } from "../components/side-thread.tsx";
 import type { DictationProvider, UserSettings } from "../src/core/index.ts";
 
 function deferred<T>() {
@@ -77,7 +83,7 @@ const globals = globalThis as Record<string, unknown>;
 let restore: (() => void) | undefined;
 let dispose: (() => Promise<void>) | undefined;
 
-async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>, provider: DictationProvider = "deepgram") {
+async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>, provider: DictationProvider = "deepgram", control?: "side" | "draft" | "plugin" | "question") {
 	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
 	const state = {
 		record: { version: 1, dictation: { language, provider } } as UserSettings,
@@ -94,6 +100,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		captures: 0,
 		stops: 0,
 		appends: [] as string[],
+		sent: [] as string[],
 		claimed: undefined as ((text: string) => void) | undefined,
 	};
 	Socket.all = [];
@@ -101,6 +108,10 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 	const previous = new Map<string, PropertyDescriptor | undefined>();
 	for (const [key, value] of Object.entries({
 		React, window: dom.window, document: dom.document, CustomEvent: dom.window.CustomEvent,
+		HTMLElement: dom.window.HTMLElement, Element: dom.window.Element, Node: dom.window.Node,
+		ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+		requestAnimationFrame: (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0),
+		cancelAnimationFrame: clearTimeout,
 		navigator: { userAgent: "", platform: "", mediaDevices: { getUserMedia: async () => {
 			state.captures++;
 			if (state.nextMic) return state.nextMic;
@@ -143,15 +154,29 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 	function Harness() {
 		const claimed = state.claimed;
 		useDictationTarget(React.useCallback((text: string) => claimed?.(text), [claimed]), !!claimed);
-		latest = useDictation({ append: (text) => state.appends.push(text) });
+		latest = useDictation({ append: (text) => state.appends.push(text), destination: control === "draft" || control === "plugin" ? "explicit" : "primary" });
+		const [value, setValue] = React.useState("");
+		const change = (text: string) => { state.appends = [text]; setValue(text); };
+		const send = () => { state.sent.push(state.appends.join(" ")); };
 		setting = useDictationLanguage();
 		state.active = useDictationActive();
-		return null;
+		if (control === "question") return <><QuestionDock toolName="quiz" toolCallId="test-question" input={{ question: "Pick one", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }], correctAnswer: "yes", explanation: "Yes" }}
+			expanded onExpand={() => {}} onSubmit={(answer) => { state.sent.push(answer.thinking ?? ""); }} /><DictationBar dictation={latest} /></>;
+		if (control === "draft") return <DraftShell busy={false} text={value} onChange={change} onSend={send} />;
+		if (control === "plugin") return <PluginStandardComposer composer={{ value, onChange: change, onSend: send }}
+			model={{ value: undefined, onChange: () => {} }} thinking={{ model: undefined, value: "off", onChange: () => {} }}
+			dictation={{ onTranscript: (text) => change([state.appends.join(" "), text].filter(Boolean).join(" ")) }} onError={() => {}} />;
+		return control === "side" ? <SideThreadBody state={{ threadId: "test", segmentId: "test", messages: [], answering: false, streamText: "", mode: "panel", anchor: { kind: "composer" } }}
+			draft={state.appends.join(" ")} readDraft={() => state.appends.join(" ")}
+			dictation={{ ...latest, blocked: false, error: latest.errorFor("side:test"),
+				toggle: () => latest.toggleFor({ id: "side:test", append: (text) => { state.appends.push(text); } }),
+				finish: () => latest.finishFor("side:test"), dismissError: () => latest.dismissErrorFor("side:test") }} onAsk={async (text) => { state.sent.push(text); return true; }}
+			onStop={() => {}} onExpand={() => {}} onFloat={() => {}} onClose={() => {}} /> : null;
 	}
 	let root = createRoot(document.getElementById("root")!);
 	let firstMount = true;
 	const mount = async () => {
-		await act(async () => { root.render(<Harness />); });
+		await act(async () => { root.render(<InteractionLayersProvider><PathnameContext.Provider value="/chat/new"><Harness /></PathnameContext.Provider></InteractionLayersProvider>); });
 		// Each fixture is a new server record. Explicitly invalidate a prior
 		// fixture's window-lifetime cache, but do not refetch on remounts.
 		if (firstMount && setting.language !== undefined) {
@@ -945,4 +970,120 @@ for (const succeeds of [true, false]) test(`ElevenLabs recording waits for pendi
 	await act(async () => { socket.committed("confirmed words"); await finish; });
 	assert.equal(f.state.active, false);
 	assert.deepEqual(f.state.appends, ["confirmed words"]);
+});
+
+test("side Send cannot submit confirmed-only text after idle finalization failure", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs", "side"); await f.mount();
+	await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="side-dictation-toggle"]')!.click(); });
+	const socket = Socket.all[0]!;
+	await act(async () => { socket.ready(); Worklet.all.at(-1)!.audio(new ArrayBuffer(640000)); socket.committed("confirmed words"); Worklet.all.at(-1)!.audio(new ArrayBuffer(2)); f.dictation.stop(); socket.message({ message_type: "commit_throttled" }); });
+	assert.equal(f.dictation.phase, "idle");
+	await act(async () => { document.querySelector<HTMLButtonElement>('[aria-label="Send side question"]')!.click(); });
+	assert.deepEqual(f.state.sent, []);
+});
+
+test("cancelled retry does not acknowledge a failed recording, but successful re-recording does", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	await act(async () => { Socket.all.at(-1)!.ready(); Worklet.all.at(-1)!.audio(new ArrayBuffer(2)); f.dictation.stop(); Socket.all.at(-1)!.message({ message_type: "commit_throttled" }); });
+	await assert.rejects(f.dictation.finish(), /ElevenLabs/);
+	await act(async () => { f.dictation.toggle(); f.dictation.cancel(); });
+	await assert.rejects(f.dictation.finish(), /ElevenLabs/);
+	await act(async () => { f.dictation.toggle(); });
+	await act(async () => { Socket.all.at(-1)!.ready(); Worklet.all.at(-1)!.audio(new ArrayBuffer(2)); f.dictation.stop(); Socket.all.at(-1)!.committed("new completed recording"); });
+	await f.dictation.finish();
+	assert.deepEqual(f.state.appends, ["new completed recording"]);
+});
+
+for (const control of ["draft", "plugin"] as const) test(`${control} actual Send blocks idle failed finalization and explicit Dismiss error retains and sends confirmed text`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs", control); await f.mount();
+	const toggle = () => document.querySelector<HTMLButtonElement>('[data-testid="dictation-toggle"]')!;
+	await act(async () => { toggle().click(); });
+	const socket = Socket.all.at(-1)!;
+	await act(async () => { socket.ready(); Worklet.all.at(-1)!.audio(new ArrayBuffer(640000)); socket.committed("confirmed words"); Worklet.all.at(-1)!.audio(new ArrayBuffer(2)); toggle().click(); socket.message({ message_type: "commit_throttled" }); });
+	await act(async () => { document.querySelector<HTMLButtonElement>('[aria-label="Send"]')!.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
+	assert.deepEqual(f.state.sent, []);
+	const dismiss = [...document.querySelectorAll("button")].find(button => button.textContent === "Dismiss error");
+	assert.ok(dismiss);
+	await act(async () => { dismiss.click(); });
+	assert.deepEqual(f.state.appends, ["confirmed words"]);
+	await act(async () => { document.querySelector<HTMLButtonElement>('[aria-label="Send"]')!.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
+	assert.deepEqual(f.state.sent, ["confirmed words"]);
+});
+
+for (const control of ["side", "draft", "plugin", "question"] as const) test(`${control} actual submission waits for timeout, blocks idle sends, and recovers only on explicit dismissal`, async (t) => {
+	const f = await fixture("pl", undefined, "elevenlabs", control); await f.mount();
+	if (control === "question") await act(async () => { document.querySelector<HTMLButtonElement>('[role="radio"]')!.click(); });
+	const toggle = () => document.querySelector<HTMLButtonElement>(control === "side" ? '[data-testid="side-dictation-toggle"]' : '[data-testid="dictation-toggle"]')!;
+	const submit = async () => { await act(async () => {
+		const button = document.querySelector<HTMLButtonElement>(control === "side" ? '[aria-label="Send side question"]' : control === "question" ? '[data-testid="question-dock"] button[type="submit"]' : '[aria-label="Send"]');
+		assert.ok(button);
+		if (button.type === "submit") button.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); else button.click();
+	}); };
+	await act(async () => { toggle().click(); });
+	const socket = Socket.all.at(-1)!;
+	await act(async () => { socket.ready(); Worklet.all.at(-1)!.audio(new ArrayBuffer(640000)); socket.committed("confirmed words"); Worklet.all.at(-1)!.audio(new ArrayBuffer(2)); });
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	await submit();
+	assert.deepEqual(f.state.sent, [], "pending finalization does not send");
+	await act(async () => { t.mock.timers.tick(10000); });
+	await submit();
+	assert.deepEqual(f.state.sent, [], "idle failure still blocks");
+	const dismiss = [...document.querySelectorAll("button")].find(button => button.textContent === "Dismiss error"); assert.ok(dismiss);
+	await act(async () => { dismiss.click(); });
+	if (control === "question") assert.equal(document.querySelector('[data-testid="thinking-field"] [role="textbox"]')!.textContent, "confirmed words");
+	else assert.deepEqual(f.state.appends, ["confirmed words"]);
+	await submit();
+	assert.deepEqual(f.state.sent, ["confirmed words"]);
+});
+
+test("failed destinations remain independently blocked and discoverable across other recordings", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggleFor({ id: "side:failed", append: (text) => { f.state.appends.push(text); } }); });
+	await act(async () => { Socket.all.at(-1)!.ready(); Worklet.all.at(-1)!.audio(new ArrayBuffer(2)); f.dictation.stop(); Socket.all.at(-1)!.message({ message_type: "commit_throttled" }); });
+	await f.dictation.finish();
+	await act(async () => { f.dictation.toggle(); });
+	await act(async () => { Socket.all.at(-1)!.ready(); f.dictation.stop(); });
+	await f.dictation.finish();
+	await assert.rejects(f.dictation.finishFor("side:failed"), /ElevenLabs/);
+	assert.match(f.dictation.errorFor("side:failed")!, /ElevenLabs/);
+	await act(async () => { f.dictation.dismissErrorFor("side:failed"); });
+	await f.dictation.finishFor("side:failed");
+});
+
+test("failed startup and cancellation of a pending retry cannot release a prior failure", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	await act(async () => { Socket.all.at(-1)!.ready(); Worklet.all.at(-1)!.audio(new ArrayBuffer(2)); f.dictation.stop(); Socket.all.at(-1)!.message({ message_type: "commit_throttled" }); });
+	await act(async () => { f.state.readFails = true; notifySettingsSaved("dictation"); });
+	await act(async () => { f.dictation.toggle(); });
+	await assert.rejects(f.dictation.finish(), /ElevenLabs/);
+	await act(async () => { f.state.readFails = false; notifySettingsSaved("dictation"); f.dictation.toggle(); });
+	let pending!: Promise<unknown>;
+	await act(async () => { pending = f.dictation.finish().then(() => "incorrect send", (error: unknown) => error); f.dictation.cancel(); });
+	assert.match(String(await pending), /ElevenLabs/);
+	await act(async () => { f.dictation.clearError(); });
+	await assert.rejects(f.dictation.finish(), /ElevenLabs/);
+});
+
+for (const control of ["side", "draft", "plugin"] as const) test(`${control} actual Send stays blocked through cancelled and failed retries, then accepts a successful new recording`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs", control); await f.mount();
+	const toggle = () => document.querySelector<HTMLButtonElement>(control === "side" ? '[data-testid="side-dictation-toggle"]' : '[data-testid="dictation-toggle"]')!;
+	const submit = async () => { await act(async () => {
+		const button = document.querySelector<HTMLButtonElement>(control === "side" ? '[aria-label="Send side question"]' : '[aria-label="Send"]')!;
+		if (button.type === "submit") button.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); else button.click();
+	}); };
+	await act(async () => { toggle().click(); });
+	await act(async () => { const socket = Socket.all.at(-1)!; socket.ready(); Worklet.all.at(-1)!.audio(new ArrayBuffer(640000)); socket.committed("confirmed words"); Worklet.all.at(-1)!.audio(new ArrayBuffer(2)); toggle().click(); socket.message({ message_type: "commit_throttled" }); });
+	await act(async () => { toggle().click(); window.dispatchEvent(new CustomEvent("lh:kbd-cancel-dictation")); });
+	await submit();
+	assert.deepEqual(f.state.sent, [], "cancelled retry cannot acknowledge");
+	await act(async () => { f.state.nextMic = Promise.reject(new Error("Microphone unavailable")); toggle().click(); });
+	f.state.nextMic = undefined;
+	await submit();
+	assert.deepEqual(f.state.sent, [], "failed startup cannot acknowledge");
+	await act(async () => { toggle().click(); });
+	await act(async () => { Socket.all.at(-1)!.ready(); Worklet.all.at(-1)!.audio(new ArrayBuffer(2)); toggle().click(); Socket.all.at(-1)!.committed("completed retry"); });
+	await submit();
+	assert.deepEqual(f.state.sent, ["confirmed words completed retry"]);
 });

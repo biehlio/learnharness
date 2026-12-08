@@ -1,4 +1,4 @@
-import type { ElevenLabsDictationLanguage } from "@/src/core";
+import { elevenLabsAuthenticationError, type ElevenLabsDictationLanguage } from "@/src/core";
 import type { DictationTransport, DictationTransportEvents } from "@/components/dictation-transport";
 import { createWarmMinter } from "@/components/dictation-token";
 
@@ -6,9 +6,7 @@ export const ELEVENLABS_DICTATION_KEYLESS = "Dictation needs an ElevenLabs key";
 
 // Only our token route's credential guidance is safe/actionable in the UI.
 // Do not preserve arbitrary upstream messages, even with a familiar prefix.
-const credentialMessages = [ELEVENLABS_DICTATION_KEYLESS, ...[401, 403].map((status) =>
-	`ElevenLabs rejected authentication (${status}): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.`,
-)];
+const credentialMessages = [ELEVENLABS_DICTATION_KEYLESS, elevenLabsAuthenticationError(401), elevenLabsAuthenticationError(403)];
 function isCredentialMessage(message: unknown): message is string {
 	return typeof message === "string" && credentialMessages.includes(message);
 }
