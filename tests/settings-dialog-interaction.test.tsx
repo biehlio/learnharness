@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom";
 import { DictationBar, type Dictation } from "../components/dictation.tsx";
 import { HostDialog } from "../components/host-dialog.tsx";
 import { InteractionLayersProvider, useInteractionLayers, type CloseOutcome, type InteractionLayersController } from "../components/interaction-layers.tsx";
-import { SettingsDialogProvider, useSettingsDialog } from "../components/settings/settings-dialog.tsx";
+import { SettingsDialogProvider, useSettingsDialog } from "../components/settings/settings-dialog-provider.tsx";
 import { installModalDom } from "./modal-dom.ts";
 
 let root: Root | undefined;

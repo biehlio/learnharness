@@ -132,6 +132,8 @@ export type ReasoningTriggerProps = ComponentProps<
   typeof CollapsibleTrigger
 > & {
   getThinkingMessage?: (isStreaming: boolean) => ReactNode;
+  /** Main Chat has a persistent dock activity row; keep its disclosure static. */
+  showActivity?: boolean;
 };
 
 /* The settled label (owner round, 2026-10-05): static "Agent's thinking" —
@@ -151,6 +153,7 @@ export const ReasoningTrigger = memo(
     className,
     children,
     getThinkingMessage = defaultGetThinkingMessage,
+    showActivity = true,
     ...props
   }: ReasoningTriggerProps) => {
     const { isStreaming, isOpen } = useReasoning();
@@ -180,8 +183,8 @@ export const ReasoningTrigger = memo(
                 the component default (h-3) — IDENTICAL to the placeholder
                 spinner (owner, 2026-10-02): the handoff between the two
                 states must be visually seamless, one size everywhere. */}
-            {isStreaming && <BrailleSpinner label="Thinking" />}
-            {getThinkingMessage(isStreaming)}
+            {isStreaming && showActivity && <BrailleSpinner label="Thinking" />}
+            {getThinkingMessage(isStreaming && showActivity)}
             <ChevronDownIcon
               className={cn(
                 "size-4 transition-transform",

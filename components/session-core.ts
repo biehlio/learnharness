@@ -40,7 +40,7 @@ import {
 	type SessionPricing,
 } from "../src/core";
 
-import { copyImmutableData, pendingPluginQuestionOf, pluginQuestionCallsOf } from "../src/core/index.ts";
+import { copyImmutableData, pendingPluginQuestionOf, pluginQuestionCallsOf, learnResponseState } from "../src/core/index.ts";
 import { pluginQuestionOccurrenceKey, samePluginQuestionOccurrence, type PluginQuestionAnswerState, type PluginQuestionSnapshot, type PluginQuestionOccurrence } from "../src/core/index.ts";
 
 import type { PluginProblemSnapshot, PluginProblemSubmissionState } from "../src/core/index.ts";
@@ -54,6 +54,7 @@ export interface SessionRecordSnapshot {
 	turnError?: string;
 	pluginQuestionAvailability?: PluginQuestionAvailability;
 	turnInFlight?: boolean;
+	compacting?: boolean;
 	turns?: TurnUsage[];
 	pricing?: SessionPricing;
 }
@@ -245,6 +246,8 @@ export interface SessionState {
 	activeMarkdownPartId: string | undefined;
 	nativeMessages: LhMessage[];
 	canonicalMessages: LhMessage[];
+	/** This mounted view observed a successful stream terminal and canonical settlement. */
+	finishedResponseId: string | undefined;
 	/** Server-read history only; optimistic bubbles are not delivery proof. */
 	hasConfirmedConversation: boolean;
 	/** Completed conversation usage; null after compaction or before first usage. */
@@ -341,6 +344,7 @@ export class SessionModel {
 	/** The in-flight assistant message's client id (see applyWireEvent). */
 	private streamingMessageId: string | null = null;
 	private statusValue: SessionStatus = "ready";
+	private finishedResponseId: string | undefined;
 	/** Presentation only; never changes admission, persistence or turn ownership. */
 	private evaluationOwner: AbortController | null = null;
 	/** Request/loop failures are transient; provider failures derive from messages. */
@@ -415,6 +419,7 @@ export class SessionModel {
 			activeMarkdownPartId: activeMarkdownPartId(activeMessage, view),
 			nativeMessages: messages,
 			canonicalMessages: this.base,
+			finishedResponseId: this.finishedResponseId,
 			hasConfirmedConversation: this.base.some(m => m.role === "user" || m.role === "assistant"),
 			contextTokens: measuredContextTokens(messages, this.incompleteUsageIds),
 			status: this.statusValue,
@@ -614,7 +619,7 @@ export class SessionModel {
 			finally { onPostPending?.(false); }
 		};
 		let response = await post();
-		if (input.type === "plugin-question-answer" || input.type === "plugin-problem-submission") return response;
+		if (input.type === "plugin-question-answer" || input.type === "plugin-problem-submission" || input.type === "learn-continue") return response;
 		let waited = 0;
 		while (response.status === 409) {
 			await response.body?.cancel().catch(() => {});
@@ -797,7 +802,10 @@ export class SessionModel {
 				if (sawDone) {
 					// Do not expose live annotations as canonical editor authority.
 					await this.reconcile();
-					if (this.consumeAbort === controller && this.statusValue !== "error") this.setStatus("ready");
+					if (this.consumeAbort === controller && this.statusValue !== "error") {
+						if (this.reconciliationValue === "ready" && !this.getState().error) this.finishedResponseId = learnResponseState(this.base)?.responseId;
+						this.setStatus("ready");
+					}
 					if (this.consumeAbort === controller && this.reconciliationValue === "ready") this.onReattachSettled?.();
 				}
 			}
@@ -910,6 +918,10 @@ export class SessionModel {
 		const refused = () => { settleDelivery(); return false; };
 		const recovering = this.statusValue === "error";
 		if (this.reconciliationValue !== "ready" || (!this.readyRef && !recovering)) return refused();
+		if (input.type === "learn-continue") {
+			const response = learnResponseState(this.base);
+			if (this.getState().error || !response || response.responseId !== input.responseId || (response.outcome !== undefined && response.outcome !== "continue")) return refused();
+		}
 		const pluginPending = pendingPluginQuestionOf(this.base);
 		if (!pluginPending && pluginQuestionCallsOf(this.base).some(call => call.status === "unreadable")) return refused();
 		if (pluginPending) {

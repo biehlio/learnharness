@@ -53,7 +53,7 @@ import { applyParkedDismissal } from "./dismissal-park.ts";
 import { sideConversationEntries } from "../core/side-chat.ts";
 import { sideChats, type SideChatService } from "./side-chat.ts";
 import { SIDE_CONTEXT_BUDGET_ERROR, sideBudgetRetryDrops, sideContextWindow } from "./side-context-budget.ts";
-import { registerTurn, rememberTurnFailure, unregisterTurn } from "./turn-runs.ts";
+import { registerTurn, rememberTurnFailure, unregisterTurn, turnFailure } from "./turn-runs.ts";
 import { persistTurn, triggerExtraction, TurnPersistenceError } from "./turn-service.ts";
 import { hasProbeDone, hasUnresolvedQuestion, pendingPluginQuestionOf, pluginQuestionCallsOf, questionCallsOf } from "../core/native-messages.ts";
 import { samePluginQuestionOccurrence } from "../core/plugin-questions.ts";
@@ -514,6 +514,7 @@ export async function handleChatInput(
 	let appends;
 	try {
 		assertPluginQuestionInputAllowed(record.messages, input);
+		if (input.type === "learn-continue" && turnFailure(chatId)) throw new ChatInputError("This session has an error. Send a new message or retry the failed response.");
 		// A competing preflight can start compaction during the contribution
 		// await above. No await separates this structural check from ownership
 		// or the save-only sibling branch below.
@@ -692,6 +693,10 @@ export async function handleChatInput(
 	const agentOpts: AgentBuildOptions = {
 		pluginContributions,
 		engine,
+		// A new deliberate input owns this exception, never reconstructed owed
+		// work, retries, wake steers, or automatic reading-time advancement.
+		recoverEmptyTerminal: record.kind !== "practice" &&
+			(freshSubmission || (input.type === "learn-continue" && !input.automatic)),
 		callPurpose,
 		requestCycle,
 		messages: asAgentMessages(agentMessages),
