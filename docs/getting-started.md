@@ -15,7 +15,7 @@ Choose **Strong**, **Cheap**, and **Vision** models in Settings. There are no fa
 
 In the desktop setup dialog, a connected ChatGPT account can still have an unavailable model catalog. If setup reports that error, use **Retry** to reload the catalog once the connection recovers.
 
-Optional web search supports Tavily, Brave, Exa, Firecrawl, and hosted Ollama search; configure a key for the engine you want to use. Research can still fetch known URLs without a search key. Dictation has its own service key below.
+Optional web search supports Tavily, Brave, Exa, Firecrawl, and hosted Ollama search; configure a key for the engine you want to use. Research can still fetch known URLs without a search key. Dictation has separate engine setup below.
 
 ## Start a session
 
@@ -29,8 +29,8 @@ Sessions are saved locally, including earlier messages when context is compacted
 
 ## Dictation
 
-1. Open **Settings → Providers → Dictation** and choose **Deepgram**, **ElevenLabs**, or **OpenAI**. New installations require an explicit choice. Add the selected engine’s API key in its contextual controls; switching retains saved keys and preferences. Groq, custom servers, and Parakeet choices are retained for subsequent support, but cannot record in this release. Deepgram keys need the **Member role or higher** for [short-lived token minting](https://developers.deepgram.com/reference/auth/tokens/grant).
-2. Choose a language for the selected provider. ElevenLabs starts with **Automatic** language detection; **Multilingual** enables language switching. Each engine remembers its own language choice, including your existing Deepgram locale. OpenAI starts with Automatic and uses generic language hints.
+1. Open **Settings → Providers → Dictation** and choose **Deepgram**, **ElevenLabs**, **OpenAI**, or **Parakeet**. New installations require an explicit choice. Add the selected cloud engine’s API key, or explicitly download Parakeet’s host model, in its contextual controls; switching retains saved keys and preferences. Groq and custom-server choices are retained for subsequent support, but cannot record in this release. Deepgram keys need the **Member role or higher** for [short-lived token minting](https://developers.deepgram.com/reference/auth/tokens/grant).
+2. Choose a language for the selected provider. ElevenLabs starts with **Automatic** language detection; **Multilingual** enables language switching. Each engine remembers its own language choice, including your existing Deepgram locale. OpenAI starts with Automatic and uses generic language hints. Parakeet is Automatic-only for 25 supported European languages.
 3. Use the microphone or **Mod+D** to start and stop. Review the text before sending. **Esc cancellation discards the pending transcript**; stop normally to keep it.
 
 Deepgram and ElevenLabs audio streams from your browser directly to the selected provider using a temporary token. OpenAI records at most ten minutes of PCM in memory and transcribes after stop through the LearnHarness server using `gpt-transcribe`; API credits and model access are required (a ChatGPT subscription alone does not supply API quota). Audio is never written to disk. Your API key stays server-side. A Deepgram `403 Insufficient permissions` error while obtaining that token can mean the key's role is insufficient. Errors never trigger an engine fallback. Every recording freshly confirms routing with the server before opening the microphone. Failed settings saves or confirmation block capture.
@@ -38,6 +38,11 @@ Deepgram and ElevenLabs audio streams from your browser directly to the selected
 Existing explicit Deepgram/ElevenLabs or upstream engine choices survive migration; a legacy Deepgram key also preserves that setup, but unrelated keys do not select dictation. Conflicting or malformed routing blocks recording until an explicit engine choice is saved successfully. That choice repairs invalid known routing/language values using English for Deepgram and Automatic for ElevenLabs/batch engines, while retaining valid independent and future settings. An upstream shared locale seeds Deepgram plus the explicitly selected batch engine’s effective hint (for example, `en-GB` → OpenAI `en`); other new batch engines start Automatic.
 
 If finalization fails, only confirmed text is retained and Send stays blocked for that destination. **Dismiss error** keeps that text and unblocks Send; alternatively, complete a new recording successfully. Starting a retry, cancelling it, or opening credential settings does not acknowledge the failed recording.
+
+### Managed host dictation
+
+Select **Parakeet** in Settings → Providers → Dictation, then explicitly **Download** its approximately 670 MB model. Settings shows progress and offers **Cancel** or **Remove**; no model weights are bundled or fetched automatically. Audio is processed on the machine hosting LearnHarness, not necessarily your browser device. Parakeet detects its [25 supported languages automatically](parakeet-model.md). Its runtime and notices are included in the desktop app. Missing setup or transcription failure never switches to another engine.
+
 
 ## Use local files in a session
 
@@ -78,7 +83,3 @@ API-key files sit beside `data`, not inside it. They are plaintext with restrict
 Click the context/cost row beneath the composer for Session stats. Dollar figures estimate known API costs; subscription, CLI, and custom-endpoint usage are not treated as free. See [context, caching, and costs](compaction-accounting.md) for the details.
 
 Packaged apps support updates under **Settings → General**. Development builds do not run the updater. Report problems through [GitHub Issues](https://github.com/amosblomqvist/learnharness/issues), with reproduction steps and the app/OS version rather than private learning records or keys.
-
-### Managed host dictation
-
-Select **Parakeet** in Settings → Providers → Dictation, then explicitly **Download** its approximately 670 MB model. Settings shows progress and offers **Cancel** or **Remove**; no model weights are bundled or fetched automatically. Audio is processed on the machine hosting LearnHarness, not necessarily your browser device. Parakeet detects its [25 supported languages automatically](parakeet-model.md). Its runtime and notices are included in the desktop app. Missing setup or transcription failure never switches to another engine.
