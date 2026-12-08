@@ -1,6 +1,6 @@
 import React, { act } from "react";
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
+import { afterEach, describe, test } from "node:test";
 import { parseHTML } from "linkedom";
 import { appendToPrimaryInput, DICTATION_ACTIVE_ELSEWHERE, finishDictation, useDictation, useDictationTarget, type Dictation } from "../components/dictation.tsx";
 import { usePluginDictation } from "../components/plugin-dictation.tsx";
@@ -23,11 +23,23 @@ class Socket extends EventTarget {
 	constructor(readonly url: string, readonly protocols: string[]) { super(); Socket.all.push(this); }
 	send(data: unknown) { this.sent.push(data); }
 	close() { this.readyState = 3; }
-	open() { this.readyState = Socket.OPEN; this.dispatchEvent(new Event("open")); }
-	end() { this.close(); this.dispatchEvent(Object.assign(new Event("close"), { code: 1000 })); }
-	final(text: string) { this.dispatchEvent(Object.assign(new Event("message"), {
-		data: JSON.stringify({ type: "Results", is_final: true, channel: { alternatives: [{ transcript: text }] } }),
-	})); }
+	get elevenlabs() { return this.url.includes("api.elevenlabs.io"); }
+	pendingText: string[] = [];
+	message(data: unknown) { this.dispatchEvent(Object.assign(new Event("message"), { data: JSON.stringify(data) })); }
+	open() {
+		this.readyState = Socket.OPEN; this.dispatchEvent(new Event("open"));
+		if (this.elevenlabs) this.message({ message_type: "session_started" });
+	}
+	end() {
+		if (this.elevenlabs) this.message({ message_type: "committed_transcript", text: this.pendingText.join(" ") });
+		this.close(); this.dispatchEvent(Object.assign(new Event("close"), { code: 1000 }));
+	}
+	final(text: string) {
+		if (this.elevenlabs) {
+			this.pendingText.push(text);
+			Worklet.all.at(-1)?.audio(new Int16Array([1]).buffer);
+		} else this.message({ type: "Results", is_final: true, channel: { alternatives: [{ transcript: text }] } });
+	}
 }
 class AudioGraph {
 	state = "running";
@@ -35,12 +47,18 @@ class AudioGraph {
 	audioWorklet = { addModule: async () => {} };
 	createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
 }
-class Worklet { port = {}; connect() {} disconnect() {} }
+class Worklet {
+	static all: Worklet[] = [];
+	port = { onmessage: null as ((event: { data: unknown }) => void) | null };
+	constructor() { Worklet.all.push(this); }
+	audio(buffer: ArrayBuffer) { this.port.onmessage?.({ data: { type: "audio", buffer } }); }
+	connect() {} disconnect() {}
+}
 let dispose: (() => Promise<void>) | undefined;
 let restore: (() => void) | undefined;
 let releaseFocus: (() => void)[] = [];
 
-async function fixture() {
+async function fixture(provider: "deepgram" | "elevenlabs" = "deepgram") {
 	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
 	let active: Element = dom.document.body;
 	Object.defineProperty(dom.document, "activeElement", { get: () => active });
@@ -52,6 +70,7 @@ async function fixture() {
 		mic: undefined as Promise<{ getTracks: () => { stop: () => void }[] }> | undefined,
 	};
 	Socket.all = [];
+	Worklet.all = [];
 	const previous = new Map<string, PropertyDescriptor | undefined>();
 	for (const [key, value] of Object.entries({
 		React, window: dom.window, document: dom.document, CustomEvent: dom.window.CustomEvent,
@@ -62,9 +81,9 @@ async function fixture() {
 		WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string) => {
-			if (url === "/api/stt/token") return Response.json({ token: "test-token" });
+			if (url.startsWith("/api/stt/token")) return Response.json({ token: "test-token" });
 			assert.equal(url, "/api/settings");
-			return Response.json({ settings: { version: 1, dictation: { language: "en" } } });
+			return Response.json({ settings: { version: 1, dictation: { language: "en", provider } } });
 		},
 	})) {
 		previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -116,8 +135,10 @@ afterEach(async () => {
 	await dispose?.(); restore?.(); dispose = undefined; restore = undefined;
 });
 
+for (const provider of ["deepgram", "elevenlabs"] as const) describe(provider, () => {
+
 test("mounted plugins never replace core insertion, question priority, or core finish", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	assert.equal(appendToPrimaryInput("file"), true);
 	assert.deepEqual(f.state.core, ["file"]);
 	f.state.questionClaimed = true;
@@ -138,7 +159,7 @@ test("mounted plugins never replace core insertion, question priority, or core f
 });
 
 test("explicit plugin capture never appends into core/question and cannot steal capture", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	f.state.questionClaimed = true;
 	await f.render();
 	await act(async () => { f.plugin.toggle(); f.other.toggle(); f.core.toggle(); });
@@ -160,7 +181,7 @@ test("explicit plugin capture never appends into core/question and cannot steal 
 });
 
 test("one shortcut activation goes to focused plugin; otherwise core fallback and global cancel", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	f.registerFocus();
 	f.focus("plugin-input");
 	await f.event("toggle-dictation");
@@ -181,7 +202,7 @@ test("one shortcut activation goes to focused plugin; otherwise core fallback an
 });
 
 test("nested focus ownership scopes model/thinking callbacks and releases cleanly", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	const calls: string[] = [];
 	const root = document.getElementById("plugin")!;
 	const button = document.getElementById("plugin-button")!;
@@ -199,7 +220,7 @@ test("nested focus ownership scopes model/thinking callbacks and releases cleanl
 });
 
 test("disposal cancels only its own capture and ignores late transcript/mic events", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	const mic = deferred<{ getTracks: () => { stop: () => void }[] }>();
 	f.state.mic = mic.promise;
 	await act(async () => { f.plugin.toggle(); });
@@ -221,7 +242,7 @@ test("disposal cancels only its own capture and ignores late transcript/mic even
 });
 
 test("a standalone plugin can own shortcuts without a core composer or primary target", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	f.state.showCore = false;
 	await f.render();
 	f.registerFocus();
@@ -238,7 +259,7 @@ test("a standalone plugin can own shortcuts without a core composer or primary t
 });
 
 test("disposing a recorded plugin discards buffered text and stale socket events", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	await act(async () => { f.plugin.toggle(); });
 	const socket = Socket.all[0]!;
 	await act(async () => { socket.open(); socket.final("leaving page"); });
@@ -252,7 +273,7 @@ test("disposing a recorded plugin discards buffered text and stale socket events
 });
 
 test("disabled prevents new capture but an active control still stops and keeps text", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	f.state.disabled = true;
 	await f.render();
 	await act(async () => { f.plugin.toggle(); });
@@ -269,7 +290,7 @@ test("disabled prevents new capture but an active control still stops and keeps 
 });
 
 test("finish awaits an async transcript callback before a sender reads controlled text", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	const delivered = deferred<void>();
 	let controlled = "";
 	f.state.append = async (text) => { await delivered.promise; controlled = text; };
@@ -287,7 +308,7 @@ test("finish awaits an async transcript callback before a sender reads controlle
 });
 
 test("async transcript failure rejects finish, displays the error, and does not send", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	const delivered = deferred<void>();
 	f.state.append = () => delivered.promise;
 	await act(async () => { f.plugin.toggle(); });
@@ -305,7 +326,7 @@ test("async transcript failure rejects finish, displays the error, and does not 
 for (const action of ["cancel", "dispose"] as const) {
 	for (const settlement of ["resolve", "reject"] as const) {
 		test(`${action} during async transcript delivery rejects finish and never sends (${settlement})`, async () => {
-			const f = await fixture();
+			const f = await fixture(provider);
 			const delivered = deferred<void>();
 			let controlled = "old draft";
 			f.state.append = async (text) => { await delivered.promise; controlled = text; };
@@ -339,7 +360,7 @@ for (const action of ["cancel", "dispose"] as const) {
 }
 
 test("core cancel before transcript delivery still resolves finish and discards buffered speech", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	await act(async () => { f.core.toggle(); });
 	const socket = Socket.all[0]!;
 	await act(async () => { socket.open(); socket.final("discard me"); });
@@ -355,11 +376,34 @@ test("core cancel before transcript delivery still resolves finish and discards 
 });
 
 test("stop without a finish waiter safely consumes async transcript rejection", async () => {
-	const f = await fixture();
+	const f = await fixture(provider);
 	f.state.append = async () => { throw new Error("delivery failed"); };
 	await act(async () => { f.plugin.toggle(); });
 	const socket = Socket.all[0]!;
 	await act(async () => { socket.open(); socket.final("text"); f.plugin.stop(); socket.end(); });
 	assert.equal(f.plugin.error, "delivery failed");
 	assert.equal(isDictationActive(), false);
+});
+
+});
+
+test("ElevenLabs failed final commit still awaits confirmed async plugin delivery, then rejects send", async (t) => {
+	const f = await fixture("elevenlabs");
+	const delivered = deferred<void>();
+	let controlled = "";
+	f.state.append = async (text) => { await delivered.promise; controlled = text; };
+	await act(async () => { f.plugin.toggle(); }); const socket = Socket.all[0]!;
+	await act(async () => { socket.open(); });
+	Worklet.all.at(-1)!.audio(new ArrayBuffer(640000));
+	await act(async () => { socket.message({ message_type: "committed_transcript", text: "confirmed text" }); });
+	Worklet.all.at(-1)!.audio(new Int16Array([1]).buffer);
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	let sent = false; let settled = false; let finish!: Promise<unknown>;
+	await act(async () => { finish = f.plugin.finish().then(() => { sent = true; }, (error: unknown) => error).then((value) => { settled = true; return value; }); });
+	await act(async () => { t.mock.timers.tick(10000); });
+	assert.equal(settled, false); assert.equal(f.plugin.phase, "stopping");
+	await act(async () => { delivered.resolve(); });
+	const error = await finish;
+	assert.ok(error instanceof Error); assert.match(error.message, /ElevenLabs.*timed out/);
+	assert.equal(controlled, "confirmed text"); assert.equal(sent, false); assert.equal(f.plugin.phase, "idle");
 });

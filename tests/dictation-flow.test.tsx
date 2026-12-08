@@ -6,7 +6,7 @@ import { finishDictation, useDictation, useDictationTarget, type Dictation } fro
 import { notifySettingsSaved } from "../components/settings-signal.ts";
 import { useDictationLanguage } from "../components/dictation-preference.ts";
 import { isDictationActive, useDictationActive } from "../components/dictation-state.ts";
-import type { UserSettings } from "../src/core/index.ts";
+import type { DictationProvider, UserSettings } from "../src/core/index.ts";
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;
@@ -26,11 +26,10 @@ class Socket extends EventTarget {
 	close() { this.readyState = 3; }
 	open() { this.readyState = Socket.OPEN; this.dispatchEvent(new Event("open")); }
 	end(code = 1000) { this.close(); this.dispatchEvent(Object.assign(new Event("close"), { code })); }
-	final(text: string) {
-		this.dispatchEvent(Object.assign(new Event("message"), {
-			data: JSON.stringify({ type: "Results", is_final: true, channel: { alternatives: [{ transcript: text }] } }),
-		}));
-	}
+	message(data: unknown) { this.dispatchEvent(Object.assign(new Event("message"), { data: JSON.stringify(data) })); }
+	ready() { this.open(); this.message({ message_type: "session_started" }); }
+	committed(text: string) { this.message({ message_type: "committed_transcript", text }); }
+	final(text: string) { this.message({ type: "Results", is_final: true, channel: { alternatives: [{ transcript: text }] } }); }
 }
 
 class AudioGraph {
@@ -54,15 +53,17 @@ const globals = globalThis as Record<string, unknown>;
 let restore: (() => void) | undefined;
 let dispose: (() => Promise<void>) | undefined;
 
-async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>) {
+async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>, provider: DictationProvider = "deepgram") {
 	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
 	const state = {
-		record: { version: 1, dictation: { language } } as UserSettings,
+		record: { version: 1, dictation: { language, provider } } as UserSettings,
 		nextRead: delayedRead,
 		nextWrite: undefined as Promise<Response> | undefined,
 		nextMic: undefined as Promise<{ getTracks: () => { stop: () => void }[] }> | undefined,
 		nextToken: undefined as Promise<Response> | undefined,
 		tokenRequests: 0,
+		tokenFailure: 0,
+		tokenUrls: [] as string[],
 		readFails: false,
 		reads: 0,
 		active: false,
@@ -84,10 +85,12 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string, init?: RequestInit) => {
-			if (url === "/api/stt/token") {
+			if (url.startsWith("/api/stt/token")) {
+				state.tokenUrls.push(url);
 				state.tokenRequests++;
 				if (state.nextToken) { const response = state.nextToken; state.nextToken = undefined; return response; }
-				return Response.json({ token: "test-token" });
+				if (state.tokenFailure) return Response.json({ message: "ElevenLabs rejected authentication: check your API key in Settings → Providers → Dictation." }, { status: state.tokenFailure });
+				return Response.json({ token: provider === "deepgram" ? "test-token" : `test-token-${state.tokenRequests}` });
 			}
 			if (url === "/api/settings") {
 				state.reads++;
@@ -512,4 +515,222 @@ test("cancel invalidates a pending reconnect and its audio before a later record
 	assert.deepEqual(second.sent, []);
 	await act(async () => { second.final("new run"); second.end(); });
 	assert.deepEqual(f.state.appends, ["new run"]);
+});
+
+test("ElevenLabs waits for session readiness, sends PCM JSON, and waits for final committed words", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	f.state.tokenUrls = []; // Ignore the previous fixture's window-lifetime preference during mount.
+	await act(async () => { f.dictation.toggle(); });
+	const socket = Socket.all[0]!;
+	const url = new URL(socket.url);
+	assert.equal(url.origin + url.pathname, "wss://api.elevenlabs.io/v1/speech-to-text/realtime");
+	assert.equal(url.searchParams.get("model_id"), "scribe_v3_live");
+	assert.equal(url.searchParams.get("audio_format"), "pcm_16000");
+	assert.equal(url.searchParams.get("commit_strategy"), "manual");
+	assert.equal(url.searchParams.has("language_code"), false, "saved Polish is Deepgram-only");
+	const frame = new Int16Array([1, -1]).buffer;
+	Worklet.all[0]!.audio(frame);
+	await act(async () => { socket.open(); });
+	assert.equal(f.dictation.phase, "connecting"); assert.deepEqual(socket.sent, []);
+	await act(async () => { socket.message({ message_type: "session_started" }); });
+	assert.equal(f.dictation.phase, "recording");
+	assert.deepEqual(JSON.parse(String(socket.sent[0])), { message_type: "input_audio_chunk", audio_base_64: "AQD//w==", sample_rate: 16000, commit: false });
+	await act(async () => { socket.message({ message_type: "partial_transcript", text: "never append interim" }); });
+	let done = false; let finish!: Promise<void>;
+	await act(async () => { finish = f.dictation.finish().then(() => { done = true; }); });
+	assert.equal(f.state.stops, 1);
+	assert.equal(JSON.parse(String(socket.sent.at(-1))).commit, true);
+	assert.equal(done, false); assert.deepEqual(f.state.appends, []);
+	const sentAtStop = socket.sent.length;
+	Worklet.all[0]!.audio(new Uint16Array([99]).buffer);
+	assert.equal(socket.sent.length, sentAtStop, "late worklet messages after capture stops cannot extend the final commit");
+	await act(async () => { socket.committed("final words"); await finish; });
+	assert.equal(done, true); assert.deepEqual(f.state.appends, ["final words"]);
+	assert.equal(socket.readyState, 3);
+	assert.ok(f.state.tokenUrls.every((value) => value === "/api/stt/token?provider=elevenlabs"));
+});
+
+for (const frameBytes of [0, 2, 4096]) test(`ElevenLabs completes empty/short capture (${frameBytes} PCM bytes) only after its valid acknowledgment`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	const socket = Socket.all[0]!;
+	await act(async () => { socket.ready(); });
+	if (frameBytes) Worklet.all[0]!.audio(new ArrayBuffer(frameBytes));
+	let done = false; let finish!: Promise<void>;
+	await act(async () => { finish = f.dictation.finish().then(() => { done = true; }); });
+	assert.equal(done, !frameBytes);
+	if (frameBytes) await act(async () => { socket.committed(""); await finish; });
+	assert.equal(done, true); assert.deepEqual(f.state.appends, []);
+});
+
+test("ElevenLabs segments at <=20 seconds, drains ordered queued audio after stop, and cannot mistake a segment ack for final completion", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
+	await act(async () => { socket.ready(); });
+	const worklet = Worklet.all[0]!;
+	worklet.audio(new ArrayBuffer(20 * 16000 * 2)); // one explicit segment, never reach the ~36s auto-commit
+	worklet.audio(new Uint16Array([12]).buffer);
+	worklet.audio(new Uint16Array([34]).buffer);
+	assert.equal(socket.sent.length, 2, "audio then one manual commit; new audio is buffered");
+	let done = false; let finish!: Promise<void>;
+	await act(async () => { finish = f.dictation.finish().then(() => { done = true; }); });
+	assert.equal(f.state.stops, 1);
+	await act(async () => { socket.committed("first segment"); });
+	assert.equal(done, false); assert.equal(f.dictation.phase, "stopping"); assert.deepEqual(f.state.appends, []);
+	assert.deepEqual(socket.sent.slice(2).map((value) => JSON.parse(String(value))), [
+		{ message_type: "input_audio_chunk", audio_base_64: "DAA=", sample_rate: 16000, commit: false },
+		{ message_type: "input_audio_chunk", audio_base_64: "IgA=", sample_rate: 16000, commit: false },
+		{ message_type: "input_audio_chunk", audio_base_64: "", sample_rate: 16000, commit: true },
+	]);
+	await act(async () => { socket.committed("last words"); await finish; });
+	assert.equal(done, true); assert.deepEqual(f.state.appends, ["first segment last words"]);
+});
+
+test("ElevenLabs stop before session readiness retains queued speech and does not revert to recording", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
+	Worklet.all[0]!.audio(new Uint16Array([1]).buffer);
+	let done = false; let finish!: Promise<void>;
+	await act(async () => { finish = f.dictation.finish().then(() => { done = true; }); });
+	assert.equal(done, false); assert.equal(f.state.stops, 1);
+	await act(async () => { socket.ready(); });
+	assert.equal(f.dictation.phase, "stopping");
+	assert.equal(socket.sent.length, 2);
+	await act(async () => { socket.committed("short tail"); await finish; });
+	assert.deepEqual(f.state.appends, ["short tail"]);
+});
+
+for (const failure of ["timeout", "commit_throttled", "input_error", "disconnect"] as const) test(`ElevenLabs ${failure} retains only confirmed text and rejects finish/send`, async (t) => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
+	await act(async () => { socket.ready(); });
+	const worklet = Worklet.all[0]!;
+	worklet.audio(new ArrayBuffer(640000));
+	await act(async () => { socket.committed("confirmed segment"); });
+	worklet.audio(new Uint16Array([9]).buffer);
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	let outcome!: Promise<unknown>;
+	await act(async () => { outcome = f.dictation.finish().then(() => "incorrect success", (error: unknown) => error); });
+	if (failure === "timeout") {
+		await act(async () => { t.mock.timers.tick(9999); });
+		assert.equal(f.dictation.phase, "stopping");
+		await act(async () => { t.mock.timers.tick(1); });
+	} else await act(async () => {
+		if (failure === "disconnect") socket.end(1006);
+		else socket.message({ message_type: failure, error: "private-provider-detail" });
+	});
+	const error = await outcome;
+	assert.ok(error instanceof Error);
+	assert.match(error.message, /ElevenLabs/);
+	assert.doesNotMatch(error.message, /private-provider-detail/);
+	assert.equal(f.dictation.phase, "idle");
+	assert.deepEqual(f.state.appends, ["confirmed segment"]);
+	await assert.rejects(f.dictation.finish(), /ElevenLabs/);
+	await act(async () => { socket.committed("late unconfirmed words"); });
+	assert.deepEqual(f.state.appends, ["confirmed segment"]);
+});
+
+test("ElevenLabs capture overflow fails explicitly rather than dropping audio during commit backpressure", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
+	await act(async () => { socket.ready(); });
+	await act(async () => {
+		const worklet = Worklet.all[0]!;
+		worklet.audio(new ArrayBuffer(640000));
+		for (let i = 0; i < 257; i++) worklet.audio(new Uint16Array([i]).buffer);
+	});
+	assert.equal(f.dictation.error, "ElevenLabs audio buffer overflow");
+	assert.equal(f.dictation.phase, "idle"); assert.equal(f.state.stops, 1);
+	assert.deepEqual(f.state.appends, []);
+	await assert.rejects(f.dictation.finish(), /buffer overflow/);
+});
+
+test("ElevenLabs reconnect and successive runs consume fresh isolated tokens and retain their starting provider", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const first = Socket.all[0]!;
+	await act(async () => { first.ready(); });
+	const frame = new Uint16Array([1, 2]).buffer;
+	Worklet.all[0]!.audio(frame);
+	f.state.record.dictation = { provider: "deepgram", language: "en" };
+	await act(async () => { notifySettingsSaved("dictation"); first.end(1006); });
+	const next = Socket.all[1]!;
+	assert.equal(new URL(next.url).host, "api.elevenlabs.io");
+	assert.notEqual(new URL(next.url).searchParams.get("token"), new URL(first.url).searchParams.get("token"));
+	await act(async () => { next.ready(); });
+	assert.deepEqual(next.sent, first.sent, "uncommitted PCM replays before audio captured in the gap");
+	let finish!: Promise<void>;
+	await act(async () => { finish = f.dictation.finish(); });
+	await act(async () => { next.committed("reconnected words"); await finish; });
+	assert.deepEqual(f.state.appends, ["reconnected words"]);
+	f.state.record.dictation = { provider: "elevenlabs", language: "pl" };
+	await act(async () => { notifySettingsSaved("dictation"); f.dictation.toggle(); });
+	const later = Socket.all[2]!;
+	assert.notEqual(new URL(later.url).searchParams.get("token"), new URL(next.url).searchParams.get("token"));
+	await act(async () => { f.dictation.cancel(); });
+});
+
+for (const phase of ["connecting", "recording", "stopping"] as const) test(`ElevenLabs cancel during ${phase} discards and invalidates old callbacks`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
+	if (phase !== "connecting") {
+		await act(async () => { socket.ready(); });
+		Worklet.all[0]!.audio(new ArrayBuffer(640000));
+		await act(async () => { socket.committed("discard confirmed words"); });
+		Worklet.all[0]!.audio(new Uint16Array([3]).buffer);
+	}
+	if (phase === "stopping") await act(async () => { f.dictation.stop(); });
+	await act(async () => { f.dictation.cancel(); socket.committed("late tail"); socket.end(1006); });
+	assert.deepEqual(f.state.appends, []); assert.equal(f.state.active, false);
+	assert.equal(Socket.all.length, 1); assert.equal(f.dictation.phase, "idle");
+});
+
+for (const status of [503, 502]) test(`ElevenLabs token ${status} identifies the selected provider and never falls back`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	f.state.tokenUrls = [];
+	f.state.tokenFailure = status;
+	// Consume the previously warmed token in a canceled recording, then force
+	// the selected provider's next warm mint to fail.
+	await act(async () => { f.dictation.toggle(); });
+	await act(async () => { f.dictation.cancel(); });
+	const socketsBefore = Socket.all.length;
+	await act(async () => { f.dictation.toggle(); });
+	assert.equal(Socket.all.length, socketsBefore);
+	assert.equal(f.dictation.phase, "idle");
+	assert.match(f.dictation.error!, /ElevenLabs/);
+	if (status === 503) assert.equal(f.dictation.error, "Dictation needs an ElevenLabs key");
+	assert.ok(f.state.tokenUrls.every((url) => url === "/api/stt/token?provider=elevenlabs"));
+});
+
+test("ElevenLabs late microphone acquisition after navigation stops tracks without opening a connection", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	const microphone = deferred<{ getTracks: () => { stop: () => void }[] }>();
+	f.state.nextMic = microphone.promise;
+	await act(async () => { f.dictation.toggle(); });
+	await f.unmount();
+	await act(async () => { microphone.resolve({ getTracks: () => [{ stop() { f.state.stops++; } }] }); });
+	assert.equal(f.state.stops, 1); assert.equal(Socket.all.length, 0); assert.deepEqual(f.state.appends, []);
+});
+
+test("ElevenLabs reconnect failure and second disconnect are explicit without fallback", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const first = Socket.all[0]!;
+	await act(async () => { first.ready(); });
+	f.state.nextToken = Promise.resolve(Response.json({}, { status: 502 }));
+	await act(async () => { first.end(1006); });
+	assert.equal(f.dictation.error, "ElevenLabs reconnect failed"); assert.equal(f.dictation.phase, "idle");
+	await act(async () => { f.dictation.toggle(); }); const next = Socket.all[1]!;
+	await act(async () => { next.ready(); next.end(1006); });
+	const retry = Socket.all[2]!;
+	await act(async () => { retry.ready(); retry.end(1011); });
+	assert.equal(f.dictation.error, "ElevenLabs connection lost"); assert.equal(Socket.all.length, 3);
+	assert.ok(Socket.all.every((socket) => new URL(socket.url).host === "api.elevenlabs.io"));
+});
+
+test("ElevenLabs synchronous connection failure stops capture and reports the provider without private details", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	globalThis.WebSocket = new Proxy(Socket, { construct() { throw new Error("private connection detail"); } }) as unknown as typeof WebSocket;
+	await act(async () => { f.dictation.toggle(); });
+	assert.equal(f.dictation.phase, "idle");
+	assert.equal(f.state.stops, 1);
+	assert.equal(f.dictation.error, "ElevenLabs connection failed");
 });

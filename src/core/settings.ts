@@ -35,7 +35,7 @@ import { CLAUDE_CODE_PROVIDER } from "./contracts/claude-code.ts";
 import type { ModelRole } from "../../config.ts";
 import type { ChatSettings } from "./contracts/chat.ts";
 import { isSearchEngineId, type SearchEngineId } from "./search.ts";
-import { isDictationLanguage, type DictationLanguage } from "./dictation.ts";
+import { isDictationLanguage, isDictationProvider, type DictationProvider, type DictationLanguage } from "./dictation.ts";
 import { parseFileAccessSettings, type FileAccessSettings } from "./file-access.ts";
 import { COLOR_OVERRIDE_KEYS, isThemeId, type AppearanceColorOverrides } from "./themes.ts";
 import type { KeyAction } from "./keyboard.ts";
@@ -347,7 +347,10 @@ export interface GeneralSettings {
 
 /** One app-wide dictation preference, shared by every composer. */
 export interface DictationSettings {
+	/** Legacy field remains the independent Deepgram preference. */
 	language?: DictationLanguage;
+	provider?: DictationProvider;
+	elevenlabsLanguage?: "auto";
 }
 
 /** Agent settings — everything about the non-conversation machinery. */
@@ -589,7 +592,7 @@ export const FACTORY_SETTINGS: FactorySettings = {
 	version: CURRENT_SETTINGS_VERSION,
 	agent: { workerRequestConcurrency: 8 },
 	general: { autoUpdate: true },
-	dictation: { language: "en" },
+	dictation: { language: "en", provider: "deepgram", elevenlabsLanguage: "auto" },
 	appearance: {
 		theme: "default",
 		background: null, // null = the active theme's background
@@ -938,10 +941,14 @@ export function sanitizeUserSettings(raw: unknown): UserSettings | null {
 	}
 	if (r.dictation !== undefined) {
 		const raw = r.dictation;
-		out.dictation = raw !== null && typeof raw === "object" && !Array.isArray(raw) &&
-			isDictationLanguage((raw as Record<string, unknown>).language)
-			? { language: (raw as DictationSettings).language }
-			: {};
+		const preference: DictationSettings = {};
+		if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
+			const fields = raw as Record<string, unknown>;
+			if (isDictationLanguage(fields.language)) preference.language = fields.language;
+			if (isDictationProvider(fields.provider)) preference.provider = fields.provider;
+			if (fields.elevenlabsLanguage === "auto") preference.elevenlabsLanguage = "auto";
+		}
+		out.dictation = preference;
 	}
 	if (r.claudeCode !== undefined) {
 		const raw = r.claudeCode;

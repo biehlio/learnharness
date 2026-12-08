@@ -79,4 +79,24 @@ it("the section route persists language independently and rejects unsupported va
 	}), { params: Promise.resolve({ section: "general" }) });
 	assert.equal(general.status, 200);
 	assert.deepEqual(readSettings(), { ...saved, general: { autoUpdate: true } }, "auto-update cannot erase dictation language");
+	const putPreferences = (dictation: unknown) => PUT(new Request("http://localhost/api/settings/dictation", {
+		method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dictation),
+	}), { params: Promise.resolve({ section: "dictation" }) });
+	const preference = { language: "pl", provider: "elevenlabs", elevenlabsLanguage: "auto" };
+	assert.equal((await putPreferences(preference)).status, 200);
+	const providerRecord = { ...saved, general: { autoUpdate: true }, dictation: preference };
+	assert.deepEqual(readSettings(), providerRecord, "provider selection persists alongside the legacy Deepgram language");
+	assert.equal((await putPreferences({ ...preference, elevenlabsLanguage: "en-GB" })).status, 400);
+	assert.deepEqual(readSettings(), providerRecord, "invalid provider-specific writes cannot change saved preferences");
+});
+
+it("provider preferences preserve legacy Deepgram language and reject non-Automatic ElevenLabs writes", () => {
+	assert.deepEqual(resolveSettings({ version: 1, dictation: { language: "pl" } }).dictation,
+		{ language: "pl", provider: "deepgram", elevenlabsLanguage: "auto" });
+	const preference = { language: "en-GB", provider: "elevenlabs", elevenlabsLanguage: "auto" } as const;
+	assert.deepEqual(parseDictationSettingsBody(preference), { ok: true, settings: preference });
+	assert.deepEqual(sanitizeUserSettings({ version: 1, dictation: preference })?.dictation, preference);
+	for (const value of [{ provider: "other" }, { elevenlabsLanguage: "multi" }, { elevenlabsLanguage: "en-GB" }]) {
+		assert.equal(parseDictationSettingsBody(value).ok, false);
+	}
 });

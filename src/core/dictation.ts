@@ -88,3 +88,12 @@ export function deepgramListenUrl(language: DictationLanguage): string {
 		"&smart_format=true&punctuate=true&endpointing=300" +
 		`&language=${encodeURIComponent(language)}`;
 }
+
+export const DICTATION_PROVIDERS = [
+	{ id: "deepgram", label: "Deepgram", keyId: "DEEPGRAM_API_KEY" },
+	{ id: "elevenlabs", label: "ElevenLabs", keyId: "ELEVENLABS_API_KEY" },
+] as const;
+export type DictationProvider = (typeof DICTATION_PROVIDERS)[number]["id"];
+export function isDictationProvider(value: unknown): value is DictationProvider {
+	return DICTATION_PROVIDERS.some(({ id }) => id === value);
+}

@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
 import { useSettingsDialog } from "@/components/settings/settings-dialog";
 import { Hint } from "@/components/ui/hint";
-import type { DictationLanguage } from "@/src/core";
+import { DICTATION_PROVIDERS, type DictationSettings } from "@/src/core";
 import { deepgramDictationTransport, DICTATION_KEYLESS } from "@/components/deepgram-dictation-transport";
+import { elevenlabsDictationTransport, ELEVENLABS_DICTATION_KEYLESS } from "@/components/elevenlabs-dictation-transport";
 import type { DictationTransport } from "@/components/dictation-transport";
 export { createWarmMinter, WARM_TOKEN_TTL_MS, DICTATION_KEYLESS, type WarmMinter } from "@/components/deepgram-dictation-transport";
 import { useDictationLanguage } from "@/components/dictation-preference";
@@ -16,14 +17,17 @@ export { isDictationActive } from "@/components/dictation-state";
 /**
  * Voice dictation — the cloud engine (STT wave 1, 2026-09-17).
  *
- * Architecture (docs/research/stt.md): the renderer captures mic audio in
+ * Architecture (docs/architecture.md): the renderer captures mic audio in
  * an AudioWorklet (public/worklets/pcm-capture.js → linear16 16kHz mono),
- * opens the Deepgram streaming WebSocket DIRECTLY (audio never loops
+ * opens the selected provider streaming WebSocket DIRECTLY (audio never loops
  * through our server) with a short-lived token minted by /api/stt/token
  * (the real key stays server-side), and streams frames while it listens.
- * Finals append into the PRIMARY INPUT (see below). Deepgram protocol,
- * authentication, reconnect, and finalization live in deepgram-dictation-transport.ts;
+ * Finals append into the PRIMARY INPUT (see below). Provider protocol,
+ * authentication, reconnect, and finalization live in the provider transport adapters;
  * this engine retains capture, pending PCM, generations, and transcript delivery.
+ * ElevenLabs uses Automatic Scribe v3 Live, single-use tokens and acknowledged
+ * <=20s manual segments. Its 10s commit deadline/errors reject finish/send while
+ * retaining only confirmed text. Deepgram's tuning and close backstop stay intact.
  *
  * Ported patterns from the owner's pi `dictate` extension (his words:
  * "very well tuned") — see ~/.pi/agent/extensions/dictate:
@@ -283,7 +287,8 @@ export function useDictation({ append, destination = "primary", disabled = false
 }): Dictation {
 	const primary = destination === "primary";
 	const owner = useRef(Symbol("dictation")).current;
-	const { getLanguage } = useDictationLanguage();
+	const { getConfiguration } = useDictationLanguage();
+	const providerRef = useRef(deepgramDictationTransport);
 	const [phase, setPhaseState] = useState<DictationPhase>("idle");
 	const phaseRef = useRef<DictationPhase>("idle");
 	const setPhase = useCallback((next: DictationPhase) => {
@@ -333,7 +338,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 
 	/** Flush into this run's fixed destination. Called exactly once at cleanup; the
 	 *  buffer clears itself so double-cleanup is a no-op. */
-	const flush = useCallback((): unknown => {
+	const flush = useCallback((): void | Promise<void> => {
 		if (bufferRef.current.length === 0) return;
 		const text = bufferRef.current.join(" ");
 		bufferRef.current = [];
@@ -341,14 +346,14 @@ export function useDictation({ append, destination = "primary", disabled = false
 	}, []);
 
 	/** Full teardown of one run's machinery. Idempotent; generation-guarded by callers. */
-	const cleanup = useCallback((warmNext = true) => {
+	const cleanup = useCallback((warmNext = true, transportFailure?: Error) => {
 		const endGen = ++genRef.current;
-		let appended: unknown;
+		let appended: void | Promise<void> = undefined;
 		// A second cleanup (cancel/dispose) cannot turn an unfinished async
 		// append into a successful finish: that would send the old draft.
 		let failure: { error: unknown } | null = appendPendingRef.current
 			? { error: new DOMException("Dictation transcript delivery canceled", "AbortError") }
-			: null;
+			: transportFailure ? { error: transportFailure } : null;
 		appendPendingRef.current = false;
 		try {
 			appended = flush(); // exactly one append, after the final transcript
@@ -383,13 +388,13 @@ export function useDictation({ append, destination = "primary", disabled = false
 				if (failed) waiter.reject(failed.error);
 				else waiter.resolve();
 			}
-			if (warmNext) deepgramDictationTransport.refreshToken();
+			if (warmNext) providerRef.current.refreshToken();
 		};
 		if (appended && typeof (appended as PromiseLike<unknown>).then === "function") {
 			appendPendingRef.current = true;
 			setPhase("stopping");
 			// Both branches consume the promise, including stop-without-finish.
-			void Promise.resolve(appended).then(() => complete(null), (error: unknown) => complete({ error }));
+			void Promise.resolve(appended).then(() => complete(failure), (error: unknown) => complete({ error }));
 		} else complete(failure);
 	}, [flush, owner, setPhase]);
 
@@ -411,9 +416,9 @@ export function useDictation({ append, destination = "primary", disabled = false
 		bufferRef.current = []; // fresh run, fresh buffer (round 2)
 		pendingRef.current = []; // fresh run, fresh queue (mitigation A)
 		const gen = ++genRef.current;
-		let language: DictationLanguage;
+		let configuration: Required<DictationSettings>;
 		try {
-			language = await getLanguage();
+			configuration = await getConfiguration();
 		} catch (e) {
 			if (gen !== genRef.current) return;
 			setError(e instanceof Error ? e.message : "Dictation language unavailable");
@@ -428,7 +433,9 @@ export function useDictation({ append, destination = "primary", disabled = false
 		// the token runs concurrently with it. 127.0.0.1 is a secure
 		// context, so getUserMedia works without TLS; macOS TCC prompts on
 		// first use.
-		const tokenPromise = deepgramDictationTransport.mintToken();
+		const provider = configuration.provider === "elevenlabs" ? elevenlabsDictationTransport : deepgramDictationTransport;
+		providerRef.current = provider;
+		const tokenPromise = provider.mintToken();
 		tokenPromise.catch(() => {}); // surfaced below; no unhandled rejection
 		const micPromise = navigator.mediaDevices.getUserMedia({
 			audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -452,7 +459,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 			const worklet = new AudioWorkletNode(ctx, "pcm-capture");
 			workletRef.current = worklet;
 			worklet.port.onmessage = (e) => {
-				if (gen !== genRef.current) return;
+				if (gen !== genRef.current || phaseRef.current === "stopping") return;
 				const msg = e.data as { type: string; rms?: number; buffer?: ArrayBuffer };
 				if (msg.type === "level") {
 					levelRef.current = msg.rms ?? 0; // never reset to zero (dictate pattern)
@@ -460,9 +467,16 @@ export function useDictation({ append, destination = "primary", disabled = false
 					const sent = transportRef.current?.sendAudio(msg.buffer!);
 					// Mitigation A: not OPEN yet (handshake or reconnect gap) —
 					// queue, capped; the open handler flushes in order.
+					if (gen !== genRef.current) return;
 					if (!sent) {
 						pendingRef.current.push(msg.buffer!);
-						if (pendingRef.current.length > 256) pendingRef.current.shift();
+						if (pendingRef.current.length > 256) {
+							if (configuration.provider === "elevenlabs") {
+								const failure = new Error("ElevenLabs audio buffer overflow");
+								setError(failure.message);
+								cleanup(true, failure);
+							} else pendingRef.current.shift();
+						}
 					}
 				}
 			};
@@ -497,18 +511,29 @@ export function useDictation({ append, destination = "primary", disabled = false
 		if (gen !== genRef.current) return;
 		// Mitigation B: the handshake fires the moment the graph is live,
 		// overlapping any remaining token wait — mic-gated, never before it.
-		transportRef.current = deepgramDictationTransport.connect(language, token, {
-			isCurrent: () => gen === genRef.current,
-			onReady: () => {
-				for (const frame of pendingRef.current) transportRef.current!.sendAudio(frame);
-				pendingRef.current = [];
-				setPhase("recording");
-			},
-			onFinal: (text) => { bufferRef.current.push(text); },
-			onComplete: cleanup,
-			onError: setError,
-		});
-	}, [cleanup, getLanguage, owner, primary, setPhase]);
+		try {
+			transportRef.current = provider.connect(configuration.language, token, {
+				isCurrent: () => gen === genRef.current,
+				onReady: () => {
+					while (pendingRef.current.length && gen === genRef.current) {
+						if (!transportRef.current!.sendAudio(pendingRef.current[0]!)) break;
+						pendingRef.current.shift();
+					}
+					if (gen !== genRef.current) return;
+					if (phaseRef.current === "stopping") {
+						if (!pendingRef.current.length) transportRef.current!.finish();
+					} else setPhase("recording");
+				},
+				onFinal: (text) => { bufferRef.current.push(text); },
+				onComplete: (failure) => cleanup(true, failure),
+				onError: setError,
+			});
+		} catch {
+			const failure = new Error(`${configuration.provider === "elevenlabs" ? "ElevenLabs" : "Deepgram"} connection failed`);
+			setError(failure.message);
+			cleanup(true, failure);
+		}
+	}, [cleanup, getConfiguration, owner, primary, setPhase]);
 
 	const stop = useCallback(() => {
 		if (phaseRef.current !== "recording" && phaseRef.current !== "connecting") return;
@@ -574,14 +599,20 @@ export function useDictation({ append, destination = "primary", disabled = false
 	// focused plugin control first, otherwise core fallback; Esc always
 	// cancels the actual recording owner rather than the focused widget.
 	useEffect(() => {
-		deepgramDictationTransport.refreshToken(); // pre-mint at mount (mitigation D) — silent if keyless
+		let mounted = true;
+		void getConfiguration().then((configuration) => {
+			if (!mounted) return;
+			const provider = configuration.provider === "elevenlabs" ? elevenlabsDictationTransport : deepgramDictationTransport;
+			provider.refreshToken();
+		}).catch(() => {}); // pre-mint the selected provider only, silent if keyless
 		return () => {
+			mounted = false;
 			// Navigation cancels capture: invalidate every pending await before
 			// releasing resources, and never append into a different page's input.
 			bufferRef.current = [];
 			cleanup(false);
 		};
-	}, [cleanup]);
+	}, [cleanup, getConfiguration]);
 	useEffect(() => registerController(owner, { primary, toggle, cancel }), [owner, primary, toggle, cancel]);
 
 	return {
@@ -615,11 +646,12 @@ export function useDictation({ append, destination = "primary", disabled = false
 export function DictationBar({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
 	const { phase, error, levelRef, toggle, active, clearError, blocked } = dictation;
 	const { open: openSettings } = useSettingsDialog();
-	/** The keyless click (zero-keys wave, owner dictation trio): the errored
-	 *  idle button deep-links Settings → Keys → the Deepgram row and clears
-	 *  the error — the surface is clean when the user returns. Any other
-	 *  error keeps the old behavior (click = retry, which clears). */
-	const keyless = error === DICTATION_KEYLESS;
+	/** Credential failures open the affected provider's row, even if the
+	 * selected preference changed after the failed recording. Other errors retry. */
+	const credentialKey = DICTATION_PROVIDERS.find(({ id, label }) =>
+		error === (id === "deepgram" ? DICTATION_KEYLESS : ELEVENLABS_DICTATION_KEYLESS) ||
+		error?.startsWith(`${label} rejected authentication`) || error?.startsWith(`${label} rejected token minting`),
+	)?.keyId;
 	const [levels, setLevels] = useState<number[]>(() => new Array(METER_CELLS).fill(0));
 	/** Adaptive cell count (owner round 2): derived from the meter's
 	 *  measured width — narrow rows show fewer bars instead of
@@ -672,9 +704,9 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 				<button
 					type="button"
 					onClick={() => {
-						if (keyless) {
+						if (credentialKey) {
 							clearError();
-							openSettings("keys", DEEPGRAM_KEY_ID);
+							openSettings("keys", credentialKey);
 						} else {
 							toggle();
 						}

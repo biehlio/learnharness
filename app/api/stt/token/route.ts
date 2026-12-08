@@ -1,5 +1,5 @@
 /**
- * POST-less BYOK mint: the renderer never holds the real Deepgram key.
+ * Provider-aware BYOK mint: the renderer never holds real provider keys.
  *
  * The key lives server-side only (auth.json → process.env in the desktop
  * app; .env.local in dev — same seam as OPENROUTER_API_KEY). A dictation
@@ -13,6 +13,7 @@
  * /auth/grant (their docs, token-based auth FAQ) — plain read/transcribe
  * keys return FORBIDDEN here.
  */
+import { isDictationProvider } from "@/src/core";
 import { keyValue } from "@/src/server";
 
 /** Map an upstream Deepgram /auth/grant non-OK response to an actionable client message. */
@@ -26,7 +27,10 @@ function formatTokenGrantError(status: number, detail: string): string {
 	return `Deepgram token grant failed (${status}): ${detail.slice(0, 200)}`;
 }
 
-export async function GET() {
+export async function GET(request?: Request) {
+	const provider = request ? new URL(request.url).searchParams.get("provider") ?? "deepgram" : "deepgram";
+	if (!isDictationProvider(provider)) return Response.json({ message: "Unsupported dictation provider" }, { status: 400 });
+	if (provider === "elevenlabs") return mintElevenLabsToken();
 	const key = keyValue("DEEPGRAM_API_KEY");
 	if (!key) {
 		return Response.json(
@@ -52,8 +56,32 @@ export async function GET() {
 		if (!data.access_token) {
 			return Response.json({ message: "Deepgram grant returned no token" }, { status: 502 });
 		}
-		return Response.json({ token: data.access_token });
+		return Response.json({ token: data.access_token }, { headers: { "Cache-Control": "no-store" } });
 	} catch {
 		return Response.json({ message: "Deepgram unreachable" }, { status: 502 });
+	}
+}
+
+/** Single-use tokens expire after 15 minutes and are consumed on connection.
+ * https://elevenlabs.io/docs/api-reference/tokens/create
+ */
+async function mintElevenLabsToken() {
+	const key = keyValue("ELEVENLABS_API_KEY");
+	if (!key) return Response.json({ message: "No ELEVENLABS_API_KEY — add it in Settings → Providers → Dictation." }, { status: 503 });
+	try {
+		const response = await fetch("https://api.elevenlabs.io/v1/single-use-token/realtime_scribe", {
+			method: "POST", headers: { "xi-api-key": key },
+		});
+		if (!response.ok) {
+			const message = response.status === 401 || response.status === 403
+				? `ElevenLabs rejected authentication (${response.status}): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.`
+				: `ElevenLabs token grant failed (${response.status})`;
+			return Response.json({ message }, { status: 502 });
+		}
+		const data = await response.json() as { token?: unknown };
+		if (typeof data.token !== "string" || !data.token) return Response.json({ message: "ElevenLabs grant returned no token" }, { status: 502 });
+		return Response.json({ token: data.token }, { headers: { "Cache-Control": "no-store" } });
+	} catch {
+		return Response.json({ message: "ElevenLabs unreachable" }, { status: 502 });
 	}
 }

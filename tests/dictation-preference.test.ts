@@ -108,3 +108,42 @@ test("capture also waits for a write initiated as a pending read publishes its r
 	assert.equal(await store.getLanguage(), "multi");
 	off();
 });
+
+test("provider switches persist independent language preferences and recordings await confirmed writes", async () => {
+	let record = { version: 1, dictation: { language: "pl" } };
+	let finish!: (response: Response) => void;
+	let pending: Promise<Response> | undefined;
+	const store = createDictationLanguageStore(async (_url, init) => {
+		if (init?.method === "PUT") {
+			record = { ...record, dictation: JSON.parse(init.body as string) };
+			return pending ?? Response.json({ settings: record });
+		}
+		return Response.json({ settings: record });
+	});
+	await store.load();
+	pending = new Promise((resolve) => { finish = resolve; });
+	const write = store.saveProvider("elevenlabs");
+	let started = false;
+	const configuration = store.getConfiguration().then((value) => { started = true; return value; });
+	await Promise.resolve();
+	assert.equal(started, false);
+	assert.equal(store.getSnapshot().provider, "deepgram");
+	finish(Response.json({ settings: record }));
+	assert.equal(await write, true);
+	assert.deepEqual(await configuration, { language: "pl", provider: "elevenlabs", elevenlabsLanguage: "auto" });
+	pending = undefined;
+	assert.equal(await store.saveProvider("deepgram"), true);
+	assert.equal(await store.getLanguage(), "pl");
+	assert.equal(await store.save("en-GB"), true);
+	assert.equal(await store.saveProvider("elevenlabs"), true);
+	assert.deepEqual(await store.getConfiguration(), { language: "en-GB", provider: "elevenlabs", elevenlabsLanguage: "auto" });
+});
+
+test("failed provider saves do not change the confirmed provider", async () => {
+	const store = createDictationLanguageStore(async (_url, init) => init?.method === "PUT"
+		? Response.json({}, { status: 500 }) : Response.json({ settings: null }));
+	await store.load();
+	assert.equal(await store.saveProvider("elevenlabs"), false);
+	assert.equal((await store.getConfiguration()).provider, "deepgram");
+	assert.match(store.getSnapshot().error!, /Could not save/);
+});

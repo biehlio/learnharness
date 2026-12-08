@@ -43,7 +43,7 @@ import { useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
-import { DictationLanguageSetting } from "@/components/dictation-language";
+import { DictationLanguageSetting, DictationProviderSetting } from "@/components/dictation-language";
 
 /** One pi-ai provider with plain API-key auth (the Platform seam —
  *  derived from pi-ai's own env-key table; no drift possible). */
@@ -599,7 +599,8 @@ export function KeysSection({
 			</SettingsGroup>
 
 			{(["Dictation", "Search"] as const).map((label) => <SettingsGroup key={label} label={label} testid={label === "Dictation" ? "group-dictation" : "group-search"}>
-				{toolRows.filter((status) => label === "Dictation" ? status.id === "DEEPGRAM_API_KEY" : status.id !== "DEEPGRAM_API_KEY").map((status) => (
+				{label === "Dictation" && <DictationProviderSetting />}
+				{toolRows.filter((status) => label === "Dictation" ? ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY"].includes(status.id) : !["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY"].includes(status.id)).map((status) => (
 					<KeyTableRow
 						key={status.id}
 						label={status.info?.label ?? status.id}
@@ -626,6 +627,10 @@ export function KeysSection({
 							rel="noreferrer"
 							className="underline underline-offset-2 hover:text-foreground"
 						>Deepgram API key</a> with the Member role or higher, then add it above.
+					</p>
+					<p data-testid="elevenlabs-dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
+						Create an <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noreferrer"
+							className="underline underline-offset-2 hover:text-foreground">ElevenLabs API key</a>, then add it above.
 					</p>
 				</>}
 			</SettingsGroup>)}

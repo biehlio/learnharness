@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DICTATION_LANGUAGES, type DictationLanguage } from "@/src/core";
+import { DICTATION_LANGUAGES, DICTATION_PROVIDERS, type DictationLanguage } from "@/src/core";
 import { MenuShell } from "@/components/menu-shell";
 import { useInteractionLayers } from "@/components/interaction-layers";
 import { Hint } from "@/components/ui/hint";
-import { SettingsMenuTrigger, SettingsRow } from "@/components/settings/controls";
+import { SettingsMenuTrigger, SettingsRow, SettingsSegmentedControl } from "@/components/settings/controls";
 import { SearchMenuList } from "@/components/settings/search-menu-list";
 import { useDictationActive } from "@/components/dictation-state";
 import { useDictationLanguage } from "@/components/dictation-preference";
@@ -16,7 +16,23 @@ export function DictationLanguageSetting() {
 	const preference = useDictationLanguage();
 	const active = useDictationActive();
 	return <SettingsRow label="Dictation language" testid="row-dictation-language" dimmed={active}>
-		<DictationLanguagePicker preference={preference} disabled={active} />
+		{preference.provider === "elevenlabs"
+			? <span data-testid="elevenlabs-dictation-language" className="font-ui text-xs">Automatic</span>
+			: <DictationLanguagePicker preference={preference} disabled={active} />}
+	</SettingsRow>;
+}
+
+export function DictationProviderSetting() {
+	const { provider, saving, error, saveProvider, load } = useDictationLanguage();
+	const active = useDictationActive();
+	return <SettingsRow label="Dictation provider" testid="row-dictation-provider" dimmed={active} hint={error ?? undefined}>
+		<SettingsSegmentedControl label="Dictation provider" options={DICTATION_PROVIDERS.map(({ id, label }) => ({ value: id, label }))}
+			value={provider ?? "deepgram"} disabled={active || saving} testidPrefix="dictation-provider"
+			onChange={(value) => {
+				if (active || saving) return;
+				if (provider === undefined) void load().catch(() => {});
+				else void saveProvider(value);
+			}} />
 	</SettingsRow>;
 }
 

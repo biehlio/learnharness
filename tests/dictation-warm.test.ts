@@ -101,3 +101,23 @@ describe("warm-token cache (mitigation D, owner 2026-09-27)", () => {
 		assert.equal(mints, 1);
 	});
 });
+
+it("single-use warming consumes each promise once and stale failures cannot clear a newer token", async () => {
+	let mints = 0;
+	const minter = createWarmMinter(async () => `single-use-${++mints}`, () => 1000, 60_000, true);
+	minter.refresh();
+	assert.equal(await minter.mint(), "single-use-1");
+	assert.deepEqual(await Promise.all([minter.mint(), minter.mint()]), ["single-use-2", "single-use-3"]);
+	minter.refresh();
+	assert.equal(await minter.mint(), "single-use-4");
+	const pending: { reject: (error: Error) => void; resolve: (token: string) => void }[] = [];
+	const retries = createWarmMinter(() => new Promise((resolve, reject) => { pending.push({ reject, resolve }); }), () => 0, 60_000, true);
+	retries.refresh();
+	const old = retries.mint();
+	retries.refresh();
+	pending[0]!.reject(new Error("old mint failed"));
+	await assert.rejects(old, /old mint failed/);
+	pending[1]!.resolve("new-token");
+	assert.equal(await retries.mint(), "new-token");
+	assert.equal(pending.length, 2);
+});

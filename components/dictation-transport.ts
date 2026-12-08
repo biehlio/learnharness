@@ -2,7 +2,7 @@
 export interface DictationTransport {
 	/** False while connecting or reconnecting: the engine must retain this frame. */
 	sendAudio: (frame: ArrayBuffer) => boolean;
-	/** Capture must already be stopped. Completes after final transcripts or the provider's safety net. */
+	/** Capture must already be stopped. Completes after acknowledged final transcripts (or Deepgram's existing safety net). */
 	finish: () => void;
 	dispose: () => void;
 }
@@ -12,6 +12,6 @@ export interface DictationTransportEvents {
 	isCurrent: () => boolean;
 	onReady: () => void;
 	onFinal: (text: string) => void;
-	onComplete: () => void;
+	onComplete: (failure?: Error) => void;
 	onError: (message: string) => void;
 }
