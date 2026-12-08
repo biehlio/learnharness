@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { createRequire } from "node:module";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { ChildProcess, ForkOptions } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
-import { createLocalTranscriber, transcriberEnv } from "../src/server/local-stt/runtime.ts";
+import { createLocalTranscriber } from "../src/server/local-stt/runtime.ts";
 import { LOCAL_STT_MAX_BYTES } from "../src/core/local-stt.ts";
 
 class FakeWorker extends EventEmitter {
@@ -37,32 +39,46 @@ function fixture(overrides: Parameters<typeof createLocalTranscriber>[0] = {}) {
 }
 
 const signal = () => new AbortController().signal;
-const { splitAtQuietPoints, pcm16ToFloat32 } = createRequire(import.meta.url)("../src/server/local-stt/split.cjs") as {
-	splitAtQuietPoints: (samples: Float32Array, sampleRate: number, maxSeconds?: number) => [number, number][];
-	pcm16ToFloat32: (pcm: Uint8Array) => Float32Array;
-};
-
-test("PCM conversion respects little-endian signs and subarray offsets", () => {
-	const pcm = new Uint8Array([99, 0, 128, 0, 0, 255, 127, 99]);
-	assert.deepEqual([...pcm16ToFloat32(pcm.subarray(1, 7))], [-1, 0, 32767 / 32768]);
+test("worker receives a sanitized environment without provider keys, credential paths, or Node flags", async t => {
+ const saved = process.env.OPENAI_API_KEY;
+ process.env.OPENAI_API_KEY = "fixture-secret";
+ t.after(() => { if (saved === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = saved; });
+ const child = new FakeWorker();
+ const transcriber = createLocalTranscriber({ forkImpl(_path, _args, options) {
+  assert.equal(options.env?.OPENAI_API_KEY, undefined);
+  assert.equal(options.env?.LH_AUTH_FILE, undefined);
+  assert.equal(options.env?.LH_DESKTOP_API_SECRET, undefined);
+  assert.equal(options.env?.NODE_OPTIONS, undefined);
+  assert.deepEqual(options.execArgv, []);
+  return child as unknown as ChildProcess;
+ } });
+ const result = transcriber.transcribe("model", new Uint8Array([0, 1]), signal());
+ child.answer("safe"); assert.equal(await result, "safe");
+ const stop = transcriber.stop(); child.close(); await stop;
 });
 
-test("long audio is split into bounded adjacent windows with a cut in the quiet frame", () => {
-	const samples = new Float32Array(65 * 1000).fill(1);
-	samples.fill(0, 25_000, 25_020);
-	const ranges = splitAtQuietPoints(samples, 1000);
-	assert.deepEqual(ranges[0], [0, 25_010]);
-	let previous = 0;
-	for (const [start, end] of ranges) {
-		assert.equal(start, previous);
-		assert.ok(end - start <= 30_000);
-		previous = end;
-	}
-	assert.equal(previous, samples.length);
-});
-
-test("worker gets no provider keys", () => {
-	assert.deepEqual(transcriberEnv({ PATH: "path", DEEPGRAM_API_KEY: "secret", LH_AUTH_FILE: "secretpath", ELECTRON_RUN_AS_NODE: "1" }), { PATH: "path", ELECTRON_RUN_AS_NODE: "1" });
+test("shipped worker preserves signed PCM offsets and sends bounded quiet-point windows to the native recognizer", async t => {
+ const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-native-fixture-"));
+ t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+ for (const file of ["worker.cjs", "split.cjs"]) fs.copyFileSync(new URL(`../src/server/local-stt/${file}`, import.meta.url), path.join(root, file));
+ const native = path.join(root, "node_modules/sherpa-onnx-node"); fs.mkdirSync(native, { recursive: true });
+ // Replace only the native library, exercising the shipped child via IPC.
+ fs.writeFileSync(path.join(native, "index.js"), `exports.OfflineRecognizer = { async createAsync() { return {
+  createStream() { return { acceptWaveform(input) { this.input = input; } }; },
+  async decodeAsync() {},
+  getResult(stream) { const s = stream.input.samples; return { text: s.length + ':' + [...s.subarray(0,3)].join(',') }; },
+ }; } };`);
+ const transcriber = createLocalTranscriber({ workerPath: path.join(root, "worker.cjs") });
+ try {
+  const bytes = new Uint8Array(16_004); const view = new DataView(bytes.buffer, 2, 16_000);
+  for (let i = 0; i < 8000; i++) view.setInt16(i * 2, [-32768, 0, 32767][i % 3]!, true);
+  assert.equal(await transcriber.transcribe("fixture", bytes.subarray(2, 16_002), signal()), "8000:-1,0,0.999969482421875");
+  const samples = new Int16Array(65 * 16000).fill(32767); samples.fill(0, 400_000, 400_320);
+  const result = await transcriber.transcribe("fixture", new Uint8Array(samples.buffer), signal());
+  const windows = result.split(' ').map(part => Number(part.split(':')[0]));
+  assert.equal(windows[0], 400_160, "cut lies inside the 20 ms quiet frame at 25 seconds");
+  assert.ok(windows.every(length => length <= 480_000)); assert.equal(windows.reduce((sum, n) => sum + n, 0), 1_040_000);
+ } finally { await transcriber.stop(); }
 });
 
 test("idle worker shutdown fences the next request until close; old child cannot reject new request", async () => {
