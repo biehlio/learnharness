@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BATCH_DICTATION_LANGUAGES, DICTATION_LANGUAGES, DICTATION_ENGINES, isDictationEngineId, ELEVENLABS_DICTATION_LANGUAGES, isDictationLanguage, isElevenLabsDictationLanguage, type DictationLanguage, type ElevenLabsDictationLanguage } from "@/src/core";
+import { BATCH_DICTATION_LANGUAGES, batchDictationLanguageHint, DICTATION_LANGUAGES, DICTATION_ENGINES, isDictationEngineId, ELEVENLABS_DICTATION_LANGUAGES, isDictationLanguage, isElevenLabsDictationLanguage, type DictationLanguage, type ElevenLabsDictationLanguage } from "@/src/core";
 import { MenuShell } from "@/components/menu-shell";
 import { useInteractionLayers } from "@/components/interaction-layers";
 import { Hint } from "@/components/ui/hint";
@@ -64,11 +64,13 @@ function DictationChoiceMenu({ label, selected, choices, placeholder, testid, di
 }
 
 export function DictationProviderSetting() {
- const { engine, language, saving, error, saveEngine } = useDictationLanguage();
+ const { engine, language, saving, error, saveEngine, load } = useDictationLanguage();
  const active = useDictationActive();
  return <><SettingsRow label="Dictation engine" testid="row-dictation-provider" dimmed={active} hint={error ?? undefined}>
   <DictationChoiceMenu label="Dictation engine" selected={engine ?? ""} choices={DICTATION_ENGINES} placeholder={language === undefined ? "Loading…" : "Choose an engine"} testid="dictation-engine" disabled={active || saving || language === undefined} onPick={value => { if (isDictationEngineId(value)) void saveEngine(value); }} />
- </SettingsRow></>;
+ </SettingsRow>
+        {error?.startsWith("Could not load") && <button type="button" data-testid="dictation-engine-retry" disabled={active || saving} onClick={() => { void load(true).catch(() => {}); }} className="text-xs underline">Retry</button>}
+    </>;
 }
 
 function DictationLanguagePicker({ preference, disabled }: {
@@ -77,7 +79,7 @@ function DictationLanguagePicker({ preference, disabled }: {
 }) {
 	const { engine: provider, saving, error, load, save, saveElevenLabsLanguage, saveBatchLanguage } = preference;
  const batch = provider === "openai" || provider === "groq" || provider === "custom" ? provider : null;
- const language = provider === "elevenlabs" ? preference.elevenlabsLanguage : batch ? preference.preferences[`${batch}Language`] : provider === "parakeet" ? "multi" : preference.language;
+ const language = provider === "elevenlabs" ? preference.elevenlabsLanguage : batch ? batchDictationLanguageHint(preference.preferences[`${batch}Language`] ?? "multi") ?? "multi" : provider === "parakeet" ? "multi" : preference.language;
 	const languages: readonly { code: DictationLanguage | ElevenLabsDictationLanguage; label: string }[] =
 		provider === "elevenlabs" ? ELEVENLABS_DICTATION_LANGUAGES : batch || provider === "parakeet" ? BATCH_DICTATION_LANGUAGES : DICTATION_LANGUAGES;
 	const [open, setOpen] = useState(false);

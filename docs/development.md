@@ -54,7 +54,7 @@ The installed app uses your existing server and learning data. It does not run t
 
 ## Configuration
 
-Nonsecret settings are deltas in `<data root>/settings.json`; absent values resolve through `src/core/settings.ts` and `settings-resolution.ts`. Models and role overrides are settings, not environment variables. [Prompt overrides](../src/agent/prompts/README.md) live under `<data root>/prompts/` and require explicit enable switches.
+Nonsecret settings are deltas in `<data root>/settings.json`; absent values resolve through `src/core/settings.ts` and `settings-resolution.ts`. Section PUTs replace their section except dictation: omitted fields are preserved and the merged result is validated, so legacy language-only saves cannot erase engine selection or future configuration. Models and role overrides are settings, not environment variables. [Prompt overrides](../src/agent/prompts/README.md) live under `<data root>/prompts/` and require explicit enable switches.
 
 | Variable | Purpose |
 | --- | --- |

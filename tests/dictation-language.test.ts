@@ -72,7 +72,7 @@ it("the section route persists language independently and rejects unsupported va
 		method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ language }),
 	}), { params: Promise.resolve({ section: "dictation" }) });
 	assert.equal((await put("pl")).status, 200);
-	const saved = { version: 1, dictation: { language: "pl" }, general: { autoUpdate: false } };
+	const saved = { version: 1, dictation: { language: "pl", elevenlabsLanguage: "auto", openaiLanguage: "multi", groqLanguage: "multi", customLanguage: "multi" }, general: { autoUpdate: false } };
 	assert.deepEqual(readSettings(), saved);
 	assert.equal((await put("unsupported")).status, 400);
 	assert.deepEqual(readSettings(), saved);
@@ -86,7 +86,7 @@ it("the section route persists language independently and rejects unsupported va
 	}), { params: Promise.resolve({ section: "dictation" }) });
 	const preference = { language: "pl", provider: "elevenlabs", elevenlabsLanguage: "auto" };
 	assert.equal((await putPreferences(preference)).status, 200);
-	const providerRecord = { ...saved, general: { autoUpdate: true }, dictation: preference };
+	const providerRecord = { ...saved, general: { autoUpdate: true }, dictation: { ...saved.dictation, ...preference } };
 	assert.deepEqual(readSettings(), providerRecord, "provider selection persists alongside the legacy Deepgram language");
 	assert.equal((await putPreferences({ ...preference, elevenlabsLanguage: "en-GB" })).status, 400);
 	assert.deepEqual(readSettings(), providerRecord, "invalid provider-specific writes cannot change saved preferences");
@@ -114,7 +114,8 @@ it("settings persist documented Scribe languages and distinct Automatic/Multilin
 			method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(preference),
 		}), { params: Promise.resolve({ section: "dictation" }) });
 		assert.equal(response.status, 200, elevenlabsLanguage);
-		assert.deepEqual(resolveSettings(readSettings()).dictation, preference);
+		assert.equal(resolveSettings(readSettings()).dictation.elevenlabsLanguage, elevenlabsLanguage);
+		assert.equal(resolveSettings(readSettings()).dictation.language, "en-GB");
 	}
 });
 

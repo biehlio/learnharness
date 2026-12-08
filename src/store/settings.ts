@@ -116,9 +116,10 @@ export function writeSettings(raw: unknown): UserSettings {
 	if (!settings) throw new Error("settings record must be a JSON object");
 	if (settings.dictation === undefined) {
 		const previous = readDictationRouting(false);
-		// Safety: deliberately retain malformed raw routing as a blocking sentinel;
-		// only the strict routing reader authorizes capture, never this typed view.
-		if (previous.error && previous.error !== "Choose a dictation engine in Settings → Providers → Dictation.") settings.dictation = null as unknown as import("../core/settings.ts").DictationSettings;
+		if (previous.error && previous.error !== "Choose a dictation engine in Settings → Providers → Dictation.") {
+			// SAFETY: null deliberately persists a blocking raw-routing sentinel; the strict reader, never this typed view, authorizes capture.
+			settings.dictation = null as unknown as import("../core/settings.ts").DictationSettings;
+		}
 	}
 	if (!readFileAccessSettings().ok && settings.agent?.fileAccess === undefined) {
 		// A whole-file corruption cannot be carried by readSettings (null).

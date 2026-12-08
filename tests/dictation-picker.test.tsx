@@ -445,3 +445,26 @@ test("conflicting raw selections display unresolved, explicit choice repairs onl
  assert.equal(f.state.record.dictation.provider, undefined); assert.equal(f.state.record.dictation.language, "en-GB"); assert.equal(f.state.record.dictation.openaiLanguage, "multi"); assert.equal(f.state.record.dictation.groqLanguage, "pl"); assert.equal(f.state.record.dictation.elevenlabsLanguage, "zho");
  assert.deepEqual((f.state.record.dictation as Record<string, unknown>).futureSetup, { keep: true });
 });
+
+test("existing batch locale preferences display their effective hint without rewriting the saved locale", async () => {
+ const f = await fixture(); f.state.record.dictation = { engine: "openai", openaiLanguage: "en-GB", language: "fr-CA" };
+ await act(async () => { notifySettingsSaved("dictation"); });
+ assert.match(trigger().textContent!, /English/); assert.equal(f.state.record.dictation.openaiLanguage, "en-GB");
+ await chooseEngine("deepgram"); assert.match(trigger().textContent!, /French \(fr-CA\)/);
+ await chooseEngine("openai"); assert.match(trigger().textContent!, /English/); assert.equal(f.state.record.dictation.openaiLanguage, "en-GB");
+});
+test("contextual credential editors retain unsaved drafts when switching engines", async () => {
+ const f = await fixture(); const { KeysSection } = await import("../components/settings/keys-section.tsx"); await f.render(<KeysSection />);
+ await click(byTest("key-deepgram_api_key-row"));
+ const field = byTest("key-deepgram_api_key-input") as unknown as HTMLInputElement;
+ await search("unsaved-deepgram-key", field);
+ await chooseEngine("elevenlabs"); assert.equal(byTest("key-deepgram_api_key").parentElement!.hidden, true);
+ await chooseEngine("deepgram"); await click(byTest("key-deepgram_api_key-row")); assert.equal((byTest("key-deepgram_api_key-input") as unknown as HTMLInputElement).value, "unsaved-deepgram-key");
+});
+
+test("contextual settings can retry failed routing reads without opening the microphone or choosing a default", async () => {
+ const f = await fixture(true); const { KeysSection } = await import("../components/settings/keys-section.tsx"); await f.render(<KeysSection />);
+ assert.ok(byTest("dictation-engine-retry")); assert.match(byTest("row-dictation-provider").textContent!, /Could not load/);
+ f.state.failRead = false; await click(byTest("dictation-engine-retry"));
+ assert.equal(byTest("dictation-engine").disabled, false); assert.match(byTest("dictation-engine").textContent!, /Deepgram/); assert.deepEqual(f.state.writes, []);
+});

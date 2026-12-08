@@ -1172,7 +1172,7 @@ for (const startup of ["token", "session"] as const) test(`ElevenLabs stopped ${
 	await f.mount(); await act(async () => { f.dictation.toggle(); });
 	const worklet = Worklet.all[0]!;
 	worklet.samples(new Float32Array([-1, 1])); // partial capture must be retained before token/readiness
-	t.mock.timers.enable({ apis: ["setTimeout"] });
+	t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
 	const outcomes: unknown[] = [];
 	await act(async () => { void f.dictation.finish().then(() => { outcomes.push("incorrect success"); }, error => { outcomes.push(error); }); });
 	await act(async () => { t.mock.timers.tick(9999); });
@@ -1334,4 +1334,23 @@ test("OpenAI cancellation aborts upload and prevents late transcript delivery", 
  await act(async () => { f.dictation.stop(); }); assert.equal(f.state.uploads.length, 1);
  await act(async () => { f.dictation.cancel(); response.resolve(Response.json({ text: "must not append" })); });
  assert.equal(f.state.uploads[0]!.signal.aborted, true); assert.deepEqual(f.state.appends, ["typed draft"]); assert.equal(f.state.active, false);
+});
+
+test("OpenAI reaches the ten-minute PCM cap, drains capture, transcribes once and locks preferences through delivery", async () => {
+ const f = await fixture("pl", undefined, "openai"); await f.mount(); await act(async () => { f.dictation.toggle(); });
+ const response = deferred<Response>(); f.state.nextTranscription = response.promise;
+ await act(async () => { Worklet.all[0]!.audio(new Int16Array(10 * 60 * 16000 + 10).fill(1)); });
+ assert.equal(f.state.uploads.length, 1); assert.equal(f.state.uploads[0]!.pcm.byteLength, 19_200_000);
+ assert.equal(f.dictation.phase, "stopping"); assert.equal(f.state.active, true); assert.equal(f.state.stops, 1);
+ await act(async () => { response.resolve(Response.json({ text: "bounded recording" })); });
+ assert.deepEqual(f.state.appends, ["typed draft", "bounded recording"]); assert.equal(f.state.active, false);
+});
+test("an external engine change needs fresh confirmation without a notification, and a fresh failure never opens the mic", async () => {
+ const f = await fixture(); await f.mount();
+ f.state.record.dictation = { engine: "openai", openaiLanguage: "fr" };
+ await act(async () => { f.dictation.toggle(); }); assert.equal(Socket.all.length, 0);
+ Worklet.all[0]!.audio(new Int16Array([1])); await act(async () => { await f.dictation.finish(); });
+ assert.equal(f.state.uploads[0]!.config.engine, "openai"); assert.equal(f.state.uploads[0]!.config.language, "fr");
+ f.state.readFails = true; const captures = f.state.captures;
+ await act(async () => { f.dictation.toggle(); }); assert.equal(f.state.captures, captures); assert.match(f.dictation.error!, /Could not load/);
 });

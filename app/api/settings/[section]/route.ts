@@ -1,7 +1,8 @@
 /**
  * PUT /api/settings/[section] — section-scoped record writes
  * (settings-storage wave, 2026-09-19). One PUT replaces ONE section
- * replace-whole (absent fields = absent overrides — the house settings
+ * replace-whole, except dictation preserves omitted fields for legacy clients
+ * (other sections: absent fields = absent overrides — the house settings
  * discipline, same as the per-chat and defaults routes); sections are
  * independent, so partial writes can never clobber each other.
  *
@@ -30,16 +31,18 @@
  * lands here.
  */
 
-import { isBuiltinThemeId, type AgentSettings, type AppearanceSettings, type ChatSettings, type ModelsSettings } from "@/src/core";
+import { DICTATION_CHOICE_REQUIRED, dictationEngineChoice, resolveDictationRouting, type DictationSettings, isBuiltinThemeId, type AgentSettings, type AppearanceSettings, type ChatSettings, type ModelsSettings } from "@/src/core";
 import {
 	SETTINGS_SECTIONS,
 	allSegmentPaths,
 	clampChatLevel,
 	clampModelsLevels,
 	effectiveSettings,
+	keyValue,
 	fileAccessConfigurationError,
 	promptOverrides,
 	readSettingsRecord,
+	readDictationRouting,
 	refreshWorkerRequestAdmission,
 	themeStore,
 	validateChatSettings,
@@ -70,6 +73,26 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 	// Compare against the same record that this whole-section write replaces.
 	const record = readSettingsRecord() ?? { version: 1 };
 	let agentHealed: AgentSettings | undefined;
+
+	// Dictation alone preserves omitted fields. Older language-only clients
+	// cannot delete an explicit destination or another engine's preferences.
+	if (section === "dictation") {
+		const incoming = parsed.settings as DictationSettings;
+		const deepgramKeyPresent = Boolean(keyValue("DEEPGRAM_API_KEY")?.trim());
+		const routing = record.dictation === undefined ? readDictationRouting(deepgramKeyPresent) : resolveDictationRouting(record.dictation, deepgramKeyPresent);
+		if (routing.error && routing.error !== DICTATION_CHOICE_REQUIRED && !incoming.engine) {
+			return Response.json({ error: routing.error }, { status: 400 });
+		}
+		const previous = { ...routing.preferences };
+		// Materialize migrated independent languages before a legacy language
+		// update, but do not invent a persisted selection absent from raw data.
+		if (record.dictation?.engine === undefined) delete previous.engine;
+		const merged = { ...previous, ...incoming };
+		const candidate = incoming.engine ? dictationEngineChoice(merged, incoming.engine) : merged;
+		const confirmed = SETTINGS_SECTIONS.dictation(candidate);
+		if (!confirmed.ok) return Response.json({ error: confirmed.error }, { status: 400 });
+		parsed.settings = confirmed.settings;
+	}
 
 	// Section-specific cross-validation (against the catalog / the prompt
 	// store) — the parsers only see shapes.

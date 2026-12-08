@@ -4,10 +4,12 @@
  * 2026-09-18): identical parse, identical errors. The section parsers
  * (settings-storage wave, 2026-09-19) follow the same house rules.
  *
- * Replace-whole semantics: the client sends the complete desired SECTION;
+ * Replace-whole semantics except dictation (its route preserves omitted fields):
+ * the client sends the complete desired SECTION;
  * absent fields are absent overrides ({} clears everything). No merges, so
  * a stale client can never resurrect a cleared override. Unknown body keys
- * are dropped (same tolerance as parseSettingsBody) — unknown DISK keys are
+ * are dropped except dictation’s forward-compatible fields (same tolerance
+ * as parseSettingsBody elsewhere) — unknown DISK keys are
  * a different concern and are preserved by the sanitizer (core/settings.ts).
  */
 

@@ -374,6 +374,10 @@ function AddProviderRow({
 	);
 }
 
+// OpenAI's dictation editor must not alias its model-key editor.
+const dictationRowId = (id: string) => id === "OPENAI_API_KEY" ? "dictation:OPENAI_API_KEY" : id;
+const isDictationEditor = (row: string | null) => row !== null && ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "dictation:OPENAI_API_KEY"].includes(row);
+
 export function KeysSection({
 	/** A deep-linked row to unfold on arrival (zero-keys wave): the
 	 *  dictation error's click lands here on DEEPGRAM_API_KEY. Followed
@@ -402,10 +406,14 @@ export function KeysSection({
 	const [custom, setCustom] = useState<CustomStatus | null>(null);
 	const [addingCustom, setAddingCustom] = useState(false);
 	const [customEditorMounted, setCustomEditorMounted] = useState(false);
+	const hiddenDictationEditor = isDictationEditor(openRow) && openRow !== (dictationKeyId ? dictationRowId(dictationKeyId) : null);
+	useEffect(() => {
+		if (hiddenDictationEditor && statuses !== null) setOpenRow(null);
+	}, [hiddenDictationEditor, statuses]);
 	const editorScopeRef = useRef<HTMLDivElement>(null);
 	useInteractionLayer({
 		kind: "view", rootRef: editorScopeRef,
-		enabled: openRow !== null || adding !== null || addingCustom,
+		enabled: (openRow !== null && !hiddenDictationEditor) || adding !== null || addingCustom,
 		onClose: () => {
 			setOpenRow(null);
 			setAdding(null);
@@ -446,8 +454,11 @@ export function KeysSection({
 	// same while-open pattern the dialog's section nav uses) unfolds the
 	// named row; a fresh mount seeds it via the useState initializer.
 	useEffect(() => {
-		if (initialRow !== undefined) setOpenRow(initialRow);
-	}, [initialRow]);
+		if (initialRow === "dictation") {
+			setOpenRow(null);
+			editorScopeRef.current?.querySelector('[data-testid="group-dictation"]')?.scrollIntoView?.({ block: "nearest" });
+		} else if (initialRow !== undefined) setOpenRow(initialRow);
+	}, [initialRow, loading]);
 
 	async function saveKey(id: string, value: string): Promise<string | null> {
 		const res = await fetch(`/api/keys/${id}`, {
@@ -612,8 +623,8 @@ export function KeysSection({
 						label={status.info?.label ?? (status.id === "OPENAI_API_KEY" ? "OpenAI" : status.id)}
 						docsUrl={status.info?.docsUrl}
 						status={status}
-						expanded={openRow === status.id}
-						onToggle={() => setOpenRow(openRow === status.id ? null : status.id)}
+						expanded={openRow === (label === "Dictation" ? dictationRowId(status.id) : status.id)}
+						onToggle={() => { const row = label === "Dictation" ? dictationRowId(status.id) : status.id; setOpenRow(openRow === row ? null : row); }}
 						onSave={async (v) => {
 							const err = await saveKey(status.id, v);
 							if (!err) setOpenRow(null);
@@ -621,7 +632,7 @@ export function KeysSection({
 						}}
 						onCancel={() => setOpenRow(null)}
 						onDelete={() => deleteKey(status.id)}
-						testid={`key-${status.id.toLowerCase()}`}
+						testid={label === "Dictation" && status.id === "OPENAI_API_KEY" ? "dictation-key-openai" : `key-${status.id.toLowerCase()}`}
 					/>
                     </div>
 				))}

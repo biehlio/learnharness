@@ -11,12 +11,12 @@
  * Section writes go through PUT /api/settings/[section]; the chat defaults
  * also remain writable via the legacy /api/settings/defaults alias.
  * Resolution to concrete values is the client's/core's job
- * (core/settings-resolution.ts resolveSettings — browser-safe).
+ * (core/settings-resolution.ts resolveSettings — browser-safe). Dictation
+ * additionally returns a strict raw-routing confirmation, never a sanitized
+ * selection inferred from unrelated keys.
  */
 
-import { settingsStore, fileAccessConfigurationError } from "@/src/server";
-
-import { readDictationRouting, keyValue } from "@/src/server";
+import { settingsStore, fileAccessConfigurationError, readDictationRouting, keyValue } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 

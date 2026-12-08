@@ -1,4 +1,4 @@
-import { deepgramListenUrl, elevenLabsAuthenticationError, DICTATION_MAX_PCM_BYTES, type DictationRunConfig, type DictationEngineId, type ElevenLabsDictationLanguage } from "@/src/core";
+import { deepgramListenUrl, elevenLabsAuthenticationError, DICTATION_MAX_PCM_BYTES, DICTATION_ENGINES, type DictationRunConfig, type DictationEngineId, type ElevenLabsDictationLanguage } from "@/src/core";
 import { createWarmMinter } from "@/components/dictation-token";
 
 /** Recognized by the idle control to open the Deepgram credential row. */
@@ -340,7 +340,7 @@ function batchSession(config: DictationRunConfig, events: SessionEvents): Dictat
 	let frames: Int16Array[] = [];
 	let bytes = 0;
 	let finishing = false;
-	const label = "OpenAI";
+	const label = DICTATION_ENGINES.find(engine => engine.id === config.engine)!.label;
 	return {
 		result: done.result,
 		connect: events.ready,

@@ -568,7 +568,7 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 	const credentialKey = DICTATION_PROVIDERS.find(({ id, label }) =>
 		error === (id === "deepgram" ? DICTATION_KEYLESS : ELEVENLABS_DICTATION_KEYLESS) ||
 		error?.startsWith(`${label} rejected authentication`) || error?.startsWith(`${label} rejected token minting`),
-	)?.keyId ?? (error === "Dictation needs an OpenAI key" ? "OPENAI_API_KEY" : error?.includes("Settings") ? "dictation" : undefined);
+	)?.keyId ?? ((error === "Dictation needs an OpenAI key" || error?.startsWith("OpenAI rejected authentication")) ? "dictation:OPENAI_API_KEY" : error?.includes("Settings") ? "dictation" : undefined);
 	const [levels, setLevels] = useState<number[]>(() => new Array(METER_CELLS).fill(0));
 	/** Adaptive cell count (owner round 2): derived from the meter's
 	 *  measured width — narrow rows show fewer bars instead of

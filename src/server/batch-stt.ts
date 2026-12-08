@@ -1,4 +1,4 @@
-import { DICTATION_MAX_PCM_BYTES, DICTATION_SAMPLE_RATE } from "../core/dictation.ts";
+import { DICTATION_MAX_PCM_BYTES, DICTATION_SAMPLE_RATE, isGroqDictationModel, isElevenLabsDictationLanguage } from "../core/dictation.ts";
 import { resolveDictationRouting, type DictationRunConfig } from "../core/dictation-routing.ts";
 import { readDictationRouting } from "../store/settings.ts";
 import { apiRequestRefusal } from "./desktop-access.ts";
@@ -18,9 +18,13 @@ function recordingConfig(request: Request): Config | undefined {
 		const raw = JSON.parse(decodeURIComponent(header)) as Record<string, unknown>;
 		const parsed = resolveDictationRouting({ engine: raw.engine, language: "en", openaiLanguage: raw.language });
 		if (raw.engine !== "openai" || !parsed.configuration || parsed.configuration.language !== raw.language) return;
-		for (const field of ["elevenlabsLanguage", "groqModel", "customBaseUrl", "customModel"]) if (typeof raw[field] !== "string" || (raw[field] as string).length > 2048) return;
-		// Safety: engine/effective language and all metadata string bounds were checked above.
-		return raw as unknown as Config;
+		if (!isGroqDictationModel(raw.groqModel) || !isElevenLabsDictationLanguage(raw.elevenlabsLanguage)) return;
+		if (typeof raw.customBaseUrl !== "string" || raw.customBaseUrl.length > 2048 || typeof raw.customModel !== "string" || raw.customModel.length > 2048) return;
+		return {
+			engine: "openai", language: parsed.configuration.language,
+			elevenlabsLanguage: raw.elevenlabsLanguage, groqModel: raw.groqModel,
+			customBaseUrl: raw.customBaseUrl, customModel: raw.customModel,
+		};
 	} catch { return; }
 }
 
@@ -29,7 +33,7 @@ function stillCurrent(config: Config): boolean {
 	return current?.engine === config.engine && current.language === config.language;
 }
 
-class BodyLimitError extends Error {}
+class BodyLimitError extends Error { }
 
 /** Count stream bytes, not just the optional announced size. Cancellation
  * wakes even a pending reader; never wait on cancellation of a remote stream. */
@@ -71,11 +75,15 @@ async function readBytes(message: Request | Response, limit: number, signal: Abo
  * malformed, oversized or slow error bodies retain a helpful fallback. */
 async function openAITranscriptionError(upstream: Response, signal: AbortSignal): Promise<string> {
 	const status = upstream.status;
+	if (status === 401) {
+		void upstream.body?.cancel().catch(() => undefined);
+		return "OpenAI rejected authentication (401): check your OpenAI API key in Settings → Providers → Dictation.";
+	}
 	let code: unknown;
 	let type: unknown;
 	try {
 		const errorSignal = AbortSignal.any([signal, AbortSignal.timeout(3000)]);
-		const result = JSON.parse(new TextDecoder().decode(await readBytes(upstream, OPENAI_ERROR_LIMIT, errorSignal))) as { error?: { code?: unknown; type?: unknown } } | null;
+		const result = JSON.parse(new TextDecoder().decode(await readBytes(upstream, OPENAI_ERROR_LIMIT, errorSignal))) as { error?: { code?: unknown; type?: unknown; }; } | null;
 		code = result?.error?.code;
 		type = result?.error?.type;
 	} catch {
@@ -108,7 +116,7 @@ function wav(pcm: Uint8Array<ArrayBuffer>): Blob {
 	const header = new ArrayBuffer(44);
 	const view = new DataView(header);
 	const ascii = (offset: number, text: string) => {
-		for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+		for (let i = 0;i < text.length;i++) view.setUint8(offset + i, text.charCodeAt(i));
 	};
 	ascii(0, "RIFF"); view.setUint32(4, 36 + pcm.byteLength, true); ascii(8, "WAVE");
 	ascii(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
@@ -161,13 +169,13 @@ export async function batchTranscriptionPost(request: Request, engine: string, d
 			body: form,
 		});
 		if (!upstream.ok) {
-			if (engine === "openai" && [403, 404, 429].includes(upstream.status)) {
+			if (engine === "openai" && [401, 403, 404, 429].includes(upstream.status)) {
 				return failure(await openAITranscriptionError(upstream, signal), 502);
 			}
 			void upstream.body?.cancel().catch(() => undefined);
 			return failure(`${label} transcription failed (${upstream.status}).`, 502);
 		}
-		const result = JSON.parse(new TextDecoder().decode(await readBytes(upstream, RESPONSE_LIMIT, signal))) as { text?: unknown } | null;
+		const result = JSON.parse(new TextDecoder().decode(await readBytes(upstream, RESPONSE_LIMIT, signal))) as { text?: unknown; } | null;
 		if (!result || typeof result.text !== "string") return failure(`${label} returned an invalid transcription.`, 502);
 		return response({ text: result.text });
 	} catch {
