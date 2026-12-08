@@ -80,7 +80,7 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 				saved();
 				return true;
 			} catch {
-				publish({ error: "Could not save dictation language. Try again." });
+				publish({ error: "Could not save dictation preference. Try again." });
 				return false;
 			} finally {
 				writing = null;

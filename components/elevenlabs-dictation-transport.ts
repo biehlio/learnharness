@@ -4,12 +4,21 @@ import { createWarmMinter } from "@/components/dictation-token";
 
 export const ELEVENLABS_DICTATION_KEYLESS = "Dictation needs an ElevenLabs key";
 
+// Only our token route's credential guidance is safe/actionable in the UI.
+// Do not preserve arbitrary upstream messages, even with a familiar prefix.
+const credentialMessages = [ELEVENLABS_DICTATION_KEYLESS, ...[401, 403].map((status) =>
+	`ElevenLabs rejected authentication (${status}): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.`,
+)];
+function isCredentialMessage(message: unknown): message is string {
+	return typeof message === "string" && credentialMessages.includes(message);
+}
+
 async function mintFreshToken(): Promise<string> {
 	const response = await fetch("/api/stt/token?provider=elevenlabs", { cache: "no-store" });
 	const data = await response.json() as { token?: string; message?: string };
 	if (!response.ok || typeof data.token !== "string" || !data.token) {
 		if (response.status === 503) throw new Error(ELEVENLABS_DICTATION_KEYLESS);
-		throw new Error(data.message ?? `ElevenLabs token route ${response.status}`);
+		throw new Error(isCredentialMessage(data.message) ? data.message : `ElevenLabs token route ${response.status}`);
 	}
 	return data.token;
 }
@@ -107,8 +116,8 @@ function connect(_language: DictationLanguage, token: string, events: DictationT
 			ready = false;
 			if (committing || finishing) { fail("ElevenLabs connection lost before final commit acknowledgment"); return; }
 			if (reconnects++ >= 1) { fail("ElevenLabs connection lost"); return; }
-			void mintFreshToken().then((freshToken) => { if (valid()) open(freshToken); }).catch(() => {
-				if (valid()) fail("ElevenLabs reconnect failed");
+			void mintFreshToken().then((freshToken) => { if (valid()) open(freshToken); }).catch((error: unknown) => {
+				if (valid()) fail(error instanceof Error && isCredentialMessage(error.message) ? error.message : "ElevenLabs reconnect failed");
 			});
 		});
 	}

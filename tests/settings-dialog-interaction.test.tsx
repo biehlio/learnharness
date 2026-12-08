@@ -163,6 +163,8 @@ for (const [message, key] of [
 	["Dictation needs an ElevenLabs key", "elevenlabs"],
 	["Deepgram rejected authentication (401): check your API key in Settings → Providers → Dictation.", "deepgram"],
 	["ElevenLabs rejected authentication (403): check your API key in Settings → Providers → Dictation.", "elevenlabs"],
+	["ElevenLabs rejected authentication (401): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.", "elevenlabs"],
+	["ElevenLabs rejected authentication (403): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.", "elevenlabs"],
 ] as const) it(`${key} credential errors open the correct provider row: ${message}`, async () => {
 	let cleared = false;
 	const noop = () => {};

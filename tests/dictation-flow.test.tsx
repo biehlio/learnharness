@@ -1,6 +1,8 @@
 import React, { act } from "react";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { parseHTML } from "linkedom";
 import { finishDictation, useDictation, useDictationTarget, type Dictation } from "../components/dictation.tsx";
 import { notifySettingsSaved } from "../components/settings-signal.ts";
@@ -45,8 +47,30 @@ class Worklet {
 	constructor() { Worklet.all.push(this); }
 	connect() {}
 	disconnect() { this.disconnected = true; }
-	audio(buffer: ArrayBuffer) { this.port.onmessage?.({ data: { type: "audio", buffer } }); }
+	audio(buffer: ArrayBuffer | ArrayBufferView) { this.port.onmessage?.({ data: { type: "audio", buffer } }); }
 	level(rms: number) { this.port.onmessage?.({ data: { type: "level", rms } }); }
+}
+
+// Execute the shipped worklet at the browser audio boundary, rather than
+// assuming its posted payload is an ArrayBuffer.
+function capturedPcm(): Int16Array {
+	let process!: (inputs: Float32Array[][]) => boolean;
+	let frame!: Int16Array;
+	runInNewContext(readFileSync(new URL("../public/worklets/pcm-capture.js", import.meta.url), "utf8"), {
+		AudioWorkletProcessor: class {
+			port = { postMessage(message: { type: string; buffer?: Int16Array }) {
+				if (message.type === "audio") frame = message.buffer!;
+			} };
+		},
+		registerProcessor(_name: string, Processor: new () => { process: typeof process }) {
+			const processor = new Processor();
+			process = processor.process.bind(processor);
+		},
+	});
+	const samples = new Float32Array(2048);
+	samples.set([-1, -0.5, 0, 0.5, 1]);
+	process([[samples]]);
+	return frame;
 }
 
 const globals = globalThis as Record<string, unknown>;
@@ -517,6 +541,24 @@ test("cancel invalidates a pending reconnect and its audio before a later record
 	assert.deepEqual(f.state.appends, ["new run"]);
 });
 
+for (const provider of ["deepgram", "elevenlabs"] as const) test(`${provider} streams real worklet PCM as two-byte little-endian samples`, async () => {
+	const f = await fixture("pl", undefined, provider); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	const socket = Socket.all[0]!;
+	Worklet.all[0]!.audio(capturedPcm());
+	await act(async () => { socket.ready(); });
+	Worklet.all[0]!.audio(new Int16Array([1234, 1, -1, 5678]).subarray(1, 3));
+	const bytes = socket.sent.map((message) => provider === "elevenlabs"
+		? Buffer.from(JSON.parse(String(message)).audio_base_64, "base64")
+		: ArrayBuffer.isView(message)
+			? Buffer.from(message.buffer, message.byteOffset, message.byteLength)
+			: Buffer.from(message as ArrayBuffer));
+	assert.equal(bytes[0]!.length, 4096);
+	assert.deepEqual([...bytes[0]!.subarray(0, 10)], [0, 128, 0, 192, 0, 0, 255, 63, 255, 127]);
+	assert.ok(bytes[0]!.subarray(10).every((byte) => byte === 0));
+	assert.deepEqual([...bytes[1]!], [1, 0, 255, 255], "typed-array offsets exclude surrounding samples");
+});
+
 test("ElevenLabs waits for session readiness, sends PCM JSON, and waits for final committed words", async () => {
 	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
 	f.state.tokenUrls = []; // Ignore the previous fixture's window-lifetime preference during mount.
@@ -584,6 +626,95 @@ test("ElevenLabs segments at <=20 seconds, drains ordered queued audio after sto
 	]);
 	await act(async () => { socket.committed("last words"); await finish; });
 	assert.equal(done, true); assert.deepEqual(f.state.appends, ["first segment last words"]);
+});
+
+test("ElevenLabs finish during token mint preserves captured PCM and waits for acknowledgment and async delivery before send", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs");
+	const token = deferred<Response>(); f.state.nextToken = token.promise;
+	await f.mount();
+	const delivery = deferred<void>(); const transcript: string[] = []; const sent: string[] = [];
+	await act(async () => { f.dictation.toggleFor({ id: "side:plugin", append: async (text) => {
+		await delivery.promise; transcript.push(text);
+	} }); });
+	assert.equal(Socket.all.length, 0);
+	const worklet = Worklet.all[0]!;
+	worklet.audio(capturedPcm());
+	let finish!: Promise<void>;
+	await act(async () => { finish = f.dictation.finishFor("side:plugin").then(() => { sent.push(transcript.join(" ")); }); });
+	assert.equal(f.dictation.phase, "stopping"); assert.deepEqual(sent, []);
+	assert.equal(f.state.stops, 1); assert.equal(worklet.disconnected, true);
+	worklet.audio(new Int16Array([99])); // callbacks queued after stop must not add audio
+	await act(async () => { token.resolve(Response.json({ token: "delayed-token" })); });
+	const socket = Socket.all[0]!;
+	await act(async () => { socket.ready(); });
+	assert.equal(f.dictation.phase, "stopping"); assert.deepEqual(sent, []);
+	assert.equal(f.state.captures, 1); assert.equal(socket.sent.length, 2);
+	const pcm = Buffer.from(JSON.parse(String(socket.sent[0])).audio_base_64, "base64");
+	assert.equal(pcm.length, 4096);
+	assert.deepEqual([...pcm.subarray(0, 10)], [0, 128, 0, 192, 0, 0, 255, 63, 255, 127]);
+	assert.equal(JSON.parse(String(socket.sent[1])).commit, true);
+	await act(async () => { socket.committed("final captured words"); });
+	assert.deepEqual(sent, []); assert.equal(f.dictation.phase, "stopping");
+	await act(async () => { delivery.resolve(); await finish; });
+	assert.deepEqual(sent, ["final captured words"]); assert.equal(f.dictation.phase, "idle");
+	assert.equal(f.state.captures, 1); assert.equal(f.state.stops, 1);
+});
+
+test("ElevenLabs token failure after stop rejects pending send instead of reporting captured speech complete", async () => {
+	const f = await fixture("pl", undefined, "elevenlabs");
+	const token = deferred<Response>(); f.state.nextToken = token.promise;
+	await f.mount(); await act(async () => { f.dictation.toggle(); });
+	Worklet.all[0]!.audio(capturedPcm());
+	let result!: Promise<unknown>; const sent: string[] = [];
+	await act(async () => { result = f.dictation.finish().then(() => { sent.push("draft"); }, (error: unknown) => error); });
+	let failure: unknown;
+	await act(async () => { token.resolve(Response.json({}, { status: 503 })); failure = await result; });
+	assert.ok(failure instanceof Error);
+	assert.equal(failure.message, "Dictation needs an ElevenLabs key");
+	assert.deepEqual(sent, []); assert.deepEqual(f.state.appends, []);
+	assert.equal(f.dictation.phase, "idle"); assert.equal(f.state.stops, 1);
+	await assert.rejects(f.dictation.finish(), /ElevenLabs key/);
+});
+
+for (const action of ["cancel", "navigate"] as const) test(`ElevenLabs ${action} during stopped token mint discards PCM and invalidates late callbacks`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs");
+	const token = deferred<Response>(); f.state.nextToken = token.promise;
+	await f.mount(); await act(async () => { f.dictation.toggle(); });
+	const oldWorklet = Worklet.all[0]!; oldWorklet.audio(capturedPcm());
+	let finish!: Promise<void>;
+	await act(async () => { finish = f.dictation.finish(); });
+	assert.equal(f.dictation.phase, "stopping");
+	if (action === "navigate") { await f.unmount(); await f.remount(); }
+	else await act(async () => { f.dictation.cancel(); });
+	await finish;
+	assert.equal(f.state.stops, 1);
+	await act(async () => { f.dictation.toggle(); });
+	const current = Socket.all[0]!;
+	await act(async () => {
+		token.resolve(Response.json({ token: "obsolete-token" }));
+		oldWorklet.audio(capturedPcm());
+		current.ready();
+	});
+	assert.equal(Socket.all.length, 1); assert.deepEqual(current.sent, []);
+	assert.notEqual(new URL(current.url).searchParams.get("token"), "obsolete-token");
+	assert.deepEqual(f.state.appends, []);
+	assert.equal(f.state.captures, 2); assert.equal(f.dictation.phase, "recording");
+});
+
+for (const microphonePending of [false, true]) test(`ElevenLabs no-audio stop during token mint cancels startup (microphone pending: ${microphonePending})`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs");
+	const token = deferred<Response>(); f.state.nextToken = token.promise;
+	const mic = deferred<{ getTracks: () => { stop: () => void }[] }>();
+	if (microphonePending) f.state.nextMic = mic.promise;
+	await f.mount(); await act(async () => { f.dictation.toggle(); });
+	await act(async () => { await f.dictation.finish(); });
+	assert.equal(f.dictation.phase, "idle");
+	await act(async () => {
+		token.resolve(Response.json({ token: "unused-token" }));
+		mic.resolve({ getTracks: () => [{ stop() { f.state.stops++; } }] });
+	});
+	assert.equal(Socket.all.length, 0); assert.equal(f.state.stops, 1);
+	assert.equal(f.state.captures, 1); assert.deepEqual(f.state.appends, []);
 });
 
 test("ElevenLabs stop before session readiness retains queued speech and does not revert to recording", async () => {
@@ -709,6 +840,37 @@ test("ElevenLabs late microphone acquisition after navigation stops tracks witho
 	await f.unmount();
 	await act(async () => { microphone.resolve({ getTracks: () => [{ stop() { f.state.stops++; } }] }); });
 	assert.equal(f.state.stops, 1); assert.equal(Socket.all.length, 0); assert.deepEqual(f.state.appends, []);
+});
+
+for (const status of [401, 403, 503]) test(`ElevenLabs reconnect token ${status} preserves actionable credential recovery without fallback`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
+	await act(async () => { socket.ready(); });
+	f.state.tokenUrls = [];
+	const message = status === 503 ? "No ELEVENLABS_API_KEY — add it in Settings → Providers → Dictation."
+		: `ElevenLabs rejected authentication (${status}): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.`;
+	// The real token route maps upstream 401/403 to 502, but uses 503 for a missing key.
+	f.state.nextToken = Promise.resolve(Response.json({ message }, { status: status === 503 ? 503 : 502 }));
+	await act(async () => { socket.end(1006); });
+	assert.equal(f.dictation.error, status === 503 ? "Dictation needs an ElevenLabs key" : message);
+	assert.equal(f.dictation.phase, "idle"); assert.equal(f.state.stops, 1);
+	assert.equal(Socket.all.length, 1);
+	assert.ok(f.state.tokenUrls.every((url) => url === "/api/stt/token?provider=elevenlabs"));
+	await assert.rejects(f.dictation.finish(), /ElevenLabs/);
+});
+
+for (const message of [
+	"private upstream credential detail",
+	"ElevenLabs rejected authentication (401): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked. private upstream detail",
+]) test(`ElevenLabs reconnect sanitizes unrecognized token errors: ${message.slice(0, 35)}`, async () => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
+	await act(async () => { socket.ready(); });
+	f.state.nextToken = Promise.resolve(Response.json({ message }, { status: 502 }));
+	await act(async () => { socket.end(1006); });
+	assert.equal(f.dictation.error, "ElevenLabs reconnect failed");
+	assert.equal(f.dictation.phase, "idle"); assert.equal(Socket.all.length, 1);
+	await assert.rejects(f.dictation.finish(), /^Error: ElevenLabs reconnect failed$/);
 });
 
 test("ElevenLabs reconnect failure and second disconnect are explicit without fallback", async () => {

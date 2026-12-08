@@ -14,6 +14,8 @@ import { setDictationActive } from "@/components/dictation-state";
 import { dispatchFocusedPluginShortcut } from "@/components/plugin-input-focus";
 export { isDictationActive } from "@/components/dictation-state";
 
+const dictationTransports = { deepgram: deepgramDictationTransport, elevenlabs: elevenlabsDictationTransport };
+
 /**
  * Voice dictation — the cloud engine (STT wave 1, 2026-09-17).
  *
@@ -433,7 +435,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		// the token runs concurrently with it. 127.0.0.1 is a secure
 		// context, so getUserMedia works without TLS; macOS TCC prompts on
 		// first use.
-		const provider = configuration.provider === "elevenlabs" ? elevenlabsDictationTransport : deepgramDictationTransport;
+		const provider = dictationTransports[configuration.provider];
 		providerRef.current = provider;
 		const tokenPromise = provider.mintToken();
 		tokenPromise.catch(() => {}); // surfaced below; no unhandled rejection
@@ -460,16 +462,21 @@ export function useDictation({ append, destination = "primary", disabled = false
 			workletRef.current = worklet;
 			worklet.port.onmessage = (e) => {
 				if (gen !== genRef.current || phaseRef.current === "stopping") return;
-				const msg = e.data as { type: string; rms?: number; buffer?: ArrayBuffer };
+				const msg = e.data as { type: string; rms?: number; buffer?: ArrayBuffer | ArrayBufferView };
 				if (msg.type === "level") {
 					levelRef.current = msg.rms ?? 0; // never reset to zero (dictate pattern)
 				} else if (msg.type === "audio") {
-					const sent = transportRef.current?.sendAudio(msg.buffer!);
+					// The worklet posts Int16Array, not ArrayBuffer. Normalize its
+					// exact byte range once so both transports receive linear16 PCM.
+					const frame = ArrayBuffer.isView(msg.buffer)
+						? new Uint8Array(msg.buffer.buffer, msg.buffer.byteOffset, msg.buffer.byteLength).slice().buffer
+						: msg.buffer!;
+					const sent = transportRef.current?.sendAudio(frame);
 					// Mitigation A: not OPEN yet (handshake or reconnect gap) —
 					// queue, capped; the open handler flushes in order.
 					if (gen !== genRef.current) return;
 					if (!sent) {
-						pendingRef.current.push(msg.buffer!);
+						pendingRef.current.push(frame);
 						if (pendingRef.current.length > 256) {
 							if (configuration.provider === "elevenlabs") {
 								const failure = new Error("ElevenLabs audio buffer overflow");
@@ -504,8 +511,9 @@ export function useDictation({ append, destination = "primary", disabled = false
 			token = await tokenPromise;
 		} catch (e) {
 			if (gen !== genRef.current) return;
-			setError(e instanceof Error ? e.message : "token unavailable");
-			cleanup();
+			const failure = e instanceof Error ? e : new Error("token unavailable");
+			setError(failure.message);
+			cleanup(true, provider === elevenlabsDictationTransport ? failure : undefined);
 			return;
 		}
 		if (gen !== genRef.current) return;
@@ -549,7 +557,10 @@ export function useDictation({ append, destination = "primary", disabled = false
 		workletRef.current = null;
 
 		if (transportRef.current) transportRef.current.finish();
-		else cleanup();
+		// ElevenLabs capture can precede its single-use token. Keep captured
+		// PCM and the startup generation until readiness drains/finalizes it.
+		// No-audio startup still cancels immediately, including a late mic.
+		else if (providerRef.current !== elevenlabsDictationTransport || !pendingRef.current.length) cleanup();
 	}, [cleanup, setPhase]);
 
 	const cancel = useCallback(() => {
@@ -602,8 +613,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		let mounted = true;
 		void getConfiguration().then((configuration) => {
 			if (!mounted) return;
-			const provider = configuration.provider === "elevenlabs" ? elevenlabsDictationTransport : deepgramDictationTransport;
-			provider.refreshToken();
+			dictationTransports[configuration.provider].refreshToken();
 		}).catch(() => {}); // pre-mint the selected provider only, silent if keyless
 		return () => {
 			mounted = false;

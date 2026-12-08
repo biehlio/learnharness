@@ -336,7 +336,8 @@ test("provider failures stay visible without falsely selecting ElevenLabs", asyn
 	f.state.failWrite = true;
 	await click(byTest("dictation-provider-elevenlabs"));
 	assert.equal(byTest("dictation-provider-deepgram").getAttribute("aria-checked"), "true");
-	assert.match(byTest("row-dictation-provider").textContent!, /Could not save/);
+	assert.match(byTest("row-dictation-provider").textContent!, /Could not save dictation preference\. Try again\./);
+	assert.doesNotMatch(byTest("row-dictation-provider").textContent!, /Could not save dictation language/);
 });
 test("both credential rows stay together and ElevenLabs setup links identify its own key", async () => {
 	const f = await fixture();
