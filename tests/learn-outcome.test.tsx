@@ -4,7 +4,7 @@ import { after, test } from "node:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createFauxCore, fauxAssistantMessage, fauxToolCall, fauxText, type FauxResponseStep } from "@earendil-works/pi-ai";
+import { createFauxCore, fauxAssistantMessage, fauxToolCall, fauxText, fauxThinking, type FauxResponseStep } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../src/agent/models.ts";
 import type { AgentBuildOptions } from "../src/agent/teacher-agent.ts";
 
@@ -23,6 +23,7 @@ const { runningTurn, settledTurnResponse } = await import("../src/server/turn-ru
 const { chatStore } = await import("../src/store/chats.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
 const { buildAnswer, normalizeOptions, resolveCorrect } = await import("../src/core/question-core.ts");
+const { learnResponseState } = await import("../src/core/learn-outcome.ts");
 after(() => { process.env = savedEnv; rmSync(scratch, { recursive: true, force: true }); });
 
 const quiz = { question: "Which planet is nearest the Sun?", options: [{ label: "Mercury" }, { label: "Venus" }], correctAnswer: "Mercury", explanation: "Mercury is innermost.", type: "check", nodeId: "planet-order" };
@@ -186,7 +187,7 @@ async function sendEditor(rendered: Awaited<ReturnType<typeof mount>>, text: str
 	await act(async () => { editor.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); });
 }
 
-for (const value of ["await-input", "complete"] as const) {
+for (const value of ["continue", "await-input", "complete"] as const) {
 	test(`plan approval recovers empty ${value} inside the admitted answer without another learner event`, async () => {
 		const correction = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>();
 		let correctiveContext: import("@earendil-works/pi-ai").Context | undefined;
@@ -250,7 +251,7 @@ for (const value of ["await-input", "complete"] as const) {
 	});
 }
 
-for (const value of ["await-input", "complete"] as const) {
+for (const value of ["continue", "await-input", "complete"] as const) {
 	for (const material of ["prose before read", "delivered output tool", "displayed plan", "shown image", "read trace only", "dispatch acknowledgment only"] as const) {
 		test(`${value} validates the whole reply: ${material}`, async () => {
 			const file = path.join(scratch, material === "shown image" ? "synthetic.png" : "synthetic.txt");
@@ -279,8 +280,9 @@ for (const value of ["await-input", "complete"] as const) {
 				if (material === "delivered output tool") assert.match(rendered.document.body.textContent!, /Delivered explanation from an earlier model step/);
 				if (material === "displayed plan") assert.ok(rendered.document.querySelector('[data-testid="plan-block-full"]'));
 				if (material === "shown image") await until(() => !!rendered.document.querySelector('[data-testid="image-card"]'), "shown image renders");
-				assert.equal(!!continueButton(rendered.document), !meaningful, "only learner material, not technical traces or start ACKs, can justify a terminal stop");
-				if (meaningful) {
+				assert.equal(!!continueButton(rendered.document), value === "continue" || !meaningful, "only learner material, not technical traces or start ACKs, can justify an outcome");
+				assert.deepEqual(learnResponseState(record.messages), { responseId, ...(meaningful ? { outcome: value } : {}) });
+				if (meaningful && value !== "continue") {
 					const bypass = await fixture.fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: fixture.chat.id, input: { type: "learn-continue", responseId } }) });
 					assert.equal(bypass.status, 400, "the server preserves the same visible terminal stop");
 				}
@@ -331,11 +333,14 @@ for (const value of ["await-input", "complete"] as const) {
 		const responseId = chatStore.getChat(fixture.chat.id)!.messages.findLast(message => message.role === "assistant")!.id;
 		const rendered = await mount(fixture);
 		try {
-			assert.equal(!!continueButton(rendered.document), delivery !== "material", "actual delivered artifact counts, never arbitrary marker text or older prose");
+			assert.equal(!!continueButton(rendered.document), value === "continue" || delivery !== "material", "actual delivered artifact counts, never arbitrary marker text or older prose");
+			assert.deepEqual(learnResponseState(chatStore.getChat(fixture.chat.id)!.messages), { responseId, ...(delivery === "material" ? { outcome: value } : {}) });
 			if (delivery === "material") {
 				assert.ok(rendered.document.querySelector('[data-testid="visual-card"]'));
-				const bypass = await fixture.fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: fixture.chat.id, input: { type: "learn-continue", responseId } }) });
-				assert.equal(bypass.status, 400);
+				if (value !== "continue") {
+					const bypass = await fixture.fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: fixture.chat.id, input: { type: "learn-continue", responseId } }) });
+					assert.equal(bypass.status, 400);
+				}
 				await sendEditor(rendered, "A new input cannot borrow the earlier artifact");
 				await until(() => !!continueButton(rendered.document), "older delivered artifact is outside the new reply");
 				assert.match(rendered.document.body.textContent!, /Continue when ready/);
@@ -345,7 +350,7 @@ for (const value of ["await-input", "complete"] as const) {
 	});
 }
 
-for (const value of ["await-input", "complete"] as const) for (const tool of ["quiz", "ask_user_question"] as const) {
+for (const value of ["continue", "await-input", "complete"] as const) for (const tool of ["quiz", "ask_user_question"] as const) {
 	test(`${value} with only a pending ${tool} cannot expose the empty-reply fallback`, async () => {
 		const fixture = lesson([fauxAssistantMessage([fauxToolCall(tool, tool === "quiz" ? quiz : { question: "Accept this direction?" }, { id: "question" }), outcome(value)], { stopReason: "toolUse" })]);
 		await fixture.session().send({ type: "text", text: "Explain" });
@@ -972,14 +977,14 @@ for (const interruption of ["typing", "typing then clearing", "hide then return"
 	});
 }
 
-for (const value of ["await-input", "complete"] as const) test(`double-empty ${value} recovery is bounded across tool loops and reload remains manual`, async () => {
+for (const value of ["continue", "await-input", "complete"] as const) test(`double-empty ${value} recovery is bounded across tool loops and reload remains manual`, async () => {
 	const file = path.join(scratch, "recovery-trace.txt");
 	writeFileSync(file, "Technical trace, not teaching.");
 	const fixture = lesson([
 		fauxAssistantMessage([fauxToolCall("read", { path: file })], { stopReason: "toolUse" }),
-		fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxThinking("Internal reasoning is not learner material."), outcome(value)], { stopReason: "toolUse" }),
 		fauxAssistantMessage([fauxToolCall("read", { path: file })], { stopReason: "toolUse" }),
-		fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
+		fauxAssistantMessage([fauxThinking("Still only internal reasoning."), outcome(value)], { stopReason: "toolUse" }),
 	]);
 	await fixture.session().send({ type: "text", text: "Explain" });
 	assert.equal(fixture.requests(), 4, "one recovery budget for the application request, not each model step");
@@ -994,11 +999,11 @@ for (const value of ["await-input", "complete"] as const) test(`double-empty ${v
 	}
 });
 
-test("automatic countdown is not recovery authority, explicit fallback Continue is", async t => {
+for (const value of ["continue", "await-input"] as const) test(`automatic countdown with empty ${value} is not recovery authority, explicit fallback Continue is`, async t => {
 	const fixture = lesson([
 		fauxAssistantMessage([fauxText("Read the teaching."), outcome("continue")], { stopReason: "toolUse" }),
-		fauxAssistantMessage([outcome("await-input")], { stopReason: "toolUse" }),
-		fauxAssistantMessage([outcome("complete")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
+		fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
 		fauxAssistantMessage([fauxText("Teaching after deliberate Continue."), outcome("complete")], { stopReason: "toolUse" }),
 	]);
 	const rendered = await mount(fixture);
@@ -1013,7 +1018,9 @@ test("automatic countdown is not recovery authority, explicit fallback Continue 
 		assert.ok(countdown.querySelector('svg[aria-hidden="true"].lucide-info'), "countdown shares the decorative info icon");
 		await act(async () => { t.mock.timers.tick(15_000); });
 		await until(() => rendered.document.body.textContent!.includes("Continue when ready"), "automatic empty response falls back");
-		assert.equal(fixture.requests(), 2, "no correction after automatic continuation");
+		assert.doesNotMatch(rendered.document.body.textContent!, /Continuing in/);
+		await act(async () => { t.mock.timers.tick(60_000); });
+		assert.equal(fixture.requests(), 2, "no correction or further countdown after automatic continuation");
 		assert.deepEqual(fixture.submissions[1], { type: "learn-continue", responseId: (fixture.submissions[1] as { responseId: string }).responseId, automatic: true });
 		const automaticMarker = chatStore.getChat(fixture.chat.id)!.messages.find(message => message.role === "custom" && message.customType === "learn-continue");
 		assert.equal((automaticMarker as { details: { automatic?: true } }).details.automatic, true, "saved provenance survives projection");
@@ -1043,10 +1050,10 @@ for (const failure of ["error", "aborted"] as const) test(`foreground ${failure}
 	finally { await rendered.close(); }
 });
 
-test("owed answer restore can stop empty but cannot gain foreground recovery authority", async () => {
+for (const value of ["continue", "await-input"] as const) test(`owed answer restore can stop at empty ${value} but cannot gain foreground recovery authority`, async () => {
 	const fixture = lesson([
 		fauxAssistantMessage([fauxToolCall("quiz", quiz, { id: "question" })], { stopReason: "toolUse" }),
-		fauxAssistantMessage([outcome("await-input")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
 	]);
 	await fixture.session().send({ type: "text", text: "Explain" });
 	const { newAnswerResult } = await import("../src/core/native-messages.ts");
@@ -1099,12 +1106,12 @@ for (const declaration of ["missing", "invalid"] as const) test(`empty ${declara
 	finally { await rendered.close(); }
 });
 
-test("a newly admitted background wake has no empty terminal recovery authority", async () => {
+for (const value of ["continue", "complete"] as const) test(`a newly admitted background wake has no empty ${value} recovery authority`, async () => {
 	const { handleChatInput } = await import("../src/server/chat-handler.ts");
 	const { buildAbortSteer } = await import("../src/core/contracts/jobs.ts");
 	const fixture = lesson([
 		fauxAssistantMessage([fauxText("Earlier teaching."), outcome("await-input")], { stopReason: "toolUse" }),
-		fauxAssistantMessage([outcome("complete")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
 	]);
 	await fixture.session().send({ type: "text", text: "Explain" });
 	const ack = await handleChatInput(fixture.chat.id, { type: "steers", steers: [buildAbortSteer({ id: "background", kind: "visual", toolCallId: "background-call" })] }, opts => {
@@ -1119,10 +1126,10 @@ test("a newly admitted background wake has no empty terminal recovery authority"
 	finally { await rendered.close(); }
 });
 
-test("reading time starts at the recovered response boundary and Paused shares the info treatment", async t => {
+for (const value of ["continue", "await-input"] as const) test(`reading time starts after recovering empty ${value} and Paused shares the info treatment`, async t => {
 	const corrective = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>();
 	const fixture = lesson([
-		fauxAssistantMessage([outcome("await-input")], { stopReason: "toolUse" }),
+		fauxAssistantMessage([outcome(value)], { stopReason: "toolUse" }),
 		async () => corrective.promise,
 		fauxAssistantMessage([fauxText("The deliberate next teaching step."), outcome("complete")], { stopReason: "toolUse" }),
 	]);
