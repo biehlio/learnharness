@@ -170,11 +170,9 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 			assert.equal(url, "/api/settings/dictation");
 			assert.equal(init?.method, "PUT");
 			if (state.nextWrite) { const response = state.nextWrite; state.nextWrite = undefined; return response; }
-			state.record = { ...state.record, dictation: (() => {
-				const patch = JSON.parse(init.body as string);
-				const merged = { ...resolveDictationRouting(state.record.dictation).preferences, ...patch };
-				return patch.engine ? dictationEngineChoice(merged, patch.engine) : merged;
-			})() };
+			const patch = JSON.parse(init.body as string);
+			const merged = { ...resolveDictationRouting(state.record.dictation).preferences, ...patch };
+			state.record = { ...state.record, dictation: patch.engine ? dictationEngineChoice(merged, patch.engine) : merged };
 			return Response.json({ settings: state.record });
 		},
 	})) {

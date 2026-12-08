@@ -38,6 +38,8 @@ test("two independent windows save only requested preferences without reverting 
 		const a = createDictationLanguageStore(request);
 		const b = createDictationLanguageStore(request);
 		await a.load(); await b.load();
+		// A newer client can update fields neither window knows how to edit.
+		assert.equal((await request("/api/settings/dictation", { method: "PUT", body: JSON.stringify({ futureSetup: { keep: true, revision: 2 } }) })).status, 200);
 		assert.equal(await b.saveEngine("elevenlabs"), true);
 		assert.equal(await b.saveElevenLabsLanguage("jpn"), true);
 		assert.equal(await b.saveBatchLanguage("groq", "pl"), true);
@@ -60,7 +62,7 @@ test("two independent windows save only requested preferences without reverting 
 		assert.equal(prefs.openaiLanguage, edit === "batchLanguage" ? "es" : "multi", edit);
 		if (edit === "model") assert.equal(prefs.groqModel, "whisper-large-v3");
 		if (edit === "endpoint") { assert.equal(prefs.customBaseUrl, "http://localhost:8001/v1"); assert.equal(prefs.customModel, "my-model"); }
-		assert.deepEqual((prefs as Record<string, unknown>).futureSetup, { keep: true });
+		assert.deepEqual((prefs as Record<string, unknown>).futureSetup, { keep: true, revision: 2 });
 	}
 });
 
