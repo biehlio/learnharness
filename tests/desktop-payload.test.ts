@@ -16,6 +16,7 @@ const SHERPA_PLATFORM = `sherpa-onnx-${process.platform === "win32" ? "win" : pr
 const SHERPA_LIBS = process.platform === "win32"
 	? ["onnxruntime_providers_shared.dll", "onnxruntime.dll", "sherpa-onnx-c-api.dll", "sherpa-onnx-cxx-api.dll"]
 	: ["libonnxruntime", "libsherpa-onnx-c-api", "libsherpa-onnx-cxx-api"].map((name) => `${name}.${process.platform === "darwin" ? "dylib" : "so"}`);
+const NATIVE_NOTICES = ["parakeet-model.md", "sherpa-onnx.txt", "onnxruntime.txt", "onnxruntime-third-party.txt"];
 const AUTHORING_DOCS = [
 	"plugin-authoring.md", "plugin-architecture.md", "plugin-question-contract.md",
 	"plugin-problem-contract.md", "plugin-session-extension-contract.md", "plugin-tree-contract.md",
@@ -35,6 +36,7 @@ function withPayload(test: (fixture: {
 	};
 	try {
 		seedAuthoringReferenceFixture(root);
+		for (const name of NATIVE_NOTICES) write(name.endsWith(".md") ? `docs/${name}` : `docs/licenses/${name}`, `native-notice-${name}`);
 		write(path.join("scripts", "build-server.mjs"), source);
 		write("scripts/build-plugin-authoring.mjs", fs.readFileSync(new URL("../scripts/build-plugin-authoring.mjs", import.meta.url), "utf8"));
 		write("scripts/install-plugin-local.mjs", fs.readFileSync(new URL("../scripts/install-plugin-local.mjs", import.meta.url), "utf8"));
@@ -96,6 +98,12 @@ function linkExternal(root: string, write: (relative: string, content?: string) 
 }
 
 describe("desktop standalone payload", () => {
+	it("preserves native runtime notices and model attribution in a source-free standalone payload", () => {
+		withPayload(({ root, run }) => {
+			assert.equal(run().status, 0);
+			for (const name of NATIVE_NOTICES) assert.equal(fs.readFileSync(path.join(root, STANDALONE, "licenses", name), "utf8"), `native-notice-${name}`);
+		});
+	});
 	it("refuses missing native dictation worker, addon or runtime library", () => {
 		for (const asset of ["src/server/local-stt/worker.cjs", `node_modules/${SHERPA_PLATFORM}/sherpa-onnx.node`, `node_modules/${SHERPA_PLATFORM}/${SHERPA_LIBS[0]}`]) {
 			withPayload(({ root, run }) => {

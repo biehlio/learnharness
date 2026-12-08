@@ -150,6 +150,11 @@ for (const asset of [
 	}
 }
 
+// Source-free server deployments need the same notices as desktop resources.
+for (const name of ["parakeet-model.md", "sherpa-onnx.txt", "onnxruntime.txt", "onnxruntime-third-party.txt"]) {
+	copyTree(path.join(ROOT, "docs", ...(name.endsWith(".md") ? [name] : ["licenses", name])), path.join(STANDALONE, "licenses", name));
+}
+
 // The native dictation worker is outside Next's module graph. The pinned
 // addon expects its platform package as a sibling; check the actual closure
 // (including the shared libraries) rather than merely the .node entrypoint.

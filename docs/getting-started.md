@@ -78,3 +78,7 @@ API-key files sit beside `data`, not inside it. They are plaintext with restrict
 Click the context/cost row beneath the composer for Session stats. Dollar figures estimate known API costs; subscription, CLI, and custom-endpoint usage are not treated as free. See [context, caching, and costs](compaction-accounting.md) for the details.
 
 Packaged apps support updates under **Settings → General**. Development builds do not run the updater. Report problems through [GitHub Issues](https://github.com/amosblomqvist/learnharness/issues), with reproduction steps and the app/OS version rather than private learning records or keys.
+
+### Managed host dictation
+
+Select **Parakeet** in Settings → Providers → Dictation, then explicitly **Download** its approximately 670 MB model. Settings shows progress and offers **Cancel** or **Remove**; no model weights are bundled or fetched automatically. Audio is processed on the machine hosting LearnHarness, not necessarily your browser device. Parakeet detects its [25 supported languages automatically](parakeet-model.md). Its runtime and notices are included in the desktop app. Missing setup or transcription failure never switches to another engine.

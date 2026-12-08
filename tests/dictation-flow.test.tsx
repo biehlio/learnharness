@@ -1366,3 +1366,20 @@ test("OpenAI missing credentials block the microphone without minting another en
  await act(async () => { f.dictation.toggle(); });
  assert.equal(f.state.captures, 0); assert.match(f.dictation.error!, /OpenAI key/); assert.deepEqual(f.state.tokenUrls, []);
 });
+
+test("Parakeet missing model blocks capture; failed retry does not acknowledge a captured native failure", async () => {
+ const f = await fixture("pl", undefined, "parakeet"); await f.mount();
+ f.state.parakeetReady = false;
+ await act(async () => { f.dictation.toggle(); });
+ assert.equal(f.state.captures, 0); assert.match(f.dictation.error!, /Download.*Parakeet/);
+ f.state.parakeetReady = true;
+ await act(async () => { f.dictation.toggle(); }); Worklet.all.at(-1)!.samples(new Float32Array([0, 0]));
+ f.state.nextTranscription = Promise.resolve(Response.json({ message: "Native worker stopped" }, { status: 502 }));
+ await act(async () => { f.dictation.stop(); });
+ await assert.rejects(f.dictation.finish(), /Native worker/);
+ assert.deepEqual(f.state.appends, ["typed draft"]);
+ f.state.parakeetReady = false;
+ await act(async () => { f.dictation.toggle(); });
+ await assert.rejects(f.dictation.finish(), /Native worker|Download/);
+ assert.deepEqual(f.state.appends, ["typed draft"]);
+});

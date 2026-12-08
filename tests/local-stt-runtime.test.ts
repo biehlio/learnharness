@@ -145,3 +145,25 @@ test("invalid audio never spawns and silence succeeds through real child without
 	try { assert.equal(await real.transcribe("not-a-model", new Uint8Array(32_000), signal()), ""); }
 	finally { await real.stop(); }
 });
+
+test("crash rejects active inference and close is required before admitting a new worker", async () => {
+ const { transcriber, children, child, clip } = fixture();
+ const first = transcriber.transcribe("model", clip, signal());
+ child(0).emit("exit", 1, null); await assert.rejects(first, /stopped unexpectedly/);
+ const next = transcriber.transcribe("model", clip, signal()); assert.equal(children.length, 1);
+ child(0).emit("close", 1, null); await delay(0);
+ child(1).answer("recovered"); assert.equal(await next, "recovered");
+ const stop = transcriber.stop(); child(1).close(); await stop;
+});
+
+test("failed shutdown times out without spawning over an unconfirmed live child", async () => {
+ const { transcriber, children, child, clip } = fixture({ stopTimeoutMs: 5 });
+ const hold = setTimeout(() => {}, 1_000);
+ try {
+  const first = transcriber.transcribe("model", clip, signal()); child(0).answer("done"); await first;
+  await assert.rejects(transcriber.stop(), /timeout|timed out/i);
+  const abort = new AbortController(); const pending = transcriber.transcribe("model", clip, abort.signal);
+  assert.equal(children.length, 1); abort.abort(); await assert.rejects(pending);
+  child(0).close(); await transcriber.stop();
+ } finally { clearTimeout(hold); }
+});

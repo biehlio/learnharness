@@ -1,6 +1,5 @@
 "use client";
 
-import { ParakeetDictationSettings } from "./parakeet-dictation-settings";
 /**
  * The Keys section (wave-5 polish, 2026-09-21 — owner design): a MINIMAL
  * key-value table. Provider left, masked key right, no description hints
@@ -25,6 +24,7 @@ import { ParakeetDictationSettings } from "./parakeet-dictation-settings";
  * effect immediately. Plaintext never returns from the store.
  */
 
+import { ParakeetDictationSettings } from "./parakeet-dictation-settings";
 import { useEffect, useRef, useState } from "react";
 import {
 	AUTH_KEYS,

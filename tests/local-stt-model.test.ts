@@ -82,3 +82,14 @@ test("pinned real model has fixed four artifacts", () => {
 	assert.deepEqual(PARAKEET_V3.files.map((file) => file.name), ["tokens.txt", "decoder.int8.onnx", "joiner.int8.onnx", "encoder.int8.onnx"]);
 	for (const file of PARAKEET_V3.files) assert.match(file.sha256, /^[0-9a-f]{64}$/);
 });
+
+test("incomplete and truncated installations are missing, and interrupted partial directories are never ready", async t => {
+ const { model, dir } = fixture(t, async () => new Response(text));
+ fs.mkdirSync(`${dir}.partial`, { recursive: true }); fs.writeFileSync(path.join(`${dir}.partial`, "tokens.txt"), text);
+ assert.equal(model.status().state, "missing"); assert.equal(model.directory(), null);
+ await model.download(); assert.equal(model.status().state, "ready");
+ fs.writeFileSync(path.join(dir, "tokens.txt"), "a"); assert.equal(model.status().state, "missing"); assert.equal(model.directory(), null);
+ await model.download(); assert.equal(model.status().state, "ready");
+ fs.unlinkSync(path.join(dir, "tokens.txt")); assert.equal(model.status().state, "missing");
+ await model.remove(); assert.equal(fs.existsSync(`${dir}.partial`), false);
+});
