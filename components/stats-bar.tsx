@@ -86,6 +86,23 @@ export function StatsBar({
 	// stats round 1): close on any pointerdown outside the bar or on Escape.
 	const barRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
+	const attachPanel = useCallback((element: HTMLDivElement | null) => {
+		panelRef.current = element;
+		if (!element || typeof ResizeObserver === "undefined") return;
+		const measure = () => {
+			const style = getComputedStyle(element);
+			const borders = Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.borderRightWidth);
+			const scrollbar = Math.max(0, element.offsetWidth - element.clientWidth - borders);
+			// The panel's p-3 inset is symmetric. Keep classic scrollbars inside
+			// that inset; overlay scrollbars consume no layout width.
+			const padding = `${Math.max(0, Number.parseFloat(style.paddingLeft) - scrollbar)}px`;
+			if (element.style.paddingRight !== padding) element.style.paddingRight = padding;
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => { observer.disconnect(); panelRef.current = null; };
+	}, []);
 	const controller = useInteractionLayers();
 	const popupLayer = usePopoverDismiss(barRef, open && !!(chatId || turns.length), () => setOpen(false), { layerRootRef: panelRef, insideRef: panelRef });
 	const anchorName = `--lh-stats-${popupLayer.id.replace(/[^a-zA-Z0-9-]/g, "")}`;
@@ -144,7 +161,7 @@ export function StatsBar({
 			</button>
 				{portal && createPortal(
 					<div
-						ref={panelRef}
+						ref={attachPanel}
 						data-testid="stats-detail"
 						style={{ positionAnchor: anchorName, zIndex: INTERACTION_LAYER_Z_BASE + popupLayer.order }}
 						className="lh-stats-detail mb-1.5 rounded-xl border bg-card p-3 text-xs text-muted-foreground shadow-xl"

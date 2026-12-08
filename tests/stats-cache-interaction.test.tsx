@@ -119,3 +119,59 @@ test("cache hit rate appears only inside expanded session stats, follows the ses
 		await act(async () => root.unmount()); host.remove(); globalThis.fetch = originalFetch;
 	}
 });
+
+test("stats panel keeps scrollbar space inside its padding as overflow changes, excluding borders", async (t) => {
+	const catalog: ModelCatalogResponse = { models: [], providers: [], defaults: null,
+		slots: { strong: null, cheap: null, vision: null }, rolePins: {} as ModelCatalogResponse["rolePins"] };
+	t.mock.method(globalThis, "fetch", async (input: Parameters<typeof fetch>[0]) => {
+		if (input === "/api/models") return Response.json(catalog);
+		if (input === "/api/settings") return Response.json({ settings: { models: {} } });
+		if (input === "/api/chats/fixture") return Response.json({ settings: {} });
+		throw new Error(`unexpected fixture request ${String(input)}`);
+	});
+	// Linkedom has no layout engine. Supply only browser-boundary geometry:
+	// a 288px panel with 1px borders and initially an 8px classic scrollbar.
+	let clientWidth = 278;
+	const observers = new Set<() => void>();
+	const prototype = dom.window.HTMLElement.prototype;
+	const saved = ["offsetWidth", "clientWidth"].map(name => [name, Object.getOwnPropertyDescriptor(prototype, name)] as const);
+	const globals = ["ResizeObserver", "getComputedStyle"].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+	Object.defineProperties(prototype, {
+		offsetWidth: { configurable: true, get: () => 288 },
+		clientWidth: { configurable: true, get: () => clientWidth },
+	});
+	Object.assign(globalThis, {
+		getComputedStyle: () => ({ borderLeftWidth: "1px", borderRightWidth: "1px", paddingLeft: "12px" }),
+		ResizeObserver: class {
+			constructor(private callback: () => void) {}
+			observe() { observers.add(this.callback); }
+			disconnect() { observers.delete(this.callback); }
+		},
+	});
+	const host = document.createElement("div"); document.body.append(host);
+	const root = createRoot(host);
+	try {
+		await act(async () => root.render(<InteractionLayersProvider><SessionStatsFixture turns={[]} view={false} /></InteractionLayersProvider>));
+		await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="stats-summary"]')!.click());
+		const panel = host.querySelector<HTMLElement>('[data-testid="stats-detail"]')!;
+		assert.equal(panel.style.paddingRight, "4px", "8px scrollbar occupies the existing 12px inset; borders are not scrollbar space");
+		clientWidth = 286;
+		await act(async () => { for (const notify of observers) notify(); });
+		assert.equal(panel.style.paddingRight, "12px", "overlay scrollbars or absent overflow consume no inset");
+		clientWidth = 271;
+		await act(async () => { for (const notify of observers) notify(); });
+		assert.equal(panel.style.paddingRight, "0px", "a scrollbar wider than the inset never creates negative padding");
+		await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="stats-summary"]')!.click());
+		assert.equal(observers.size, 0, "closing the portal releases geometry observers");
+	} finally {
+		await act(async () => root.unmount()); host.remove();
+		for (const [name, descriptor] of saved) {
+			if (descriptor) Object.defineProperty(prototype, name, descriptor);
+			else Reflect.deleteProperty(prototype, name);
+		}
+		for (const [name, descriptor] of globals) {
+			if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+			else Reflect.deleteProperty(globalThis, name);
+		}
+	}
+});
