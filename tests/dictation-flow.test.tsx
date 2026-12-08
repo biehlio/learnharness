@@ -109,6 +109,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		record: { version: 1, dictation: { language, engine: provider, elevenlabsLanguage: "auto", openaiLanguage: "multi", groqLanguage: "multi", customLanguage: "multi" } } as UserSettings,
 		nextRead: delayedRead,
 		nextTranscription: undefined as Promise<Response> | undefined,
+		openaiKeyPresent: true,
 		uploads: [] as { pcm: Uint8Array; config: DictationRunConfig; signal: AbortSignal }[],
 		nextWrite: undefined as Promise<Response> | undefined,
 		nextMic: undefined as Promise<{ getTracks: () => { stop: () => void }[] }> | undefined,
@@ -142,7 +143,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string, init?: RequestInit) => {
-			if (url === "/api/keys") return Response.json({ keys: [{ id: "OPENAI_API_KEY", present: true }] });
+			if (url === "/api/keys") return Response.json({ keys: [{ id: "OPENAI_API_KEY", present: state.openaiKeyPresent }] });
             if (url.startsWith("/api/stt/transcribe/")) {
                 state.uploads.push({ pcm: init!.body as Uint8Array, config: JSON.parse(decodeURIComponent((init!.headers as Record<string, string>)["x-dictation-config"]!)), signal: init!.signal! });
                 return state.nextTranscription ?? Response.json({ text: "OpenAI transcript" });
@@ -1353,4 +1354,11 @@ test("an external engine change needs fresh confirmation without a notification,
  assert.equal(f.state.uploads[0]!.config.engine, "openai"); assert.equal(f.state.uploads[0]!.config.language, "fr");
  f.state.readFails = true; const captures = f.state.captures;
  await act(async () => { f.dictation.toggle(); }); assert.equal(f.state.captures, captures); assert.match(f.dictation.error!, /Could not load/);
+});
+
+test("OpenAI missing credentials block the microphone without minting another engine’s token", async () => {
+ const f = await fixture("pl", undefined, "openai"); await f.mount();
+ f.state.openaiKeyPresent = false; f.state.tokenUrls = [];
+ await act(async () => { f.dictation.toggle(); });
+ assert.equal(f.state.captures, 0); assert.match(f.dictation.error!, /OpenAI key/); assert.deepEqual(f.state.tokenUrls, []);
 });

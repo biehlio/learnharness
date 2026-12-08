@@ -218,7 +218,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 	const primary = destination === "primary";
 	const owner = useRef(Symbol("dictation")).current;
 	const { getConfiguration, engine } = useDictationLanguage();
-	const providerRef = useRef<DictationEngineId>("deepgram");
+	const providerRef = useRef<DictationEngineId | null>(null);
 	const [phase, setPhaseState] = useState<DictationPhase>("idle");
 	const phaseRef = useRef<DictationPhase>("idle");
 	const setPhase = useCallback((next: DictationPhase) => {
@@ -317,7 +317,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 				else if (failed) waiter.reject(failed.error);
 				else waiter.resolve();
 			}
-			if (warmNext) warmDictation(providerRef.current);
+			if (warmNext && providerRef.current) warmDictation(providerRef.current);
 		};
 		if (appended && typeof (appended as PromiseLike<unknown>).then === "function") {
 			appendPendingRef.current = true;
@@ -378,6 +378,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		setPhase("connecting");
 		readyRef.current = false;
 		capturedRef.current = false;
+		providerRef.current = null;
 		finishRequestedRef.current = false;
 		captureFailureRef.current = undefined;
 		const gen = ++genRef.current;
