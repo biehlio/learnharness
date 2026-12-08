@@ -124,6 +124,20 @@ npm run lint           # ESLint, including import restrictions
 npm run build          # Next production build
 ```
 
+On macOS/Linux, `npm test` uses two file workers. It shares one local validation slot with `npm run typecheck` across this repository's Git worktrees. A busy invocation reports the active command, worktree and PID, then waits; ordering is not guaranteed. Ctrl-C cancels only your invocation. A running invocation stops its owned process group before releasing the slot (three seconds for termination, then three seconds after forced termination). If cleanup cannot be confirmed, the lock remains. Direct compiler invocations inside tests remain part of their parent suite, not separate queued checks.
+
+Run focused tests directly, outside the queue:
+
+```sh
+NODE_ENV=test node_modules/.bin/tsx --test tests/local-validation.test.ts
+```
+
+`npm test -- <file>` does not select only that file: the full-suite file list still precedes appended arguments. Use focused runs during development and queued full checks at checkpoints. Direct commands, lint, builds, and other repositories are not coordinated; avoid overlapping expensive work manually. Windows does not use the local slot or worker cap. CI/release quality jobs explicitly set `LH_VALIDATION_MODE=ci` to preserve their uncapped, unqueued runners; do not set it for normal local work.
+
+The lock directory is `learnharness-local-validation.lock` inside `git rev-parse --path-format=absolute --git-common-dir`. Local coordination requires Git and a writable common directory. Its `owner.json` identifies the owner PID, hostname, command and worktree. The lock never expires automatically. After a hard crash, unreadable metadata or uncertain ownership blocks new validation with a recovery message. Inspect the metadata and verify that the previous validation **and all its descendants** have stopped before manually removing that exact lock directory; a dead owner alone does not prove its children stopped. Never remove a live owner's lock.
+
+Initial Node 26.14.0 measurements in this worktree took 10m 58s at one worker, 4m 12s at two workers, and 14s for configured typechecking. These were single sequential samples with cache/order effects, not controlled speedup or aggregate-memory measurements. Both suite samples bypassed npm and consequently failed a test requiring `npm_execpath`; they are workload timings, not passing validation results. Two workers is a provisional responsiveness policy, not a demonstrated resource ceiling.
+
 The suite requires no paid models or real sign-in. Some tests use temporary files, native processes, or local fake endpoints: deterministic does not mean every test is pure or cannot bind a loopback port. Inspect focused-suite setup before running beside a live app.
 
 [Golden fixtures](../tests/fixtures/golden-data/README.md) exercise saved records through production paths. Keep compatibility expectations with intentional format changes; do not hand-edit fixture content to make tests pass. [Standalone skill-reader tests](../tests/skills/README.md) run separately with Python and no app runtime.
