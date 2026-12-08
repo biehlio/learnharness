@@ -66,4 +66,3 @@ export function ParakeetDictationSettings() {
 		{(error || (model?.state === "missing" && model.error)) && <p role="alert" className="text-xs text-destructive">{error || (model?.state === "missing" && model.error)}</p>}
 	</>;
 }
-
