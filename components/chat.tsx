@@ -1156,6 +1156,9 @@ export function Chat({
 	const learnAllowed = kind !== "practice" && status === "ready" && !busy && !compacting && !error && !submissionRunner.occupied && !pluginOwnsDock;
 	const learnResponse = learnResponseState(canonicalMessages);
 	const learnContinue = learnAllowed && learnResponse && (learnResponse.outcome === undefined || learnResponse.outcome === "continue") ? learnResponse : undefined;
+	const showTurnActivity = localStream || turnInFlight || reconciliation === "syncing";
+	const showLearnNotice = !showTurnActivity && !!learnContinue;
+	const learnNoticeLabel = learnContinue?.outcome === "continue" ? "Paused" : "Continue when ready";
 	const pacing = useLearnPacing({ response: learnResponse, allowed: learnAllowed, active: pathname === `/chat/${encodeURIComponent(chatId)}`, error: !!error, finishedResponseId, send: sessionSend });
 	pacingControl.current = pacing;
 	const sendAllowed = !pluginOwnsDock && reconciliation === "ready" && !pending && !activeProblem && !compacting && !submissionRunner.occupied;
@@ -1961,7 +1964,7 @@ export function Chat({
 									<MessageContent className="w-full">
 											{m.parts.map((part, pi) => {
 												if (part.pluginProblem) return <ProblemCard key={pi} part={{ ...part, state: part.state ?? "input-available", toolCallId: part.toolCallId ?? "" }} />;
-												if (part.pluginQuestion) return <PluginQuestionPart key={pi} part={part} chatId={chatId} />;
+												if (part.pluginQuestion) return <PluginQuestionPart key={pi} part={part} chatId={chatId} shownInDock={part.pluginQuestion.status === "posed" && part.pluginQuestion.snapshot.questionId === pendingPlugin?.questionId} />;
 												const streamingMarkdown = part.id !== undefined && part.id === activeMarkdownPartId;
 												// The step boundary where teaching begins (round 8): when
 												// the teach flip happens in a LATER step, its PhaseDivider
@@ -2095,14 +2098,22 @@ export function Chat({
 				    anchored to the dock block's top edge, so it rides every
 				    height morph (typing, a question growing the band, the
 				    fold) and NEVER overlaps the composer. */}
+				{/* Keep announcements mounted and stable while the visual countdown
+				    ticks. Hide only visual text: aria-live="off" alone can announce
+				    updates while a control inside the row has focus. */}
+				<div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+					{showLearnNotice
+						? pacing.seconds !== undefined ? "Continuing in 15s" : learnNoticeLabel
+						: ""}
+				</div>
 				<DockOverlay
-					activityStatus={(localStream || turnInFlight || reconciliation === "syncing") ? (
+					activityStatus={showTurnActivity ? (
 						<PendingTurnIndicator evaluating={evaluating} />
-					) : learnContinue ? (
-						<div role="status" className={cn("flex items-center justify-between gap-3 px-3 py-2 text-sm text-muted-foreground", pacing.seconds === undefined && learnContinue.outcome !== "continue" && "rounded-lg border bg-muted/50")}>
-							<span className={pacing.seconds === undefined && learnContinue.outcome !== "continue" ? "flex items-center gap-2" : undefined}>
-								{pacing.seconds === undefined && learnContinue.outcome !== "continue" && <InfoIcon aria-hidden="true" className="size-4 shrink-0" />}
-								{pacing.seconds !== undefined ? `Continuing in ${pacing.seconds}s` : learnContinue.outcome === "continue" ? "Paused" : "Continue when ready"}
+					) : showLearnNotice ? (
+						<div aria-live="off" className="flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+							<span aria-hidden="true" className="flex items-center gap-2">
+								<InfoIcon aria-hidden="true" className="size-4 shrink-0" />
+								{pacing.seconds !== undefined ? `Continuing in ${pacing.seconds}s` : learnNoticeLabel}
 							</span>
 							<div className="flex gap-2">
 								{pacing.seconds !== undefined && <Button type="button" variant="ghost" onClick={pacing.pause}>Pause</Button>}
@@ -2110,6 +2121,7 @@ export function Chat({
 							</div>
 						</div>
 					) : undefined}
+					statsPortalHostRef={sessionFindScopeRef}
 					viewReader={inputViewReader}
 					viewTargets={surfaceTarget ? { text: textTarget()!, answer: builtinTarget, thinking: thinkingTarget(), pluginQuestion: pluginQuestionTarget(), pluginProblem: pluginProblemTarget() } : undefined}
 					pending={pending}
@@ -2426,7 +2438,7 @@ function TranscriptElementReporter({ onElement }: { onElement: (element: HTMLEle
 /** Host-only composition/test seam; never part of the plugin SDK. */
 export function DockOverlay({
 	activityStatus,
-	viewReader, viewTargets, unavailableOccurrence,
+	viewReader, viewTargets, unavailableOccurrence, statsPortalHostRef,
 	pending,
 	onPrepareBuiltin, onBuiltinPendingInput, onPrepareThinking, pendingThinkingInput, onPreparePluginQuestion, preparing, preparationStatus,
 	pluginQuestion, pluginDraft, pluginAvailable, pluginReady, onPluginMicAvailable, onPluginSend, onPluginDismiss, unreadablePlugin, reconciliation, onRetrySync,
@@ -2461,6 +2473,8 @@ export function DockOverlay({
 	viewReader?: SessionInputViewReader;
 	viewTargets?: SessionViewTargets;
 	unavailableOccurrence?: import("@/src/core").PluginSubmissionOccurrence;
+	/** The local session body, outside the transcript's clipping container. */
+	statsPortalHostRef?: React.RefObject<HTMLElement | null>;
 	pending: ReturnType<typeof pendingQuestionOf>;
 	onPrepareBuiltin: PrepareBuiltinSubmission;
 	onBuiltinPendingInput: (question: QuestionData) => boolean;
@@ -3049,6 +3063,7 @@ export function DockOverlay({
 					    flush to the screen bottom — static height, outside the
 					    morphing shell so it never joins a height animation. */}
 					<StatsBar
+						portalHostRef={statsPortalHostRef}
 						turns={turns}
 						contextTokens={contextTokens}
 						cliContextWindow={cliContextWindow}
