@@ -109,6 +109,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		record: { version: 1, dictation: { language, engine: provider, elevenlabsLanguage: "auto", openaiLanguage: "multi", groqLanguage: "multi", customLanguage: "multi", customBaseUrl: "http://localhost:8000/v1", customModel: "my-model" } } as UserSettings,
 		nextRead: delayedRead,
 		nextTranscription: undefined as Promise<Response> | undefined,
+		nextDelivery: undefined as Promise<void> | undefined,
 		openaiKeyPresent: true,
 		groqKeyPresent: true,
 		uploads: [] as { pcm: Uint8Array; config: DictationRunConfig; signal: AbortSignal }[],
@@ -194,7 +195,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		if (control === "draft") return <DraftShell busy={false} text={value} onChange={change} onSend={send} />;
 		if (control === "plugin") return <PluginStandardComposer composer={{ value, onChange: change, onSend: send }}
 			model={{ value: undefined, onChange: () => {} }} thinking={{ model: undefined, value: "off", onChange: () => {} }}
-			dictation={{ onTranscript: (text) => change([state.appends.join(" "), text].filter(Boolean).join(" ")) }} onError={() => {}} />;
+			dictation={{ onTranscript: async (text) => { change([state.appends.join(" "), text].filter(Boolean).join(" ")); if (state.nextDelivery) await state.nextDelivery; } }} onError={() => {}} />;
 		return control === "side" ? <SideThreadBody state={{ threadId: "test", segmentId: "test", messages: [], answering: false, streamText: "", mode: "panel", anchor: { kind: "composer" } }}
 			draft={state.appends.join(" ")} readDraft={() => state.appends.join(" ")}
 			dictation={{ ...latest, blocked: false, error: latest.errorFor("side:test"),
@@ -1295,8 +1296,9 @@ for (const provider of ["deepgram", "elevenlabs"] as const) for (const processed
 	assert.deepEqual(f.state.appends, []); assert.equal(f.state.stops, 1);
 });
 
-for (const control of ["side", "draft", "plugin", "question"] as const) test(`OpenAI ${control} actual Send waits for batch completion, blocks active and idle failures, and Dismiss retains the draft`, async () => {
- const f = await fixture("pl", undefined, "openai", control); await f.mount();
+for (const engine of ["openai", "groq", "custom"] as const) {
+for (const control of ["side", "draft", "plugin", "question"] as const) test(`${engine} ${control} actual Send waits for batch completion, blocks active and idle failures, and Dismiss retains the draft`, async () => {
+ const f = await fixture("pl", undefined, engine, control); await f.mount();
  if (control === "question") await act(async () => { document.querySelector<HTMLButtonElement>('[role="radio"]')!.click(); });
  const toggle = () => document.querySelector<HTMLButtonElement>(control === "side" ? '[data-testid="side-dictation-toggle"]' : '[data-testid="dictation-toggle"]')!;
  const submit = async () => { await act(async () => { const button = document.querySelector<HTMLButtonElement>(control === "side" ? '[aria-label="Send side question"]' : control === "question" ? '[data-testid="question-dock"] button[type="submit"]' : '[aria-label="Send"]')!; assert.ok(button); if (button.type === "submit") button.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); else button.click(); }); };
@@ -1306,15 +1308,15 @@ for (const control of ["side", "draft", "plugin", "question"] as const) test(`Op
  Worklet.all.at(-1)!.samples(new Float32Array([-1, 0, 1]));
  await submit(); assert.deepEqual(f.state.sent, []);
  assert.deepEqual([...f.state.uploads[0]!.pcm], [0, 128, 0, 0, 255, 127]);
- assert.equal(f.state.uploads[0]!.config.engine, "openai");
- await act(async () => { response.resolve(Response.json({ message: "OpenAI API quota exhausted (429)." }, { status: 502 })); });
+ assert.equal(f.state.uploads[0]!.config.engine, engine);
+ await act(async () => { response.resolve(Response.json({ message: `${engine} transcription failed (502).` }, { status: 502 })); });
  await submit(); assert.deepEqual(f.state.sent, []);
  const dismiss = [...document.querySelectorAll("button")].find(button => button.textContent === "Dismiss error"); assert.ok(dismiss);
  await act(async () => { dismiss.click(); }); await submit(); assert.equal(f.state.sent.length, 1);
 });
 
-test("OpenAI success uploads exact PCM with fixed config, waits through async transcript delivery, and appends once", async () => {
- const f = await fixture("pl", undefined, "openai"); await f.mount();
+test(`${engine} success uploads exact PCM with fixed config, waits through async transcript delivery, and appends once`, async () => {
+ const f = await fixture("pl", undefined, engine); await f.mount();
  const delivered = deferred<void>(); const appended: string[] = [];
  await act(async () => { f.dictation.toggleFor({ id: "plugin:async", append: async text => { appended.push(text); await delivered.promise; } }); });
  Worklet.all[0]!.audio(new Int16Array([99, -1, 0, 32767, 99]).subarray(1, 4));
@@ -1322,7 +1324,7 @@ test("OpenAI success uploads exact PCM with fixed config, waits through async tr
  f.state.record.dictation = { engine: "deepgram", language: "fr" };
  let finished = false; let finish!: Promise<void>;
  await act(async () => { finish = f.dictation.finishFor("plugin:async").then(() => { finished = true; }); });
- assert.equal(f.state.uploads[0]!.config.engine, "openai"); assert.equal(f.state.uploads[0]!.config.language, "multi");
+ assert.equal(f.state.uploads[0]!.config.engine, engine); assert.equal(f.state.uploads[0]!.config.language, "multi");
  assert.deepEqual([...f.state.uploads[0]!.pcm], [255, 255, 0, 0, 255, 127]);
  await act(async () => { response.resolve(Response.json({ text: "batch final words" })); });
  assert.deepEqual(appended, ["batch final words"]); assert.equal(finished, false); assert.equal(f.state.active, true);
@@ -1330,16 +1332,16 @@ test("OpenAI success uploads exact PCM with fixed config, waits through async tr
  assert.equal(f.state.uploads.length, 1);
 });
 
-test("OpenAI cancellation aborts upload and prevents late transcript delivery", async () => {
- const f = await fixture("pl", undefined, "openai"); await f.mount(); await act(async () => { f.dictation.toggle(); });
+test(`${engine} cancellation aborts upload and prevents late transcript delivery`, async () => {
+ const f = await fixture("pl", undefined, engine); await f.mount(); await act(async () => { f.dictation.toggle(); });
  Worklet.all[0]!.audio(new Int16Array([1, 2])); const response = deferred<Response>(); f.state.nextTranscription = response.promise;
  await act(async () => { f.dictation.stop(); }); assert.equal(f.state.uploads.length, 1);
  await act(async () => { f.dictation.cancel(); response.resolve(Response.json({ text: "must not append" })); });
  assert.equal(f.state.uploads[0]!.signal.aborted, true); assert.deepEqual(f.state.appends, ["typed draft"]); assert.equal(f.state.active, false);
 });
 
-test("OpenAI reaches the ten-minute PCM cap, drains capture, transcribes once and locks preferences through delivery", async () => {
- const f = await fixture("pl", undefined, "openai"); await f.mount(); await act(async () => { f.dictation.toggle(); });
+test(`${engine} reaches the ten-minute PCM cap, drains capture, transcribes once and locks preferences through delivery`, async () => {
+ const f = await fixture("pl", undefined, engine); await f.mount(); await act(async () => { f.dictation.toggle(); });
  const response = deferred<Response>(); f.state.nextTranscription = response.promise;
  await act(async () => { Worklet.all[0]!.audio(new Int16Array(10 * 60 * 16000 + 10).fill(1)); });
  assert.equal(f.state.uploads.length, 1); assert.equal(f.state.uploads[0]!.pcm.byteLength, 19_200_000);
@@ -1347,6 +1349,7 @@ test("OpenAI reaches the ten-minute PCM cap, drains capture, transcribes once an
  await act(async () => { response.resolve(Response.json({ text: "bounded recording" })); });
  assert.deepEqual(f.state.appends, ["typed draft", "bounded recording"]); assert.equal(f.state.active, false);
 });
+}
 test("an external engine change needs fresh confirmation without a notification, and a fresh failure never opens the mic", async () => {
  const f = await fixture(); await f.mount();
  f.state.record.dictation = { engine: "openai", openaiLanguage: "fr" };
@@ -1364,8 +1367,9 @@ test("OpenAI missing credentials block the microphone without minting another en
  assert.equal(f.state.captures, 0); assert.match(f.dictation.error!, /OpenAI key/); assert.deepEqual(f.state.tokenUrls, []);
 });
 
-for (const engine of ["groq", "custom"] as const) test(`${engine} actual draft Send records, uploads fixed configuration, appends once and sends final words`, async () => {
- const f = await fixture("pl", undefined, engine, "draft");
+for (const engine of ["groq", "custom"] as const) for (const control of ["draft", "plugin"] as const) test(`${engine} actual ${control} Send records, uploads fixed configuration, appends once and sends final words`, async () => {
+ const f = await fixture("pl", undefined, engine, control);
+ const delivery = deferred<void>(); if (control === "plugin") f.state.nextDelivery = delivery.promise;
  f.state.record.dictation = { ...f.state.record.dictation, groqModel: "whisper-large-v3", groqLanguage: "fr", customBaseUrl: "http://localhost:8000/v1", customModel: "my-model", customLanguage: "pl" };
  await f.mount();
  const response = deferred<Response>(); f.state.nextTranscription = response.promise;
@@ -1378,6 +1382,32 @@ for (const engine of ["groq", "custom"] as const) test(`${engine} actual draft S
  assert.equal(f.state.uploads[0]!.config.engine, engine); assert.equal(f.state.uploads[0]!.config.language, engine === "groq" ? "fr" : "pl");
  assert.equal(f.state.uploads[0]!.config.groqModel, "whisper-large-v3"); assert.equal(f.state.uploads[0]!.config.customModel, "my-model");
  await act(async () => { response.resolve(Response.json({ text: "final words" })); });
+ if (control === "plugin") { assert.deepEqual(f.state.sent, []); assert.equal(f.state.active, true); await act(async () => delivery.resolve()); }
  assert.deepEqual(f.state.sent, ["typed draft final words"]); assert.equal(f.state.uploads.length, 1);
  assert.deepEqual(f.state.tokenUrls, []); assert.equal(f.state.active, false);
+});
+
+for (const engine of ["groq", "custom"] as const) test(`${engine} retry cancellation/failure and settings navigation preserve destination failures; successful recording clears only its own`, async () => {
+ const f = await fixture("pl", undefined, engine); await f.mount();
+ const recordFailure = async (id: string) => {
+  await act(async () => { f.dictation.toggleFor({ id, append: text => { f.state.appends.push(text); } }); });
+  Worklet.all.at(-1)!.audio(new Int16Array([1]));
+  f.state.nextTranscription = Promise.resolve(Response.json({ message: `${engine} failed` }, { status: 502 }));
+  await act(async () => { f.dictation.stop(); });
+  await assert.rejects(f.dictation.finishFor(id), /failed/);
+ };
+ await recordFailure("side:first"); await recordFailure("side:other");
+ await act(async () => { f.dictation.toggleFor({ id: "side:first", append: () => {} }); f.dictation.cancel(); });
+ await assert.rejects(f.dictation.finishFor("side:first"), /failed/);
+ f.state.readFails = true;
+ await act(async () => { f.dictation.toggleFor({ id: "side:first", append: () => {} }); });
+ await assert.rejects(f.dictation.finishFor("side:first"), /failed/);
+ f.state.readFails = false; await act(async () => { notifySettingsSaved("dictation"); });
+ await assert.rejects(f.dictation.finishFor("side:first"), /failed/);
+ f.state.nextTranscription = Promise.resolve(Response.json({ text: "recovered words" }));
+ await act(async () => { f.dictation.toggleFor({ id: "side:first", append: text => { f.state.appends.push(text); } }); });
+ Worklet.all.at(-1)!.audio(new Int16Array([2]));
+ await act(async () => { await f.dictation.finishFor("side:first"); });
+ assert.equal(f.dictation.errorFor("side:first"), null); assert.equal(f.state.appends.at(-1), "recovered words");
+ await assert.rejects(f.dictation.finishFor("side:other"), /failed/);
 });

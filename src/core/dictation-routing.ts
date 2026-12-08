@@ -1,5 +1,5 @@
 import { batchDictationLanguageHint, isDictationEngineId, isDictationLanguage, isDictationProvider, isElevenLabsDictationLanguage, isGroqDictationModel, type DictationEngineId, type GroqDictationModel, type DictationLanguage, type ElevenLabsDictationLanguage } from "./dictation.ts";
-import type { DictationSettings } from "./settings.ts";
+import { normalizeBaseUrl, type DictationSettings } from "./settings.ts";
 
 /** Immutable, effective configuration: language is the selected engine's hint,
  * never another engine's saved preference. Secrets are not recording metadata. */
@@ -59,6 +59,13 @@ export function dictationEngineChoice(raw: DictationSettings, engine: DictationE
 		if (!isDictationLanguage(next[field])) next[field] = "multi";
 	}
 	if (next.groqModel !== undefined && !isGroqDictationModel(next.groqModel)) delete next.groqModel;
-	for (const field of ["customBaseUrl", "customModel"] as const) if (next[field] !== undefined && (typeof next[field] !== "string" || next[field]!.length > 2048)) delete next[field];
+	if (next.customBaseUrl !== undefined) {
+		if (typeof next.customBaseUrl !== "string" || next.customBaseUrl.length > 2048 || (next.customBaseUrl.trim() && !normalizeBaseUrl(next.customBaseUrl))) delete next.customBaseUrl;
+		else next.customBaseUrl = normalizeBaseUrl(next.customBaseUrl);
+	}
+	if (next.customModel !== undefined) {
+		if (typeof next.customModel !== "string" || next.customModel.length > 256) delete next.customModel;
+		else next.customModel = next.customModel.trim();
+	}
 	return next;
 }

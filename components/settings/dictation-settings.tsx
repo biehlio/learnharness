@@ -56,7 +56,8 @@ export function CustomDictationSettings({ shown, expanded, onToggle, onFold }: {
 		setPresent(null);
 		if (shown && savedUrl) void fetch("/api/stt/custom-key").then(async response => {
 			if (!response.ok) throw new Error();
-			const result = await response.json() as { keyPresent: boolean };
+			const result = await response.json() as { keyPresent?: unknown };
+			if (typeof result.keyPresent !== "boolean") throw new Error();
 			if (!stale) setPresent(result.keyPresent);
 		}).catch(() => { if (!stale) setError("Could not check transcription server key"); });
 		return () => { stale = true; };

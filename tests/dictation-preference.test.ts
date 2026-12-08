@@ -124,3 +124,19 @@ test("Groq confirms its own credential and custom setup admits optional-key serv
  const reload = createDictationLanguageStore(request); assert.equal((await reload.getConfiguration()).customBaseUrl, "http://localhost:8000/v1");
  assert.ok(Object.isFrozen(custom));
 });
+
+for (const failWrite of [false, true]) test(`a Groq configuration save racing credential readiness cannot authorize the older capture: failure=${failWrite}`, async () => {
+ const { state, request } = server({ version: 1, dictation: { engine: "groq" } });
+ const keys = deferred<Response>(); let checking = false;
+ const store = createDictationLanguageStore((url, init) => {
+  if (url === "/api/keys") { checking = true; return keys.promise.then(response => response.clone()); }
+  return request(url, init);
+ });
+ const capture = store.getConfiguration(); const failed = failWrite ? assert.rejects(capture, /Could not save/) : undefined;
+ while (!checking) await new Promise(resolve => setTimeout(resolve, 0));
+ state.failWrite = failWrite;
+ assert.equal(await store.saveGroqModel("whisper-large-v3"), !failWrite);
+ keys.resolve(Response.json({ keys: [{ id: "GROQ_API_KEY", present: true }] }));
+ if (failWrite) await failed;
+ else { assert.equal((await capture).groqModel, "whisper-large-v3"); assert.ok(Object.isFrozen(await capture)); }
+});

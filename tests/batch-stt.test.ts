@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { once } from "node:events";
 import { after, beforeEach, test } from "node:test";
 import { DICTATION_MAX_PCM_BYTES, type DictationRunConfig } from "../src/core/index.ts";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lh-batch28-"));
@@ -189,4 +190,97 @@ test("custom transcription uses configured API base/model, optional dedicated ke
   } });
   assert.equal(res.status, 200); assert.deepEqual(await res.json(), { text: "Custom words" });
  }
+});
+
+test("explicit engine choice repairs invalid known custom setup while preserving unrelated valid preferences", async () => {
+ fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ version: 1, dictation: { engine: "custom", customBaseUrl: "not-an-http-url", customModel: "x".repeat(257), groqLanguage: "fr", futureSetup: { keep: true } } }));
+ const res = await putSettings(new Request("http://localhost/api/settings/dictation", { method: "PUT", body: JSON.stringify({ engine: "groq" }) }), { params: Promise.resolve({ section: "dictation" }) });
+ assert.equal(res.status, 200);
+ const prefs = (await res.json()).settings.dictation; assert.equal(prefs.engine, "groq"); assert.equal(prefs.customBaseUrl, undefined); assert.equal(prefs.customModel, undefined);
+ assert.equal(prefs.groqLanguage, "fr"); assert.deepEqual(prefs.futureSetup, { keep: true });
+});
+
+for (const engine of ["groq", "custom"] as const) {
+ const snapshot: DictationRunConfig = { ...config, engine, language: "multi", customBaseUrl: "http://localhost:8000/v1", customModel: "my-model" };
+ function configure() {
+  fs.writeFileSync(authFile, JSON.stringify({ GROQ_API_KEY: "fake-groq", OPENAI_API_KEY: "not-custom" }));
+  writeSettings({ version: 1, dictation: { engine, groqLanguage: "multi", customLanguage: "multi", customBaseUrl: snapshot.customBaseUrl, customModel: snapshot.customModel } });
+ }
+ test(`${engine} rejects changes to its relevant configuration before and after upload, without forwarding`, async () => {
+  const changed = engine === "groq" ? { groqModel: "whisper-large-v3" as const } : { customBaseUrl: "http://localhost:8001/v1", customModel: "changed-model" };
+  configure(); writeSettings({ version: 1, dictation: { engine, groqLanguage: "multi", customLanguage: "multi", customBaseUrl: snapshot.customBaseUrl, customModel: snapshot.customModel, ...changed } });
+  assert.equal((await batchTranscriptionPost(recording(snapshot), engine, { fetchFn: never })).status, 409);
+  configure();
+  const body = new ReadableStream<Uint8Array>({ pull(controller) { writeSettings({ version: 1, dictation: { engine, groqLanguage: "multi", customLanguage: "multi", ...changed } }); controller.enqueue(pcm); controller.close(); } });
+  assert.equal((await batchTranscriptionPost(recording(snapshot, { body, duplex: "half" } as RequestInit), engine, { fetchFn: never })).status, 409);
+ });
+ test(`${engine} bounds actual upload/response bytes and refuses malformed or provider-error responses safely`, async () => {
+  configure();
+  const body = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(new Uint8Array(DICTATION_MAX_PCM_BYTES + 2)); controller.close(); } });
+  assert.equal((await batchTranscriptionPost(recording(snapshot, { body, duplex: "half" } as RequestInit), engine, { fetchFn: never })).status, 413);
+  for (const reply of [() => Response.json({ text: 3 }), () => new Response("{broken"), () => new Response("x".repeat(1024 * 1024 + 1)), () => Response.json({ error: { code: "insufficient_quota", message: "PRIVATE SECRET" } }, { status: 429 })]) {
+   const res = await batchTranscriptionPost(recording(snapshot), engine, { fetchFn: async () => reply() });
+   assert.equal(res.status, 502); assert.doesNotMatch(JSON.stringify(await res.json()), /PRIVATE|SECRET|OpenAI/);
+  }
+ });
+ test(`${engine} cancellation interrupts upload and a pending provider response; deadline remains five minutes`, async t => {
+  configure(); const abort = new AbortController();
+  const body = new ReadableStream<Uint8Array>({ start() {} });
+  const upload = batchTranscriptionPost(recording(snapshot, { body, duplex: "half", signal: abort.signal } as RequestInit), engine, { fetchFn: never });
+  abort.abort(); assert.equal((await upload).status, 499);
+  const cancel = new AbortController(); let forwarded: AbortSignal | null | undefined;
+  const response = batchTranscriptionPost(recording(snapshot, { signal: cancel.signal }), engine, { fetchFn: async (_url, init) => { forwarded = init!.signal; return new Response(new ReadableStream({ start() { queueMicrotask(() => cancel.abort()); } })); } });
+  assert.equal((await response).status, 499); assert.equal(forwarded?.aborted, true);
+  const deadline = new AbortController();
+  t.mock.method(AbortSignal, "timeout", (ms: number) => { assert.equal(ms, 300_000); return deadline.signal; });
+  const timed = batchTranscriptionPost(recording(snapshot), engine, { fetchFn: async (_url, init) => new Promise((_resolve, reject) => { init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true }); deadline.abort(); }) });
+  assert.equal((await timed).status, 504);
+ });
+}
+
+test("Groq defaults to turbo with Automatic and never borrows an OpenAI credential", async () => {
+ writeSettings({ version: 1, dictation: { engine: "groq" } });
+ const snapshot: DictationRunConfig = { ...config, engine: "groq", language: "multi" };
+ assert.equal((await batchTranscriptionPost(recording(snapshot), "groq", { fetchFn: never })).status, 503);
+ fs.writeFileSync(authFile, JSON.stringify({ GROQ_API_KEY: "fake-groq" }));
+ assert.equal((await batchTranscriptionPost(recording(snapshot), "groq", { fetchFn: async (_url, init) => { const form = init!.body as FormData; assert.equal(form.get("model"), "whisper-large-v3-turbo"); assert.equal(form.has("language"), false); return Response.json({ text: "default" }); } })).status, 200);
+});
+
+test("custom credential mutation rereads endpoint after delayed body, checks access/shape/size and preserves corrupt storage", async () => {
+ const { customSttKeyMutation, customSttKeyGet } = await import("../src/server/custom-stt-key.ts");
+ const base = "http://localhost:8000/v1";
+ writeSettings({ version: 1, dictation: { engine: "custom", customBaseUrl: base, customModel: "m" } });
+ const mutate = (options: RequestInit) => customSttKeyMutation(new Request("http://localhost/api/stt/custom-key", { method: "PUT", body: JSON.stringify({ baseUrl: base, key: "fake-key" }), ...options, headers: { "content-type": "application/json", ...options.headers } }));
+ assert.equal((await mutate({ headers: { origin: "http://evil.invalid" } })).status, 403);
+ assert.equal(customSttKeyGet(new Request("http://evil.invalid/api/stt/custom-key")).status, 403);
+ assert.equal((await mutate({ body: "x".repeat(33 * 1024) })).status, 413);
+ assert.equal((await mutate({ body: "{" })).status, 400);
+ assert.equal((await mutate({ body: JSON.stringify({ baseUrl: base, key: "bad\nkey" }) })).status, 400);
+ const body = new ReadableStream<Uint8Array>({ start(controller) { writeSettings({ version: 1, dictation: { engine: "custom", customBaseUrl: "http://localhost:8001/v1", customModel: "m" } }); controller.enqueue(new TextEncoder().encode(JSON.stringify({ baseUrl: base, key: "late-key" }))); controller.close(); } });
+ assert.equal((await mutate({ body, duplex: "half" } as RequestInit)).status, 409);
+ writeSettings({ version: 1, dictation: { engine: "custom", customBaseUrl: base, customModel: "m" } });
+ fs.writeFileSync(authFile, "{corrupt"); assert.equal((await mutate({})).status, 500); assert.equal(fs.readFileSync(authFile, "utf8"), "{corrupt");
+ const res = await putSettings(new Request("http://localhost/api/settings/dictation", { method: "PUT", body: JSON.stringify({ customBaseUrl: "http://localhost:8002/v1" }) }), { params: Promise.resolve({ section: "dictation" }) });
+ assert.equal(res.status, 500); assert.equal((await (await getSettings()).json()).settings.dictation.customBaseUrl, base, "failed key invalidation cannot publish another endpoint");
+});
+
+test("custom forwarding refuses real HTTP redirects without delivering audio or credentials to the redirect target", async () => {
+ const { createServer } = await import("node:http");
+ const { customSttKeyMutation } = await import("../src/server/custom-stt-key.ts");
+ let redirected = false; let authorization: string | undefined;
+ const server = createServer((request, response) => {
+  if (request.url === "/leak") { redirected = true; response.end('{"text":"must not deliver"}'); return; }
+  authorization = request.headers.authorization; request.resume();
+  response.writeHead(307, { location: "/leak" }); response.end();
+ });
+ server.listen(0, "127.0.0.1"); await once(server, "listening");
+ try {
+  const address = server.address(); assert.ok(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}/v1`;
+  writeSettings({ version: 1, dictation: { engine: "custom", customBaseUrl: base, customModel: "fixture-model", customLanguage: "multi" } });
+  assert.equal((await customSttKeyMutation(new Request("http://localhost/api/stt/custom-key", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ baseUrl: base, key: "dedicated-fake" }) }))).status, 200);
+  const snapshot: DictationRunConfig = { ...config, engine: "custom", language: "multi", customBaseUrl: base, customModel: "fixture-model" };
+  assert.equal((await batchTranscriptionPost(recording(snapshot), "custom")).status, 502);
+  assert.equal(authorization, "Bearer dedicated-fake"); assert.equal(redirected, false);
+ } finally { server.closeAllConnections(); await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
 });
