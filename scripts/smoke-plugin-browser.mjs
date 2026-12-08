@@ -1869,6 +1869,9 @@ async function verifySessionExtensions({ page, evidence, admissionCall: call, op
 	assert.equal(await parent.evaluate(input => input.isConnected && input.value === "Parent DOM draft survives nested coverage" && !!input.closest("[inert]")), true);
 	await chord(","); await page.waitForSelector('[data-testid="settings-dialog"]', { visible: true });
 	assert.equal(await page.$eval('[data-testid="settings-dialog"]', dialog => { const b = dialog.getBoundingClientRect(); return dialog.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }), true, "Global Settings must paint above surfaces");
+	// This visit proves surface ordering, not cancellation of a pending read.
+	// The Claude Code owner enables its switch only after loading settings.
+	await page.waitForSelector('[data-testid="claude-code-installation"] [role="switch"]:not(:disabled)', { visible: true });
 	await page.keyboard.press("Escape"); await page.waitForSelector('[data-testid="settings-dialog"]', { hidden: true });
 	assert.equal(await page.$$eval(nativeSurface, nodes => nodes.length), 2, "Settings Escape must not close either surface");
 	await page.keyboard.press("Escape"); await page.waitForSelector('[data-smoke-session-surface="1"]', { hidden: true });
@@ -1912,7 +1915,10 @@ async function verifySessionExtensions({ page, evidence, admissionCall: call, op
 	const sent = post("text"); await page.locator(send).click(); const delivered = await sent;
 	assert.equal(delivered.status(), 200); const deliveredInput = JSON.parse(delivered.request().postData()).input;
 	assert.equal(deliveredInput.text, ""); assert.deepEqual(deliveredInput.images, [failedArm.answer]);
-	state = await waitStatus(state => accepted(state).length === 1);
+	// Acceptance acknowledges native input before the detached provider request
+	// reaches the loopback listener. Observe both authorities before its bytes.
+	state = await waitStatus(state => accepted(state).length === 1 && state.pending === 1 && state.requests.length > 0);
+	assert.equal(state.requests.length, 1, "Image-only submission must issue exactly one provider request");
 	assert.equal(hooks(state).length, 2); assert.equal(accepted(state)[0].pending, false);
 	assertProviderImages(state.requests.at(-1), [failedArm.answer], "Image-only native user submission");
 	await release(SESSION.chatId);

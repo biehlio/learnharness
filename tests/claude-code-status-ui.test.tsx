@@ -76,6 +76,48 @@ test("off by default; enabling persists before probing and reveals the version/a
 	assert.equal(calls.filter((call) => call === "GET /api/claude-code").length, 1);
 });
 
+for (const settlement of ["resolve", "reject"] as const) test(`closing with a pending settings read aborts its owner and ignores late ${settlement}`, async () => {
+	let signal: AbortSignal | null | undefined;
+	let resolve!: (response: Response) => void;
+	let reject!: (error: Error) => void;
+	const calls: string[] = [];
+	globalThis.fetch = (async (url, init) => {
+		calls.push(String(url));
+		assert.equal(url, "/api/settings");
+		assert.equal(init?.cache, "no-store");
+		signal = init?.signal;
+		return new Promise<Response>((done, fail) => { resolve = done; reject = fail; });
+	}) as typeof fetch;
+	await mount();
+	assert.equal(toggle().disabled, true, "The read has not loaded yet");
+	assert.equal(signal?.aborted, false);
+	await act(async () => root!.render(null));
+	assert.equal(signal?.aborted, true, "Closing unmounts the exact settings read owner");
+	assert.equal(document.querySelector('[data-testid="claude-code-installation"]'), null);
+	fixture(async () => assert.fail("Closed owner's late response must not enable a version probe"), false);
+	await act(async () => root!.render(<ClaudeCodeInstallationStatus />));
+	assert.equal(toggle().disabled, false);
+	assert.equal(toggle().getAttribute("aria-checked"), "false");
+	await act(async () => {
+		if (settlement === "resolve") resolve(Response.json({ settings: { claudeCode: { enabled: true } } }));
+		else reject(new Error("late transport failure"));
+	});
+	assert.equal(toggle().getAttribute("aria-checked"), "false", "Late settlement must not change the fresh owner");
+	assert.equal(document.querySelector('[role="alert"]'), null);
+	assert.deepEqual(calls, ["/api/settings"]);
+});
+
+for (const failure of ["network", "http"] as const) test(`active settings ${failure} failure stays visible and disabled`, async () => {
+	globalThis.fetch = (async (url) => {
+		assert.equal(url, "/api/settings");
+		if (failure === "network") throw new Error("offline");
+		return new Response(null, { status: 500 });
+	}) as typeof fetch;
+	await mount();
+	assert.equal(toggle().disabled, true);
+	assert.equal(document.querySelector('[role="alert"]')?.textContent, "Could not load Claude Code settings.");
+});
+
 test("recheck matches Connect styling; Manage remains ghost", async () => {
 	fixture(async () => Response.json(status("not-found"))); await mount();
 	const row = (action: string) => parseHTML(renderToStaticMarkup(<ConnectionRow label="Fixture" action={action} disabled={false} onAction={() => {}} />)).document.querySelector("button")!;
