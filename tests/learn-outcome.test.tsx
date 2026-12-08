@@ -87,6 +87,12 @@ async function mount(fixture: ReturnType<typeof lesson>, props: { initialError?:
 }
 
 function continueButton(document: Document) { return [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => /^Continue(?: now)?$/.test(button.textContent?.trim() ?? "")); }
+function assertLearnInfoPanel(panel: Element) {
+	assert.ok(panel.classList.contains("rounded-lg"));
+	assert.ok(panel.classList.contains("border"));
+	assert.ok(panel.classList.contains("bg-muted/50"), "theme-aware muted background");
+	assert.ok(panel.querySelector('svg[aria-hidden="true"].lucide-info'), "decorative info icon beside text");
+}
 async function until(condition: () => boolean, label: string) {
 	for (let n = 0; n < 100; n++) { if (condition()) return; await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); }); }
 	assert.fail(`Timed out: ${label}`);
@@ -157,10 +163,7 @@ for (const historical of ["missing", "invalid", "missing acknowledgment"] as con
 			const button = continueButton(rendered.document);
 			assert.ok(button);
 			const panel = button.closest('[aria-live="off"]')!;
-			assert.ok(panel.classList.contains("rounded-lg"));
-			assert.ok(panel.classList.contains("border"));
-			assert.ok(panel.classList.contains("bg-muted/50"), "theme-aware muted background");
-			assert.ok(panel.querySelector('svg[aria-hidden="true"]'), "accessible decorative info icon beside text");
+			assertLearnInfoPanel(panel);
 			assert.equal(fixture.requests(), 1);
 			await rendered.click(button);
 			await until(() => rendered.document.body.textContent?.includes("Next step.") === true && !continueButton(rendered.document), "manual historical continuation");
@@ -704,7 +707,7 @@ test("new Learn feedback counts down a full 15 seconds, repeats for new prose, a
 	} finally { t.mock.timers.reset(); await rendered.close(); }
 });
 
-test("Learn notices announce countdown starts and state transitions without announcing visual ticks inside the live transcript", async t => {
+test("Learn notices hide visual ticks while Pause and Continue now have focus and keep stable state announcements", async t => {
 	const fixture = lesson([
 		fauxAssistantMessage([fauxText("Read this teaching step."), outcome("continue")], { stopReason: "toolUse" }),
 		fauxAssistantMessage("A manual next step."),
@@ -727,17 +730,32 @@ test("Learn notices announce countdown starts and state transitions without anno
 		assert.ok(!panel.contains(announcement), "stable announcements are separate from visual ticks and controls");
 		assert.equal(panel.querySelector('[role="status"], [aria-live="polite"], [aria-live="assertive"]'), null);
 		assert.equal(button.textContent, "Continue now");
-		for (const control of panel.querySelectorAll("button")) {
-			assert.equal(control.getAttribute("type"), "button", "native keyboard-operable controls remain buttons");
+		const controls = [...panel.querySelectorAll<HTMLButtonElement>("button")];
+		assert.deepEqual(controls.map(control => control.textContent), ["Pause", "Continue now"]);
+		for (const control of controls) {
+			assert.equal(control.tagName, "BUTTON", "native keyboard-operable controls remain buttons");
+			assert.equal(control.getAttribute("type"), "button");
 			assert.equal(control.hasAttribute("disabled"), false);
+			assert.notEqual(control.getAttribute("tabindex"), "-1");
 			for (let element: Element | null = control; element; element = element.parentElement) {
 				assert.notEqual(element.getAttribute("aria-hidden"), "true");
 				assert.equal(element.hasAttribute("hidden"), false);
+				assert.equal(element.hasAttribute("inert"), false);
 			}
 		}
+		assert.equal(announcement.closest('[aria-hidden="true"], [hidden], [inert]'), null);
+		const visualText = panel.firstElementChild!;
+		assert.ok(visualText.querySelector("svg"), "decorative info icon belongs to the visual text subtree");
+		// Fixture focus is shimmed; these DOM checks do not establish actual speech or browser keyboard navigation.
 		for (let seconds = 14; seconds > 0; seconds--) {
+			const focusedControl = controls[seconds % controls.length]!;
+			await act(async () => { focusedControl.focus(); });
+			assert.equal(rendered.document.activeElement, focusedControl);
 			await act(async () => { t.mock.timers.tick(1000); });
-			assert.match(panel.textContent!, new RegExp(`Continuing in ${seconds}s`));
+			assert.equal(rendered.document.activeElement, focusedControl, "ticking preserves control focus");
+			assert.equal(visualText.textContent, `Continuing in ${seconds}s`);
+			assert.equal(visualText.getAttribute("aria-hidden"), "true", "visual ticks stay excluded even with focus inside the aria-live off region");
+			assert.equal(visualText.querySelector("button"), null, "controls remain outside the hidden text subtree");
 			assert.equal(announcement.textContent, "Continuing in 15s", "live text stays unchanged on every visual tick");
 		}
 		assert.equal(fixture.requests(), 1, "the 15-second interval has not expired early");
@@ -1012,10 +1030,7 @@ for (const value of ["continue", "await-input"] as const) test(`automatic countd
 		await sendEditor(rendered, "Explain");
 		await until(() => rendered.document.body.textContent!.includes("Continuing in 15s"), "countdown");
 		const countdown = continueButton(rendered.document)!.closest('[aria-live="off"]')!;
-		assert.ok(countdown.classList.contains("rounded-lg"));
-		assert.ok(countdown.classList.contains("border"));
-		assert.ok(countdown.classList.contains("bg-muted/50"));
-		assert.ok(countdown.querySelector('svg[aria-hidden="true"].lucide-info'), "countdown shares the decorative info icon");
+		assertLearnInfoPanel(countdown);
 		await act(async () => { t.mock.timers.tick(15_000); });
 		await until(() => rendered.document.body.textContent!.includes("Continue when ready"), "automatic empty response falls back");
 		assert.doesNotMatch(rendered.document.body.textContent!, /Continuing in/);
@@ -1148,10 +1163,7 @@ for (const value of ["continue", "await-input"] as const) test(`reading time sta
 		await rendered.click([...rendered.document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.trim() === "Pause")!);
 		const row = continueButton(rendered.document)!.closest('[aria-live="off"]')!;
 		assert.match(row.textContent!, /Paused/);
-		assert.ok(row.classList.contains("rounded-lg"));
-		assert.ok(row.classList.contains("border"));
-		assert.ok(row.classList.contains("bg-muted/50"));
-		assert.ok(row.querySelector('svg[aria-hidden="true"].lucide-info'), "Paused shares the decorative info icon");
+		assertLearnInfoPanel(row);
 		await act(async () => { t.mock.timers.tick(60_000); });
 		assert.equal(fixture.requests(), 2);
 		await rendered.click(continueButton(rendered.document)!);
