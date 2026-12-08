@@ -26,7 +26,7 @@ export async function startDraftSession(
 		{
 			title: t,
 			...(mode === "practice" ? { kind: "practice" as const } : {}),
-			...(picks && picks.length > 0 ? { graphContext: { propositions: picks } } : {}),
+			...(mode === "practice" && picks && picks.length > 0 ? { graphContext: { propositions: picks } } : {}),
 		},
 		fetchLike,
 		settingsIdentity,

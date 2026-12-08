@@ -78,9 +78,9 @@ describe("composer action row", () => {
 		assert.ok(wrapper.classList.contains("mb-2"));
 	});
 
-	it("the practice shell preserves a selected node in teaching mode", () => {
+	it("Learn does not expose remembered Practice node controls", () => {
 		const document = documentFor(<DraftShell busy={false} text="" onChange={() => {}} onSend={() => {}} mode="teach" picks={[{id:"n_1",name:"Parity",statement:"Odd + odd = even."}]} />);
-		assert.equal(document.querySelector('[data-testid="practice-props-chip"]')!.textContent, "1 node selected");
-		assert.ok(document.querySelector('[data-testid="practice-props-clear"]'));
+		assert.equal(document.querySelector('[data-testid="practice-props-chip"]'), null);
+		assert.equal(document.querySelector('[data-testid="practice-props-clear"]'), null);
 	});
 });
