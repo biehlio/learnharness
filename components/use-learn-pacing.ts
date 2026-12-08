@@ -31,14 +31,14 @@ export function useLearnPacing({ response, allowed, active, error, finishedRespo
 	}, []);
 	const pause = useCallback(() => { paused.current = true; cancel(); }, [cancel]);
 	const deliberate = useCallback(() => { paused.current = false; cancel(); }, [cancel]);
-	const advance = useCallback(() => {
+	const advance = useCallback((automatic?: true) => {
 		const current = live.current;
 		cancel();
 		if (!current.allowed || !current.active || !visible() || !current.response ||
 			(current.response.outcome !== undefined && current.response.outcome !== "continue")) return;
 		seen.current = current.response.responseId;
 		paused.current = false;
-		void send({ type: "learn-continue", responseId: current.response.responseId });
+		void send({ type: "learn-continue", responseId: current.response.responseId, ...(automatic ? { automatic } : {}) });
 	}, [cancel, send]);
 
 	useLayoutEffect(() => {
@@ -76,10 +76,10 @@ export function useLearnPacing({ response, allowed, active, error, finishedRespo
 			if (!visible() || !current.active) { pause(); return; }
 			if (!current.allowed || current.response?.responseId !== responseId || current.response.outcome !== "continue") { cancel(); return; }
 			const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-			if (seconds === 0) advance();
+			if (seconds === 0) advance(true);
 			else setCountdown({ responseId, seconds });
 		}, 1000);
 	}, [response?.responseId, response?.outcome, finishedResponseId, allowed, active, error, advance, pause, cancel]);
 
-	return { seconds: allowed && countdown?.responseId === response?.responseId ? countdown?.seconds : undefined, pause, advance, deliberate, cancel };
+	return { seconds: allowed && countdown?.responseId === response?.responseId ? countdown?.seconds : undefined, pause, advance: () => advance(), deliberate, cancel };
 }

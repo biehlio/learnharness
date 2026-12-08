@@ -26,6 +26,23 @@ export function parseLearnResponseOutcome(value: unknown): LearnResponseOutcome 
  * previous outcome or a grouped display message. Callers also gate on liveness,
  * reconciliation and transient errors, which are not facts in saved history. */
 export function learnResponseState(record: readonly LhMessage[]): LearnResponseState | undefined {
+	const response = settledLearnResponseState(record);
+	if (!response) return undefined;
+	return isEmptyTerminal(record, response) ? { responseId: response.responseId } : response;
+}
+
+/** Same whole-reply eligibility as manual fallback, before hiding an empty stop.
+ * Only the server's fresh-submission admission may authorize recovery. */
+export function emptyTerminalLearnResponse(record: readonly LhMessage[]): boolean {
+	const response = settledLearnResponseState(record);
+	return !!response && isEmptyTerminal(record, response);
+}
+
+function isEmptyTerminal(record: readonly LhMessage[], response: LearnResponseState): boolean {
+	return (response.outcome === "await-input" || response.outcome === "complete") && !replyHasLearnerMaterial(record);
+}
+
+function settledLearnResponseState(record: readonly LhMessage[]): LearnResponseState | undefined {
 	if (hasUnresolvedQuestion(record) || activeProblemOf(record) || needsContinuation(record)) return undefined;
 	const messages = record.filter(message => !(message.role === "custom" &&
 		(message.customType === "plan-block" || message.customType === "compaction" || isSideQuestionMarker(message))));
@@ -47,10 +64,6 @@ export function learnResponseState(record: readonly LhMessage[]): LearnResponseS
 		const declared = parseLearnResponseOutcome(call.arguments?.outcome);
 		if (result?.role === "toolResult" && !result.isError && declared && (result.details as { outcome?: unknown } | null)?.outcome === declared) outcome = declared;
 	}
-	// A syntactically valid hidden stop still needs a delivered handoff. Keep
-	// the native acknowledgment intact; incomplete replies use manual fallback,
-	// never a repair call or permission inferred from the wording of prose.
-	if ((outcome === "await-input" || outcome === "complete") && !replyHasLearnerMaterial(record)) outcome = undefined;
 	return { responseId: response.id, ...(outcome ? { outcome } : {}) };
 }
 

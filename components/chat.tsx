@@ -71,7 +71,7 @@ import { PlanBlock, PlanPopup, latestTree } from "@/components/plan-block";
 import { PlanMarginalia, planExists } from "@/components/plan-window";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
-import { ArrowRightIcon, DumbbellIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
+import { ArrowRightIcon, DumbbellIcon, InfoIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
 import type { PlanBlockData } from "@/src/core";
 import { QuestionDock } from "@/components/question-dock";
 import { PluginQuestionDock } from "./plugin-question-dock";
@@ -2097,8 +2097,11 @@ export function Chat({
 					activityStatus={(localStream || turnInFlight || reconciliation === "syncing") ? (
 						<PendingTurnIndicator evaluating={evaluating} />
 					) : learnContinue ? (
-						<div role="status" className="flex items-center justify-between gap-3 px-3 py-2 text-sm text-muted-foreground">
-							<span>{pacing.seconds !== undefined ? `Continuing in ${pacing.seconds}s` : learnContinue.outcome === "continue" ? "Paused" : "Continue when ready"}</span>
+						<div role="status" className={cn("flex items-center justify-between gap-3 px-3 py-2 text-sm text-muted-foreground", pacing.seconds === undefined && learnContinue.outcome !== "continue" && "rounded-lg border bg-muted/50")}>
+							<span className={pacing.seconds === undefined && learnContinue.outcome !== "continue" ? "flex items-center gap-2" : undefined}>
+								{pacing.seconds === undefined && learnContinue.outcome !== "continue" && <InfoIcon aria-hidden="true" className="size-4 shrink-0" />}
+								{pacing.seconds !== undefined ? `Continuing in ${pacing.seconds}s` : learnContinue.outcome === "continue" ? "Paused" : "Continue when ready"}
+							</span>
 							<div className="flex gap-2">
 								{pacing.seconds !== undefined && <Button type="button" variant="ghost" onClick={pacing.pause}>Pause</Button>}
 								<Button type="button" variant="ghost" onClick={pacing.advance}>{pacing.seconds !== undefined ? "Continue now" : "Continue"}</Button>

@@ -64,8 +64,8 @@ export type ChatInput =
 	| { type: "text"; text: string; images?: ImageContent[] }
 	| { type: "answer"; toolCallId: string; answer: QuestionAnswerData; occurrence?: PluginSubmissionOccurrence }
 	| { type: "continue" }
-	/** Explicit Learn go-ahead, fenced to the response the learner read. */
-	| { type: "learn-continue"; responseId: string }
+	/** Learn go-ahead, response-fenced; only countdown expiry sets automatic. */
+	| { type: "learn-continue"; responseId: string; automatic?: true }
 	/** The failed-turn retry (issue #110): the banner's Retry button. */
 	| { type: "retry" }
 	/** Explicit replacement of the current malformed question batch. */
@@ -264,7 +264,8 @@ export function parseChatInput(input: unknown): ChatInput {
 		}
 		case "learn-continue":
 			if (typeof i.responseId !== "string" || !i.responseId) throw new ChatInputError("learn-continue requires responseId");
-			return { type: "learn-continue", responseId: i.responseId };
+			if (i.automatic !== undefined && i.automatic !== true) throw new ChatInputError("learn-continue automatic must be true when present");
+			return { type: "learn-continue", responseId: i.responseId, ...(i.automatic ? { automatic: true } : {}) };
 		case "continue":
 			return { type: "continue" };
 		case "retry":
@@ -325,7 +326,7 @@ export function inputAppends(
 		case "learn-continue": {
 			const response = record.kind !== "practice" ? learnResponseState(record.messages) : undefined;
 			if (!response || response.responseId !== input.responseId || (response.outcome !== undefined && response.outcome !== "continue")) throw new ChatInputError("This response cannot be continued. Sync the saved session.");
-			return [{ id: newMessageId(), role: "custom", customType: "learn-continue", content: "The learner chose Continue. Take the next teaching step.", display: false, details: { responseId: input.responseId }, timestamp: Date.now() }];
+			return [{ id: newMessageId(), role: "custom", customType: "learn-continue", content: "The learner chose Continue. Take the next teaching step.", display: false, details: { responseId: input.responseId, ...(input.automatic ? { automatic: true } : {}) }, timestamp: Date.now() }];
 		}
 		case "continue":
 			return dismissalConclusion(record);

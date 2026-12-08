@@ -31,11 +31,13 @@ import { createReadTool, readTool } from "./tools/read.ts";
 import { quizInputObject, quizInputProblems } from "../core/question-core.ts";
 import { QUESTION_TOOLS, TOGGLEABLE_TOOLS, type EnabledTools } from "../core/pending.ts";
 import type { PluginToolContext } from "../core/plugins.ts";
-import { toLlmMessages, nativeInputCause, PRACTICE_PROBLEM_TOOL } from "../core/native-messages.ts";
+import { toLlmMessages, nativeInputCause, PRACTICE_PROBLEM_TOOL, type LhMessage } from "../core/native-messages.ts";
 import type { ChatGPTRequestCycle } from "./chatgpt-request-cycle.ts";
 import { usageWasAdmitted } from "./subscription-request-cycle.ts";
 import { PluginQuestionLedger, type NativePluginQuestionContribution } from "./plugin-question-tools.ts";
-import { RESPONSE_OUTCOME_TOOL } from "../core/learn-outcome.ts";
+import { emptyTerminalLearnResponse, RESPONSE_OUTCOME_TOOL } from "../core/learn-outcome.ts";
+import { planBlocksFor } from "../core/plan-blocks.ts";
+import type { PlanTree } from "../core/contracts.ts";
 
 /**
  * The two teaching-side agents (docs/archive/probe-teach-split.md): the PROBER and
@@ -130,6 +132,9 @@ export interface AgentBuildOptions {
 	/** Append-only reference updates before each already-scheduled internal
 	 * model call. Does not schedule an extra call or interrupt live output. */
 	contextUpdates?: (messages: readonly AgentMessage[]) => AgentMessage[];
+	/** Server admission only: one empty terminal recovery for this deliberate
+	 * learner submission, across all internal tool/model steps. */
+	recoverEmptyTerminal?: boolean;
 	/** Validate the actual selected context after prepared/queued messages
 	 * join, before dispatch. Throws through the SDK's normal failed-response
 	 * lifecycle, never through the conversion seam. */
@@ -357,6 +362,22 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 	// the normal no-observer path (tests, env-off).
 	const providerEvents = opts.chatId ? providerEventObserver(opts.chatId, kind) : undefined;
 	const seenInputs = new Set((opts.messages ?? []).map((m) => (m as { id?: string }).id).filter(Boolean));
+	const latestInput = (messages: readonly AgentMessage[]) => messages.findLast((message, index) =>
+		nativeInputCause(message, messages.slice(0, index)) !== "neutral");
+	const admittedInput = latestInput(opts.messages ?? []);
+	const recoveryMessages = (turn: import("@earendil-works/pi-agent-core").AgentTurnContext): LhMessage[] => {
+		const messages = turn.context.messages as LhMessage[];
+		// Settlement emits the displayed plan snapshot after the model loop.
+		// Project that same current-run snapshot for the shared classifier;
+		// never reinterpret a historical tree/result as a displayed plan.
+		const plan = turn.newMessages.findLast(message => message.role === "toolResult" && message.toolName === "plan_init" &&
+			!message.isError && (message.details as { ok?: unknown } | null)?.ok === true);
+		const tree = plan?.role === "toolResult" ? (plan.details as { tree?: PlanTree }).tree : undefined;
+		return [...messages, ...planBlocksFor(messages, turn.newMessages as LhMessage[], tree, messages)];
+	};
+	let recoveryUsed = false;
+	let recoveryInstructionPending = false;
+	let recoveryInstruction: AgentMessage | undefined;
 	const agent = new Agent({
 		identity: APP_IDENTITY,
 		sessionId: opts.chatId,
@@ -385,13 +406,23 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 		// exits BEFORE the steering poll — the parked-marker stranding our
 		// Wave C registerLiveAgent-before-runPiTurn design depends on.
 		// undefined preserves normal scheduling (the old boolean false).
-		finishTurn: (turn) => {
+		finishTurn: (turn, signal) => {
+			const pluginWaiting = turn.toolResults.some(result => questionLedger?.isAcknowledgment(result) ||
+				(kind === "practice" && isPluginProblemPoseAcknowledgment(result)));
+			if (pluginWaiting || stopper(turn)) return { action: "end" };
+			if (kind === "teacher" && opts.recoverEmptyTerminal && !recoveryUsed && !signal?.aborted &&
+				["stop", "toolUse"].includes(turn.message.stopReason) && admittedInput &&
+				latestInput(turn.context.messages) === admittedInput &&
+				nativeInputCause(admittedInput, opts.messages?.slice(0, opts.messages.indexOf(admittedInput)) ?? []) === "learner" &&
+				emptyTerminalLearnResponse(recoveryMessages(turn))) {
+				recoveryUsed = true;
+				recoveryInstructionPending = true;
+				return { action: "continue" };
+			}
 			// Invalid outcome declarations use manual fallback, never a repair turn.
 			const outcomeFinished = kind === "teacher" && turn.toolResults.some(result =>
 				turn.message.content.some(block => block.type === "toolCall" && block.name === RESPONSE_OUTCOME_TOOL && block.id === result.toolCallId));
-			const pluginWaiting = turn.toolResults.some(result => questionLedger?.isAcknowledgment(result) ||
-				(kind === "practice" && isPluginProblemPoseAcknowledgment(result)));
-			return outcomeFinished || pluginWaiting || stopper(turn) ? { action: "end" } : undefined;
+			return outcomeFinished ? { action: "end" } : undefined;
 		},
 		// Wave C (2026-09-26, owner correction same day): markers handed to a
 		// live run drain from pi's STEERING queue — the lesson loop is one
@@ -413,6 +444,20 @@ function baseAgentOptions(kind: AgentKind, opts: AgentBuildOptions, tools: Agent
 			return messages.length ? { messages } : undefined;
 		} } : {}),
 		prepareRequest: (request) => {
+			if (recoveryInstruction && latestInput(request.context.messages) !== admittedInput) {
+				request.context.messages = request.context.messages.filter(message => message !== recoveryInstruction);
+				recoveryInstruction = undefined;
+			}
+			if (recoveryInstructionPending) {
+				recoveryInstructionPending = false;
+				// Queued automatic input can take over this boundary. Its normal
+				// call is not the admitted learner's corrective response.
+				if (latestInput(request.context.messages) === admittedInput) {
+					// Runtime-only native system provenance, never learner speech.
+					recoveryInstruction = { role: "system", content: "Your last response contained no learner-facing material and left no question to answer. Respond to the learner’s latest input with visible teaching, a genuine question, or an explicit conclusion. Do not return outcome metadata alone.", timestamp: Date.now() };
+					request.context.messages.push(recoveryInstruction);
+				}
+			}
 			if (opts.callPurpose) {
 				let learner = false, automatic = false;
 				const messages = request.context.messages;

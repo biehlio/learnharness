@@ -693,6 +693,10 @@ export async function handleChatInput(
 	const agentOpts: AgentBuildOptions = {
 		pluginContributions,
 		engine,
+		// A new deliberate input owns this exception, never reconstructed owed
+		// work, retries, wake steers, or automatic reading-time advancement.
+		recoverEmptyTerminal: record.kind !== "practice" &&
+			(freshSubmission || (input.type === "learn-continue" && !input.automatic)),
 		callPurpose,
 		requestCycle,
 		messages: asAgentMessages(agentMessages),
