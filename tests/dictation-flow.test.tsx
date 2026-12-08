@@ -12,6 +12,8 @@ import { QuestionDock } from "../components/question-dock.tsx";
 import { DraftShell } from "../components/new-session.tsx";
 import { PluginStandardComposer } from "../components/plugin-composer.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
+import { SettingsDialogProvider } from "../components/settings/settings-dialog-provider.tsx";
+import { installModalDom } from "./modal-dom.ts";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { SideThreadBody } from "../components/side-thread.tsx";
 import { dictationEngineChoice, resolveDictationRouting, type DictationEngineId, type DictationRunConfig, type UserSettings } from "../src/core/index.ts";
@@ -103,7 +105,7 @@ let restore: (() => void) | undefined;
 let repairPreferences: (() => Promise<void>) | undefined;
 let dispose: (() => Promise<void>) | undefined;
 
-async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>, provider: DictationEngineId = "deepgram", control?: "side" | "draft" | "plugin" | "question") {
+async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>, provider: DictationEngineId = "deepgram", control?: "side" | "draft" | "plugin" | "question", withSettings = false) {
 	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
 	const state = {
 		record: { version: 1, dictation: { language, engine: provider, elevenlabsLanguage: "auto", openaiLanguage: "multi", groqLanguage: "multi", customLanguage: "multi", customBaseUrl: "http://localhost:8000/v1", customModel: "my-model" } } as UserSettings,
@@ -164,6 +166,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 				if (state.nextRead) { const response = state.nextRead; state.nextRead = undefined; return response; }
 				return state.readFails ? Response.json({}, { status: 500 }) : Response.json({ settings: state.record });
 			}
+			if (withSettings && url !== "/api/settings/dictation") return Response.json({});
 			assert.equal(url, "/api/settings/dictation");
 			assert.equal(init?.method, "PUT");
 			if (state.nextWrite) { const response = state.nextWrite; state.nextWrite = undefined; return response; }
@@ -178,7 +181,9 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
 		Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 	}
+	const restoreModal = withSettings ? installModalDom(dom) : undefined;
 	restore = () => {
+		restoreModal?.();
 		for (const [key, descriptor] of previous) {
 			if (descriptor) Object.defineProperty(globalThis, key, descriptor);
 			else delete globals[key];
@@ -202,6 +207,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		if (control === "plugin") return <PluginStandardComposer composer={{ value, onChange: change, onSend: send }}
 			model={{ value: undefined, onChange: () => {} }} thinking={{ model: undefined, value: "off", onChange: () => {} }}
 			dictation={{ onTranscript: async (text) => { change([state.appends.join(" "), text].filter(Boolean).join(" ")); if (state.nextDelivery) await state.nextDelivery; } }} onError={() => {}} />;
+		if (withSettings) return <DictationBar dictation={latest} />;
 		return control === "side" ? <SideThreadBody state={{ threadId: "test", segmentId: "test", messages: [], answering: false, streamText: "", mode: "panel", anchor: { kind: "composer" } }}
 			draft={state.appends.join(" ")} readDraft={() => state.appends.join(" ")}
 			dictation={{ ...latest, blocked: false, error: latest.errorFor("side:test"),
@@ -212,7 +218,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 	let root = createRoot(document.getElementById("root")!);
 	let firstMount = true;
 	const mount = async () => {
-		await act(async () => { root.render(<InteractionLayersProvider><PathnameContext.Provider value="/chat/new"><Harness /></PathnameContext.Provider></InteractionLayersProvider>); });
+		await act(async () => { root.render(<InteractionLayersProvider><PathnameContext.Provider value="/chat/new">{withSettings ? <SettingsDialogProvider><Harness /></SettingsDialogProvider> : <Harness />}</PathnameContext.Provider></InteractionLayersProvider>); });
 		// Each fixture is a new server record. Explicitly invalidate a prior
 		// fixture's window-lifetime cache, but do not refetch on remounts.
 		if (firstMount && setting.language !== undefined) {
@@ -1433,4 +1439,31 @@ test("Parakeet missing model blocks capture; failed retry does not acknowledge a
  await act(async () => { f.dictation.toggle(); });
  await assert.rejects(f.dictation.finish(), /Native worker|Download/);
  assert.deepEqual(f.state.appends, ["typed draft"]);
+});
+
+test("Groq missing-key error control opens its contextual credential editor without retrying or acknowledging captured failure", async () => {
+	const f = await fixture("pl", undefined, "groq", undefined, true); await f.mount();
+	// Readiness uses this same missing-key message before capture.
+	f.state.groqKeyPresent = false;
+	await act(async () => { f.dictation.toggle(); });
+	assert.equal(f.dictation.errorFor("main"), "Dictation needs a Groq key");
+	assert.equal(f.state.captures, 0);
+	f.state.groqKeyPresent = true;
+	await act(async () => { f.dictation.toggle(); });
+	Worklet.all.at(-1)!.audio(new Int16Array([1]));
+	f.state.nextTranscription = Promise.resolve(Response.json({ message: "Dictation needs a Groq key" }, { status: 503 }));
+	await act(async () => { f.dictation.stop(); });
+	await assert.rejects(f.dictation.finish(), /Groq key/);
+	const captures = f.state.captures;
+	await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="dictation-toggle"]')!.click(); });
+	assert.ok(document.querySelector('[data-testid="dictation-key-groq-editor"]'), "error click opens the dictation Groq editor");
+	assert.equal(document.querySelector('[data-testid="dictation-key-openai-editor"]'), null);
+	assert.equal(f.state.captures, captures, "settings recovery must not retry the microphone");
+	await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="settings-close"]')!.click(); });
+	await assert.rejects(f.dictation.finish(), /Groq key/, "opening/closing Settings is not failure acknowledgment");
+	assert.deepEqual(f.state.appends, ["typed draft"]);
+	const dismiss = [...document.querySelectorAll("button")].find(button => button.textContent === "Dismiss error"); assert.ok(dismiss);
+	await act(async () => { dismiss.click(); });
+	await f.dictation.finish();
+	assert.deepEqual(f.state.appends, ["typed draft"]);
 });

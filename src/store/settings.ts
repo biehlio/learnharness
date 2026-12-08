@@ -18,7 +18,7 @@
  */
 
 import fs from "node:fs";
-import { resolveDictationRouting } from "../core/dictation-routing.ts";
+import { DICTATION_CHOICE_REQUIRED, resolveDictationRouting } from "../core/dictation-routing.ts";
 import path from "node:path";
 import { SETTINGS_FILE } from "../../config.ts";
 import {
@@ -116,7 +116,7 @@ export function writeSettings(raw: unknown): UserSettings {
 	if (!settings) throw new Error("settings record must be a JSON object");
 	if (settings.dictation === undefined) {
 		const previous = readDictationRouting(false);
-		if (previous.error && previous.error !== "Choose a dictation engine in Settings → Providers → Dictation.") {
+		if (previous.error && previous.error !== DICTATION_CHOICE_REQUIRED) {
 			// SAFETY: null deliberately persists a blocking raw-routing sentinel; the strict reader, never this typed view, authorizes capture.
 			settings.dictation = null as unknown as import("../core/settings.ts").DictationSettings;
 		}

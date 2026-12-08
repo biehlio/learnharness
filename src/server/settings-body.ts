@@ -14,7 +14,7 @@
  */
 
 import path from "node:path";
-import { resolveDictationRouting } from "../core/dictation-routing.ts";
+import { DICTATION_CHOICE_REQUIRED, resolveDictationRouting } from "../core/dictation-routing.ts";
 import { normalizeBaseUrl } from "../core/settings.ts";
 import { isDictationEngineId } from "../core/dictation.ts";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
@@ -485,7 +485,7 @@ export function parseDictationSettingsBody(body: unknown): SettingsBodyResult<Di
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
 	if (raw.engine !== undefined && raw.engine !== null && !isDictationEngineId(raw.engine)) return { ok: false, error: "Unsupported dictation engine" };
 	const routing = resolveDictationRouting(raw);
-	if (routing.error && routing.error !== "Choose a dictation engine in Settings → Providers → Dictation.") return { ok: false, error: routing.error };
+	if (routing.error && routing.error !== DICTATION_CHOICE_REQUIRED) return { ok: false, error: routing.error };
 	const settings = { ...raw } as DictationSettings;
 	if (raw.customBaseUrl !== undefined) {
 		if (typeof raw.customBaseUrl !== "string" || raw.customBaseUrl.length > 2048 || (raw.customBaseUrl.trim() && !normalizeBaseUrl(raw.customBaseUrl))) return { ok: false, error: "Invalid transcription server base URL" };
