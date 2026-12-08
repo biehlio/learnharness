@@ -42,12 +42,12 @@ async function fixture() {
 				const patch = body as DictationSettings;
 				const merged = { ...resolveDictationRouting(state.section).preferences, ...patch };
 				state.section = patch.engine ? dictationEngineChoice(merged, patch.engine) : merged;
-				return Response.json({ settings: { version: 1, dictation: state.section } });
+				return Response.json({ settings: { version: 1, dictation: state.section }, dictationRouting: resolveDictationRouting(state.section) });
 			}
 			if (path === "/api/stt/custom-key") { if (state.nextKeyWrite) return state.nextKeyWrite; state.keyPresent = method === "PUT"; return Response.json({ keyPresent: state.keyPresent }); }
 			assert.fail(`unexpected write ${path}`);
 		}
-		if (path === "/api/settings") return Response.json({ settings: { version: 1, dictation: state.section }, dictationEngine: state.section.engine ?? null });
+		if (path === "/api/settings") return Response.json({ settings: { version: 1, dictation: state.section }, dictationRouting: resolveDictationRouting(state.section) });
 		if (path === "/api/keys") return Response.json({ keys: [], providers: [] });
 		if (path === "/api/stt/custom-key") return state.nextKeyRead ?? Response.json({ keyPresent: state.keyPresent });
 		return Response.json({});

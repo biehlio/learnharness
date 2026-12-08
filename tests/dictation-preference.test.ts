@@ -14,7 +14,7 @@ function server(initial: UserSettings | null = { version: 1, dictation: { provid
 			const merged = { ...resolveDictationRouting(state.record?.dictation).preferences, ...patch };
 			state.record = { version: 1, dictation: patch.engine ? dictationEngineChoice(merged, patch.engine) : merged };
 		} else { state.reads++; if (state.failRead) return Response.json({}, { status: 500 }); }
-		return Response.json({ settings: state.record });
+		return Response.json({ settings: state.record, dictationRouting: resolveDictationRouting(state.record?.dictation) });
 	};
 	return { state, request };
 }
@@ -53,14 +53,15 @@ test("pending saves block capture and competing selections cannot inherit succes
 	await Promise.resolve(); assert.equal(started, false); assert.equal(await store.saveEngine("openai"), false);
 	assert.equal(store.getSnapshot().engine, "deepgram");
 	state.record = { version: 1, dictation: { ...store.getSnapshot().preferences, engine: "elevenlabs" } }; delete state.record.dictation!.provider;
-	response.resolve(Response.json({ settings: state.record })); assert.equal(await write, true);
+	response.resolve(Response.json({ settings: state.record, dictationRouting: resolveDictationRouting(state.record?.dictation) })); assert.equal(await write, true);
 	assert.equal((await capture).engine, "elevenlabs");
 });
 for (const failure of ["http", "unconfirmed", "invalid"] as const) test(`failed ${failure} routing save blocks fresh and later capture until successful save`, async () => {
 	const { state, request } = server(); const store = createDictationLanguageStore(request); await store.load();
 	const response = deferred<Response>(); state.pending = response.promise;
 	const write = store.saveElevenLabsLanguage("jpn"); const capture = assert.rejects(store.getConfiguration(), /Could not save/);
-	response.resolve(failure === "http" ? Response.json({}, { status: 500 }) : Response.json({ settings: { ...state.record, dictation: { ...store.getSnapshot().preferences, elevenlabsLanguage: failure === "invalid" ? null : "auto" } } }));
+	const dictation = { ...store.getSnapshot().preferences, elevenlabsLanguage: failure === "invalid" ? null : "auto" };
+	response.resolve(failure === "http" ? Response.json({}, { status: 500 }) : Response.json({ settings: { ...state.record, dictation }, dictationRouting: resolveDictationRouting(dictation) }));
 	assert.equal(await write, false); await capture;
 	await store.load(true); await assert.rejects(store.getConfiguration(), /Could not save/);
 	state.pending = undefined; assert.equal(await store.saveElevenLabsLanguage("jpn"), true);

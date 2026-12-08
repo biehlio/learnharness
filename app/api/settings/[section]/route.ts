@@ -182,5 +182,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ section: st
 	// limit immediately drains queued requests; decreasing never cancels active work.
 	refreshWorkerRequestAdmission();
 	const fileAccessError = fileAccessConfigurationError();
-	return Response.json({ settings: stored, ...(fileAccessError ? { fileAccessError } : {}) });
+	// Echo the same credential-aware routing confirmation as GET, without
+	// materializing an inferred legacy selection in the persisted record.
+	return Response.json({ settings: stored, ...(section === "dictation" ? { dictationRouting: readDictationRouting(Boolean(keyValue("DEEPGRAM_API_KEY")?.trim())) } : {}), ...(fileAccessError ? { fileAccessError } : {}) });
 }

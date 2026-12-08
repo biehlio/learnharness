@@ -164,7 +164,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 			if (url === "/api/settings") {
 				state.reads++;
 				if (state.nextRead) { const response = state.nextRead; state.nextRead = undefined; return response; }
-				return state.readFails ? Response.json({}, { status: 500 }) : Response.json({ settings: state.record });
+				return state.readFails ? Response.json({}, { status: 500 }) : Response.json({ settings: state.record, dictationRouting: resolveDictationRouting(state.record?.dictation) });
 			}
 			if (withSettings && url !== "/api/settings/dictation") return Response.json({});
 			assert.equal(url, "/api/settings/dictation");
@@ -173,7 +173,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 			const patch = JSON.parse(init.body as string);
 			const merged = { ...resolveDictationRouting(state.record.dictation).preferences, ...patch };
 			state.record = { ...state.record, dictation: patch.engine ? dictationEngineChoice(merged, patch.engine) : merged };
-			return Response.json({ settings: state.record });
+			return Response.json({ settings: state.record, dictationRouting: resolveDictationRouting(state.record?.dictation) });
 		},
 	})) {
 		previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -302,7 +302,7 @@ test("waits for the saved language; reconnect preserves it and finals still flus
 	assert.equal(f.state.active, true, "the settings row locks while connecting");
 	assert.equal(f.state.captures, 0);
 	assert.equal(Socket.all.length, 0, "must not open a default-English socket before settings arrive");
-	await act(async () => { read.resolve(Response.json({ settings: f.state.record })); });
+	await act(async () => { read.resolve(Response.json({ settings: f.state.record, dictationRouting: resolveDictationRouting(f.state.record?.dictation) })); });
 	const first = Socket.all[0]!;
 	assert.equal(first.language, "pl");
 	await act(async () => { first.open(); first.final("Cześć"); });
@@ -375,7 +375,7 @@ test("a shortcut waits for a language save made by the separate settings control
 	await act(async () => { f.dictation.toggle(); });
 	assert.equal(f.state.captures, 0);
 	f.state.record.dictation = { ...f.setting.preferences, language: "multi" };
-	await act(async () => { write.resolve(Response.json({ settings: f.state.record })); await saved; });
+	await act(async () => { write.resolve(Response.json({ settings: f.state.record, dictationRouting: resolveDictationRouting(f.state.record?.dictation) })); await saved; });
 	assert.equal(Socket.all[0]!.language, "multi");
 });
 
@@ -389,7 +389,7 @@ test("a saved-language refresh gates capture even when an older choice is cached
 	await act(async () => { f.dictation.toggle(); });
 	assert.equal(f.state.captures, 0);
 	assert.equal(Socket.all.length, 0);
-	await act(async () => { read.resolve(Response.json({ settings: f.state.record })); });
+	await act(async () => { read.resolve(Response.json({ settings: f.state.record, dictationRouting: resolveDictationRouting(f.state.record?.dictation) })); });
 	assert.equal(Socket.all[0]!.language, "multi");
 });
 
@@ -412,7 +412,7 @@ test("cancel while settings load does not open a microphone or socket later", as
 	await f.mount();
 	await act(async () => { f.dictation.toggle(); });
 	await act(async () => { f.dictation.cancel(); });
-	await act(async () => { read.resolve(Response.json({ settings: f.state.record })); });
+	await act(async () => { read.resolve(Response.json({ settings: f.state.record, dictationRouting: resolveDictationRouting(f.state.record?.dictation) })); });
 	assert.equal(f.dictation.phase, "idle");
 	assert.equal(f.state.captures, 0);
 	assert.equal(Socket.all.length, 0);
@@ -429,7 +429,7 @@ test("reopening settings during a save shares its busy state and rejects a compe
 	assert.equal(f.setting.saving, true);
 	assert.equal(await f.setting.save("en"), false, "a different selection cannot inherit another write's success");
 	f.state.record.dictation = { ...f.setting.preferences, language: "multi" };
-	await act(async () => { write.resolve(Response.json({ settings: f.state.record })); await first; });
+	await act(async () => { write.resolve(Response.json({ settings: f.state.record, dictationRouting: resolveDictationRouting(f.state.record?.dictation) })); await first; });
 	assert.equal(f.setting.saving, false);
 	assert.equal(f.setting.language, "multi");
 });
@@ -452,7 +452,7 @@ test("unmount during a pending language read prevents orphaned capture", async (
 	await f.mount();
 	await act(async () => { f.dictation.toggle(); });
 	await f.unmount();
-	await act(async () => { read.resolve(Response.json({ settings: f.state.record })); });
+	await act(async () => { read.resolve(Response.json({ settings: f.state.record, dictationRouting: resolveDictationRouting(f.state.record?.dictation) })); });
 	assert.equal(f.state.captures, 0);
 	assert.equal(Socket.all.length, 0);
 	assert.equal(isDictationActive(), false);
@@ -999,7 +999,7 @@ for (const succeeds of [true, false]) test(`ElevenLabs recording waits for pendi
 	assert.equal(f.state.captures, 0);
 	assert.equal(Socket.all.length, 0);
 	f.state.record.dictation!.elevenlabsLanguage = "multi";
-	await act(async () => { write.resolve(succeeds ? Response.json({ settings: f.state.record }) : Response.json({}, { status: 500 })); await saved; });
+	await act(async () => { write.resolve(succeeds ? Response.json({ settings: f.state.record, dictationRouting: resolveDictationRouting(f.state.record?.dictation) }) : Response.json({}, { status: 500 })); await saved; });
 	assert.equal(await saved, succeeds);
 	if (!succeeds) { assert.equal(f.state.captures, 0); assert.equal(Socket.all.length, 0); assert.match(f.dictation.error!, /Could not save/); return; }
 	const socket = Socket.all[0]!;

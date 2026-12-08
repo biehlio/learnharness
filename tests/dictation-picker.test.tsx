@@ -62,7 +62,7 @@ async function fixture(failRead = false) {
 		fetch: async (url: string, init?: RequestInit) => {
 			if (url === "/api/stt/local") return Response.json({ model: { state: "ready", totalBytes: 670_000_000, id: "fixture", label: "Fixture" } });
 			if (url === "/api/keys") return Response.json({ keys: state.keys, providers: [] });
-			if (url === "/api/settings") return state.failRead ? Response.json({}, { status: 500 }) : Response.json({ settings: state.record });
+			if (url === "/api/settings") return state.failRead ? Response.json({}, { status: 500 }) : Response.json({ settings: state.record, dictationRouting: resolveDictationRouting(state.record?.dictation) });
 			assert.equal(url, "/api/settings/dictation");
 			const body = JSON.parse(init!.body as string);
 			state.writes.push(body.language);
@@ -70,7 +70,7 @@ async function fixture(failRead = false) {
 			if (state.failWrite) return Response.json({}, { status: 500 });
 			const merged = { ...resolveDictationRouting(state.record.dictation).preferences, ...body };
 			state.record = { ...state.record, dictation: body.engine ? dictationEngineChoice(merged, body.engine) : merged };
-			return Response.json({ settings: state.record });
+			return Response.json({ settings: state.record, dictationRouting: resolveDictationRouting(state.record?.dictation) });
 		},
 	})) {
 		previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
@@ -207,7 +207,7 @@ test("a remounted picker stays disabled throughout an outstanding save", async (
 	await click(trigger());
 	assert.equal(menu(), null);
 	f.state.record.dictation = { ...f.state.record.dictation, language: "multi" };
-	await act(async () => { complete(Response.json({ settings: f.state.record })); });
+	await act(async () => { complete(Response.json({ settings: f.state.record, dictationRouting: resolveDictationRouting(f.state.record?.dictation) })); });
 	assert.equal(trigger().disabled, false);
 	assert.match(trigger().textContent!, /Multilingual/);
 	assert.deepEqual(f.state.writes, ["multi"]);
@@ -404,7 +404,7 @@ test("ElevenLabs provider and language controls stay locked during saves and act
 	assert.equal(trigger().disabled, true);
 	assert.equal(byTest("dictation-engine").disabled, true);
 	f.state.record.dictation!.elevenlabsLanguage = "multi";
-	await act(async () => { complete(Response.json({ settings: f.state.record })); });
+	await act(async () => { complete(Response.json({ settings: f.state.record, dictationRouting: resolveDictationRouting(f.state.record?.dictation) })); });
 	assert.match(trigger().textContent!, /Multilingual/);
 	await click(trigger());
 	await act(async () => { setDictationActive(true); });

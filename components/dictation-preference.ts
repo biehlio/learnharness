@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { normalizeBaseUrl, type GroqDictationModel, resolveDictationRouting, type DictationRunConfig, type DictationRouting, type DictationEngineId, type ElevenLabsDictationLanguage, type DictationLanguage, type DictationSettings, type UserSettings } from "@/src/core";
+import { DICTATION_CHOICE_REQUIRED, normalizeBaseUrl, type GroqDictationModel, resolveDictationRouting, type DictationRunConfig, type DictationRouting, type DictationEngineId, type ElevenLabsDictationLanguage, type DictationLanguage, type DictationSettings, type UserSettings } from "@/src/core";
 import { notifySettingsSaved, onSettingsSaved } from "@/components/settings-signal";
 export type { DictationRunConfig } from "@/src/core";
 
@@ -88,11 +88,20 @@ export function createDictationLanguageStore(request: typeof fetch, saved: () =>
 			try {
 				const res = await request("/api/settings/dictation", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
 				if (!res.ok) throw new Error();
-				const body = await res.json() as { settings?: UserSettings; };
+				const body = await res.json() as { settings?: UserSettings; dictationRouting?: DictationRouting; };
 				const confirmed = body.settings?.dictation;
 				if (!confirmed || Object.entries(patch).some(([key, value]) => JSON.stringify(confirmed[key as keyof DictationSettings]) !== JSON.stringify(value))) throw new Error();
-				const next = resolveDictationRouting(confirmed);
-				if (!next.configuration) throw new Error();
+				const reported = body.dictationRouting;
+				if (!reported?.configuration || reported.error !== null) throw new Error();
+				const next = resolveDictationRouting(reported.preferences);
+				if (!next.configuration || Object.entries(next.configuration).some(([key, value]) => reported.configuration![key as keyof DictationRunConfig] !== value)) throw new Error();
+				const echoed = resolveDictationRouting(confirmed);
+				if (echoed.error && echoed.error !== DICTATION_CHOICE_REQUIRED) throw new Error();
+				// Only the server can confirm legacy keyed Deepgram. Its effective
+				// selection need not be materialized by a language-only write.
+				if (confirmed.engine === undefined && confirmed.provider === undefined && next.configuration.engine === "deepgram") echoed.preferences.engine = "deepgram";
+				const fields = new Set([...Object.keys(echoed.preferences), ...Object.keys(next.preferences)]);
+				if ([...fields].some(key => JSON.stringify(echoed.preferences[key as keyof DictationSettings]) !== JSON.stringify(next.preferences[key as keyof DictationSettings]))) throw new Error();
 				needsRead = false;
 				failedWrite = false;
 				accept(next);
