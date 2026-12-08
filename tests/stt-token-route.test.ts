@@ -8,6 +8,7 @@ const originalFetch = globalThis.fetch;
 const originalAuthFile = process.env.LH_AUTH_FILE;
 const originalDataDir = process.env.LH_DATA_DIR;
 const originalDeepgramKey = process.env.DEEPGRAM_API_KEY;
+const originalElevenLabsKey = process.env.ELEVENLABS_API_KEY;
 const originalIgnoreEnvKeys = process.env.LH_IGNORE_ENV_KEYS;
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-stt-token-"));
@@ -17,11 +18,12 @@ fs.writeFileSync(authFile, "{}");
 process.env.LH_AUTH_FILE = authFile;
 process.env.LH_DATA_DIR = path.join(tmpDir, "data");
 delete process.env.DEEPGRAM_API_KEY;
+delete process.env.ELEVENLABS_API_KEY;
 delete process.env.LH_IGNORE_ENV_KEYS;
 
 const { GET } = await import("../app/api/stt/token/route.ts");
 
-function restoreEnvVar(name: "LH_AUTH_FILE" | "LH_DATA_DIR" | "DEEPGRAM_API_KEY" | "LH_IGNORE_ENV_KEYS", value: string | undefined) {
+function restoreEnvVar(name: "LH_AUTH_FILE" | "LH_DATA_DIR" | "ELEVENLABS_API_KEY" | "DEEPGRAM_API_KEY" | "LH_IGNORE_ENV_KEYS", value: string | undefined) {
 	if (value === undefined) delete process.env[name];
 	else process.env[name] = value;
 }
@@ -29,6 +31,7 @@ function restoreEnvVar(name: "LH_AUTH_FILE" | "LH_DATA_DIR" | "DEEPGRAM_API_KEY"
 afterEach(() => {
 	globalThis.fetch = originalFetch;
 	delete process.env.DEEPGRAM_API_KEY;
+	delete process.env.ELEVENLABS_API_KEY;
 	delete process.env.LH_IGNORE_ENV_KEYS;
 	fs.writeFileSync(authFile, "{}");
 });
@@ -38,6 +41,7 @@ after(() => {
 	restoreEnvVar("LH_AUTH_FILE", originalAuthFile);
 	restoreEnvVar("LH_DATA_DIR", originalDataDir);
 	restoreEnvVar("DEEPGRAM_API_KEY", originalDeepgramKey);
+	restoreEnvVar("ELEVENLABS_API_KEY", originalElevenLabsKey);
 	restoreEnvVar("LH_IGNORE_ENV_KEYS", originalIgnoreEnvKeys);
 	fs.rmSync(tmpDir, { recursive: true, force: true });
 });
@@ -191,4 +195,46 @@ describe("GET /api/stt/token", () => {
 		assert.equal((capturedInit?.headers as Record<string, string>)?.Authorization, "Token dg-test-key-0123456789");
 		assert.equal(capturedInit?.body, JSON.stringify({ ttl_seconds: 300 }));
 	});
+});
+
+const elevenRequest = () => new Request("http://localhost/api/stt/token?provider=elevenlabs");
+it("ElevenLabs mints only a single-use realtime token with the server-held key", async () => {
+	process.env.ELEVENLABS_API_KEY = "synthetic-elevenlabs-server-key";
+	globalThis.fetch = async (url, init) => {
+		assert.equal(String(url), "https://api.elevenlabs.io/v1/single-use-token/realtime_scribe");
+		assert.equal(init?.method, "POST");
+		assert.equal(new Headers(init?.headers).get("xi-api-key"), "synthetic-elevenlabs-server-key");
+		return Response.json({ token: "synthetic-single-use-token", api_key: "must-not-reach-browser" });
+	};
+	const response = await GET(elevenRequest());
+	assert.equal(response.status, 200);
+	assert.deepEqual(await response.json(), { token: "synthetic-single-use-token" });
+	assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+it("ElevenLabs missing credentials never use the configured Deepgram key", async () => {
+	process.env.DEEPGRAM_API_KEY = "synthetic-configured-deepgram-key";
+	globalThis.fetch = async () => { assert.fail("no upstream request without selected provider key"); };
+	const response = await GET(elevenRequest());
+	assert.equal(response.status, 503);
+	assert.match((await response.json()).message, /ELEVENLABS_API_KEY/);
+});
+for (const status of [401, 403, 429, 500]) it(`ElevenLabs upstream ${status} identifies provider without leaking upstream content`, async () => {
+	process.env.ELEVENLABS_API_KEY = "synthetic-elevenlabs-server-key";
+	globalThis.fetch = async () => new Response("private-upstream-content", { status });
+	const response = await GET(elevenRequest());
+	assert.equal(response.status, 502);
+	const body = await response.json();
+	assert.match(body.message, /ElevenLabs/);
+	assert.doesNotMatch(body.message, /private-upstream-content/);
+	if (status === 401 || status === 403) assert.match(body.message, /Settings → Providers → Dictation/);
+});
+it("ElevenLabs malformed success and network errors are explicit, and unknown providers never mint", async () => {
+	process.env.ELEVENLABS_API_KEY = "synthetic-elevenlabs-server-key";
+	globalThis.fetch = async () => Response.json({});
+	assert.match((await (await GET(elevenRequest())).json()).message, /ElevenLabs.*no token/);
+	globalThis.fetch = async () => { throw new Error("private-network-content"); };
+	assert.equal((await (await GET(elevenRequest())).json()).message, "ElevenLabs unreachable");
+	globalThis.fetch = async () => { assert.fail("unknown provider must not mint"); };
+	assert.equal((await GET(new Request("http://localhost/api/stt/token?provider=other"))).status, 400);
 });

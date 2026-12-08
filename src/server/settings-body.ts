@@ -4,14 +4,19 @@
  * 2026-09-18): identical parse, identical errors. The section parsers
  * (settings-storage wave, 2026-09-19) follow the same house rules.
  *
- * Replace-whole semantics: the client sends the complete desired SECTION;
+ * Replace-whole semantics except dictation (its route preserves omitted fields):
+ * the client sends the complete desired SECTION;
  * absent fields are absent overrides ({} clears everything). No merges, so
  * a stale client can never resurrect a cleared override. Unknown body keys
- * are dropped (same tolerance as parseSettingsBody) — unknown DISK keys are
+ * are dropped except dictation’s forward-compatible fields (same tolerance
+ * as parseSettingsBody elsewhere) — unknown DISK keys are
  * a different concern and are preserved by the sanitizer (core/settings.ts).
  */
 
 import path from "node:path";
+import { DICTATION_CHOICE_REQUIRED, resolveDictationRouting } from "../core/dictation-routing.ts";
+import { normalizeBaseUrl } from "../core/settings.ts";
+import { isDictationEngineId } from "../core/dictation.ts";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { isHexColor, type ChatSettings } from "../core";
 import { COLOR_OVERRIDE_KEYS, isThemeId, type AppearanceColorOverrides, type ColorOverrideKey } from "../core/themes.ts";
@@ -32,7 +37,6 @@ import type {
 import { BACKGROUND_MODEL_ROLES, CACHE_RETENTIONS, COMPACTION_THRESHOLD_FLOOR, CUSTOM_MODEL_PIN_FLOOR, DISCLOSURE_KINDS, EXTRACTION_CHUNK_TOKENS_FLOOR, isTranscriptMaxWidth, MODEL_SLOTS, TRANSCRIPT_WIDTH_MAX_REM, TRANSCRIPT_WIDTH_MIN_REM } from "../core/settings.ts";
 import { WRITABLE_TOOL_KEYS } from "../core/pending.ts";
 import { isSearchEngineId, SEARCH_ENGINES } from "../core/search.ts";
-import { isDictationLanguage } from "../core/dictation.ts";
 import { parseFileAccessSettings } from "../core/file-access.ts";
 
 /** Parsed-or-rejected — `ok: false` carries the 400's error message. */
@@ -475,13 +479,23 @@ export function parseCompactionSettingsBody(body: unknown): SettingsBodyResult<C
 	return { ok: true, settings };
 }
 
-/** dictation: { language?: one of Nova-3's supported language codes } */
+/** Independent provider preferences; language remains the legacy Deepgram field. */
 export function parseDictationSettingsBody(body: unknown): SettingsBodyResult<DictationSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
-	if (raw.language === undefined) return { ok: true, settings: {} };
-	if (!isDictationLanguage(raw.language)) return { ok: false, error: "Unsupported dictation language" };
-	return { ok: true, settings: { language: raw.language } };
+	if (raw.engine !== undefined && raw.engine !== null && !isDictationEngineId(raw.engine)) return { ok: false, error: "Unsupported dictation engine" };
+	const routing = resolveDictationRouting(raw);
+	if (routing.error && routing.error !== DICTATION_CHOICE_REQUIRED) return { ok: false, error: routing.error };
+	const settings = { ...raw } as DictationSettings;
+	if (raw.customBaseUrl !== undefined) {
+		if (typeof raw.customBaseUrl !== "string" || raw.customBaseUrl.length > 2048 || (raw.customBaseUrl.trim() && !normalizeBaseUrl(raw.customBaseUrl))) return { ok: false, error: "Invalid transcription server base URL" };
+		settings.customBaseUrl = normalizeBaseUrl(raw.customBaseUrl);
+	}
+	if (raw.customModel !== undefined) {
+		if (typeof raw.customModel !== "string" || raw.customModel.length > 256) return { ok: false, error: "Invalid transcription model name" };
+		settings.customModel = raw.customModel.trim();
+	}
+	return { ok: true, settings };
 }
 
 /** The custom endpoint's per-model pins (PATCH /api/custom-provider): the

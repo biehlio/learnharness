@@ -1,0 +1,15 @@
+# Reconcile dictation engines without replacing explicit learner choices
+
+Upstream introduced a multi-engine dictation foundation while this fork independently added ElevenLabs, per-provider language memory, and explicit acknowledgment of incomplete recordings. Adopt upstream’s recorder/session foundation through a selective port of [#1190](https://github.com/amosblomqvist/learnharness/pull/1190) (`93dd0401`) and the related editor fix [#1189](https://github.com/amosblomqvist/learnharness/pull/1189) (`7ae57661`), retaining ElevenLabs and extending independent preferences and destination-local failure acknowledgment across all engines. A full upstream merge is excluded because other changes are being selectively reconciled on `integrate/upstream-non-dictation`; implementation remains on `dictate` until its own integration gates pass.
+
+## Consequences
+
+- The unified engine selection includes Deepgram, ElevenLabs, Parakeet, OpenAI, Groq, and custom transcription servers. Use contextual credentials/setup rather than permanently displaying the original two provider-key rows; switching engines retains credentials and preferences.
+- Preserve explicit saved selections and legacy Deepgram setups with a Deepgram key. Fresh installations require a choice; conflicting old provider and new engine fields require explicit resolution rather than silently choosing an audio destination.
+- Preserve independent language choices for each engine supporting a language setting. New OpenAI, Groq, and custom choices start at Automatic; Parakeet remains Automatic-only. An upstream shared-language record seeds Deepgram’s saved language and, when a batch engine is explicitly selected, that engine’s effective language hint; existing ElevenLabs choices remain intact.
+- Require fresh server confirmation of routing before microphone capture, and block capture on failed confirmation or unconfirmed routing writes. Never fall back to another engine.
+- Adopt upstream’s final worklet-frame flushing and propagation of terminal Deepgram failures. Unlike upstream’s later-explicit-Send recovery, failed recordings continue blocking their affected destination until explicit **Dismiss error** acknowledgment or a successful new recording there; starting or cancelling a retry does not acknowledge the failure, and unrelated destinations remain independent.
+- Retain ElevenLabs’ single-use authentication and approved finalization policy: manual segments of at most 20 seconds, buffering while awaiting acknowledgment, a 10-second acknowledgment deadline, and explicit failure retaining only confirmed text rather than reporting incomplete delivery as success.
+- Include the selected upstream changes’ required runtime, packaging, licenses, and tests. Keep their other engine-specific behavior, model defaults, batch limits, local model management, and custom-server credential protections unless a newly discovered conflict requires a human decision.
+
+This records an approved design, not a claim that the reconciliation is implemented. A new spec and tickets precede implementation.

@@ -39,7 +39,7 @@ export function emptyTerminalLearnResponse(record: readonly LhMessage[]): boolea
 }
 
 function isEmptyTerminal(record: readonly LhMessage[], response: LearnResponseState): boolean {
-	return (response.outcome === "await-input" || response.outcome === "complete") && !replyHasLearnerMaterial(record);
+	return (response.outcome === "continue" || response.outcome === "await-input" || response.outcome === "complete") && !replyHasLearnerMaterial(record);
 }
 
 function settledLearnResponseState(record: readonly LhMessage[]): LearnResponseState | undefined {

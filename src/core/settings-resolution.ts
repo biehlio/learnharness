@@ -81,7 +81,7 @@ export function resolveExpandByDefault(stored: AppearanceSettings["expandByDefau
 /** The concrete view: every knob resolved, no absent fields. */
 export interface EffectiveSettings {
 	general: Required<GeneralSettings>;
-	dictation: Required<DictationSettings>;
+	dictation: DictationSettings & { language: NonNullable<DictationSettings["language"]>; elevenlabsLanguage: NonNullable<DictationSettings["elevenlabsLanguage"]> };
 	agent: {
 		workerRequestConcurrency: number;
 		models: Record<BackgroundModelRole, EffectiveModelSpec | undefined>;
@@ -207,7 +207,10 @@ export function resolveSettings(record: UserSettings | null): EffectiveSettings 
 			autoUpdate: record?.general?.autoUpdate ?? FACTORY_SETTINGS.general.autoUpdate,
 		},
 		dictation: {
+			...record?.dictation,
 			language: record?.dictation?.language ?? FACTORY_SETTINGS.dictation.language,
+			provider: record?.dictation?.provider ?? FACTORY_SETTINGS.dictation.provider,
+			elevenlabsLanguage: record?.dictation?.elevenlabsLanguage ?? FACTORY_SETTINGS.dictation.elevenlabsLanguage,
 		},
 		agent: {
 			workerRequestConcurrency: agent.workerRequestConcurrency ?? FACTORY_SETTINGS.agent.workerRequestConcurrency,

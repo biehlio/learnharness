@@ -203,6 +203,22 @@ async function fixture(initial: string, singleLine = false) {
 		root, doc, select, event, writes, selection,
 		get value() { return value; }, get keys() { return keys; },
 		async external(next: string) { await act(async () => { value = next; draw(); }); },
+		// Model the browser's default collapsed-caret typing action at the DOM boundary.
+		async typeText(text: string) {
+			await event("beforeinput", { inputType: "insertText", data: text, isComposing: false });
+			const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+			assert.ok(anchorNode && anchorNode === focusNode && anchorOffset === focusOffset);
+			if (anchorNode.nodeType === 3) {
+				const node = anchorNode as Text;
+				node.data = node.data.slice(0, anchorOffset) + text + node.data.slice(anchorOffset);
+				selection.setBaseAndExtent(node, anchorOffset + text.length, node, anchorOffset + text.length);
+			} else {
+				const node = doc.createTextNode(text);
+				anchorNode.insertBefore(node, anchorNode.childNodes[anchorOffset] ?? null);
+				selection.setBaseAndExtent(node, text.length, node, text.length);
+			}
+			await event("input", { inputType: "insertText", data: text });
+		},
 		async nativeText(next: string, inputType = "insertText") {
 			await event("beforeinput", { inputType, isComposing: false });
 			root.replaceChildren(doc.createTextNode(next));
@@ -498,6 +514,157 @@ test("external dictation append/reset and drop at an unfocused saved selection",
 	assert.equal(readPathInput(f.root), "");
 	await f.event("keydown", { key: "z", ctrlKey: true });
 	assert.equal(f.value, "");
+});
+
+test("unfocused dictation appends wait for focus, then subsequent typing resumes at the end", async () => {
+	const f = await fixture("one two  ");
+	f.select(3);
+	const elsewhere = f.doc.getElementById("elsewhere")!;
+	elsewhere.focus();
+	const selectionWrites = f.selection.writes;
+	await f.external("one two spoken");
+	await f.external("one two spoken again");
+	assert.equal(f.doc.activeElement, elsewhere, "dictation must not steal focus");
+	assert.equal(f.selection.writes, selectionWrites);
+	f.root.focus();
+	// linkedom does not dispatch focus or place the browser's initial caret.
+	restorePathSelection(f.root, { anchor: 0, focus: 0 });
+	await f.event("focus");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 20, focus: 20 });
+	await f.typeText("!");
+	assert.equal(f.value, "one two spoken again!");
+	await f.event("keydown", { key: "z", ctrlKey: true });
+	assert.equal(f.value, "one two spoken again");
+	await f.event("keydown", { key: "z", ctrlKey: true });
+	assert.equal(f.value, "one two spoken");
+	await f.event("keydown", { key: "z", ctrlKey: true });
+	assert.equal(f.value, "one two  ");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 3, focus: 3 });
+});
+
+test("first dictation into an empty field moves the caret only on the next keyboard focus", async () => {
+	const f = await fixture("");
+	const elsewhere = f.doc.getElementById("elsewhere")!;
+	elsewhere.focus();
+	const selectionWrites = f.selection.writes;
+	await f.external("dictated phrase");
+	assert.equal(f.doc.activeElement, elsewhere);
+	assert.equal(f.selection.writes, selectionWrites);
+	f.root.focus();
+	restorePathSelection(f.root, { anchor: 0, focus: 0 });
+	await f.event("focus");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 15, focus: 15 });
+	await f.typeText("!");
+	assert.equal(f.value, "dictated phrase!");
+
+	// Subsequent focus without another append leaves the browser's caret alone.
+	f.select(4);
+	elsewhere.focus();
+	f.root.focus();
+	restorePathSelection(f.root, { anchor: 2, focus: 2 });
+	await f.event("focus");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 2, focus: 2 });
+});
+
+test("ordinary controlled prefix changes preserve selection behavior and undo history", async () => {
+	const f = await fixture("draft");
+	f.select(3, 1);
+	await f.external("drafted");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 3, focus: 1 });
+	const elsewhere = f.doc.getElementById("elsewhere")!;
+	elsewhere.focus();
+	const selectionWrites = f.selection.writes;
+	await f.external("draftedly");
+	assert.equal(f.doc.activeElement, elsewhere);
+	assert.equal(f.selection.writes, selectionWrites);
+	f.root.focus();
+	restorePathSelection(f.root, { anchor: 1, focus: 1 });
+	await f.event("focus");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 1, focus: 1 }, "a prefix alone is not enough to imply dictation");
+	await f.typeText("!");
+	assert.equal(f.value, "d!raftedly");
+	await f.event("keydown", { key: "z", ctrlKey: true });
+	assert.equal(f.value, "draftedly");
+	await f.event("keydown", { key: "z", ctrlKey: true });
+	assert.equal(f.value, "drafted");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 3, focus: 1 });
+	await f.event("keydown", { key: "z", ctrlKey: true });
+	assert.equal(f.value, "draft");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 3, focus: 1 });
+});
+
+test("mouse caret placement and controlled resets do not inherit an old dictation caret", async () => {
+	const f = await fixture("one two");
+	const elsewhere = f.doc.getElementById("elsewhere")!;
+	f.select(3);
+	elsewhere.focus();
+	await f.external("one two spoken");
+	await f.event("pointerdown");
+	f.root.focus();
+	restorePathSelection(f.root, { anchor: 1, focus: 1 });
+	await f.event("focus");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 1, focus: 1 });
+	elsewhere.focus();
+	await f.external("one two spoken again");
+	await f.external("Another draft");
+	f.root.focus();
+	restorePathSelection(f.root, { anchor: 0, focus: 0 });
+	await f.event("focus");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 0, focus: 0 });
+});
+
+test("focused dictation preserves an interior selection and follows an existing end caret", async () => {
+	const f = await fixture("one two");
+	f.select(3, 1);
+	await f.external("one two spoken");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 3, focus: 1 });
+	f.select(3);
+	await f.typeText("!");
+	assert.equal(f.value, "one! two spoken");
+	f.select(f.value.length);
+	await f.external("one! two spoken again");
+	await f.typeText("!");
+	assert.equal(f.value, "one! two spoken again!");
+});
+
+test("unfocused dictation keeps file references intact and explicit insertion owns its saved caret", async () => {
+	const f = await fixture("read `/notes.pdf` now");
+	f.select(4);
+	const elsewhere = f.doc.getElementById("elsewhere")!;
+	elsewhere.focus();
+	await f.external("read `/notes.pdf` now spoken");
+	assert.equal(f.doc.activeElement, elsewhere);
+	assert.equal(f.root.querySelector(`[${PATH_SOURCE_ATTRIBUTE}]`)?.getAttribute(PATH_SOURCE_ATTRIBUTE), "`/notes.pdf`");
+	f.root.focus();
+	restorePathSelection(f.root, { anchor: 0, focus: 0 });
+	await f.event("focus");
+	await f.typeText("!");
+	assert.equal(f.value, "read `/notes.pdf` now spoken!");
+	f.select(4);
+	elsewhere.focus();
+	await f.external("read `/notes.pdf` now spoken! again");
+	await f.event(INSERT_FILE_PATHS_EVENT, { detail: ["/other.pdf"] });
+	assert.equal(f.value, "read `/other.pdf` `/notes.pdf` now spoken! again");
+	await f.event("focus");
+	await f.typeText(" typed");
+	assert.equal(f.value, "read `/other.pdf` typed `/notes.pdf` now spoken! again");
+});
+
+test("dictation-shaped external updates wait for composition without moving its caret", async () => {
+	const f = await fixture("one two");
+	f.select(3);
+	await f.event("compositionstart");
+	f.root.replaceChildren(f.doc.createTextNode("one中 two"));
+	f.select(4);
+	await f.event("input", { isComposing: true });
+	await f.external("one two spoken");
+	assert.equal(readPathInput(f.root), "one中 two");
+	assert.deepEqual(f.writes, []);
+	await f.event("compositionend");
+	assert.equal(f.value, "one中 two spoken");
+	assert.deepEqual(readPathSelection(f.root), { anchor: 4, focus: 4 });
+	await f.typeText("!");
+	assert.equal(f.value, "one中! two spoken");
 });
 
 test("plaintext paste ignores HTML and copy/cut use full token source in either direction", async () => {

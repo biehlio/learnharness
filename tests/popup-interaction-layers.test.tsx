@@ -238,6 +238,7 @@ function mockKeys() {
 	const writes: { path: string; body: unknown }[] = [];
 	globalThis.fetch = async (input, init) => {
 		const path = String(input);
+		if (path === "/api/settings") return Response.json({ settings: { version: 1, dictation: { engine: "deepgram", language: "en" } } });
 		if (init?.method && init.method !== "GET") {
 			writes.push({ path, body: JSON.parse(String(init.body)) });
 			return Response.json({ ok: true });
@@ -350,6 +351,7 @@ test("ordinary credential mutations keep drafts and signal only acknowledged sav
 	const unsubscribe = onSettingsSaved(section => { if (section === "keys") signals++; });
 	globalThis.fetch = async (input, init) => {
 		const path = String(input);
+		if (path === "/api/settings") return Response.json({ settings: { version: 1, dictation: { engine: "deepgram", language: "en" } } });
 		if (path === "/api/keys") {
 			reads++;
 			return Response.json({ keys: [{ id: "DEEPGRAM_API_KEY", info: null, present, masked: present ? "…test (40 chars)" : null, source: present ? "file" : "none", shadowedByEnv: false }], providers: [{ id: "alpha", envVar: "ALPHA_API_KEY", label: "Alpha" }] });

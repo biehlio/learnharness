@@ -1,4 +1,5 @@
 "use client";
+
 /**
  * The Keys section (wave-5 polish, 2026-09-21 — owner design): a MINIMAL
  * key-value table. Provider left, masked key right, no description hints
@@ -23,6 +24,7 @@
  * effect immediately. Plaintext never returns from the store.
  */
 
+import { ParakeetDictationSettings } from "./parakeet-dictation-settings";
 import { useEffect, useRef, useState } from "react";
 import {
 	AUTH_KEYS,
@@ -43,7 +45,10 @@ import { useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
-import { DictationLanguageSetting } from "@/components/dictation-language";
+import { useDictationLanguage } from "@/components/dictation-preference";
+import { DICTATION_ENGINES } from "@/src/core";
+import { CustomDictationSettings, GroqDictationModelSetting } from "./dictation-settings";
+import { DictationLanguageSetting, DictationProviderSetting } from "@/components/dictation-language";
 
 /** One pi-ai provider with plain API-key auth (the Platform seam —
  *  derived from pi-ai's own env-key table; no drift possible). */
@@ -372,6 +377,10 @@ function AddProviderRow({
 	);
 }
 
+// OpenAI's dictation editor must not alias its model-key editor.
+const dictationRowId = (id: string) => ["OPENAI_API_KEY", "GROQ_API_KEY"].includes(id) ? `dictation:${id}` : id;
+const isDictationEditor = (row: string | null) => row !== null && ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "dictation:OPENAI_API_KEY", "dictation:GROQ_API_KEY", "dictation:custom"].includes(row);
+
 export function KeysSection({
 	/** A deep-linked row to unfold on arrival (zero-keys wave): the
 	 *  dictation error's click lands here on DEEPGRAM_API_KEY. Followed
@@ -381,6 +390,9 @@ export function KeysSection({
 }: {
 	initialRow?: string;
 }) {
+	const dictationPreference = useDictationLanguage();
+	const selectedDictationKey = DICTATION_ENGINES.find(engine => engine.id === dictationPreference.engine);
+	const dictationKeyId = selectedDictationKey && "keyId" in selectedDictationKey ? selectedDictationKey.keyId : null;
 	const [statuses, setStatuses] = useState<AuthKeyStatus[] | null>(null);
 	const [providers, setProviders] = useState<ProviderKeyInfo[] | undefined>(undefined);
 	const [loading, setLoading] = useState(true);
@@ -397,10 +409,14 @@ export function KeysSection({
 	const [custom, setCustom] = useState<CustomStatus | null>(null);
 	const [addingCustom, setAddingCustom] = useState(false);
 	const [customEditorMounted, setCustomEditorMounted] = useState(false);
+	const hiddenDictationEditor = isDictationEditor(openRow) && openRow !== (dictationPreference.engine === "custom" ? "dictation:custom" : dictationKeyId ? dictationRowId(dictationKeyId) : null);
+	useEffect(() => {
+		if (hiddenDictationEditor && statuses !== null) setOpenRow(null);
+	}, [hiddenDictationEditor, statuses]);
 	const editorScopeRef = useRef<HTMLDivElement>(null);
 	useInteractionLayer({
 		kind: "view", rootRef: editorScopeRef,
-		enabled: openRow !== null || adding !== null || addingCustom,
+		enabled: (openRow !== null && !hiddenDictationEditor) || adding !== null || addingCustom,
 		onClose: () => {
 			setOpenRow(null);
 			setAdding(null);
@@ -441,8 +457,11 @@ export function KeysSection({
 	// same while-open pattern the dialog's section nav uses) unfolds the
 	// named row; a fresh mount seeds it via the useState initializer.
 	useEffect(() => {
-		if (initialRow !== undefined) setOpenRow(initialRow);
-	}, [initialRow]);
+		if (initialRow === "dictation") {
+			setOpenRow(null);
+			editorScopeRef.current?.querySelector('[data-testid="group-dictation"]')?.scrollIntoView?.({ block: "nearest" });
+		} else if (initialRow !== undefined) setOpenRow(initialRow);
+	}, [initialRow, loading]);
 
 	async function saveKey(id: string, value: string): Promise<string | null> {
 		const res = await fetch(`/api/keys/${id}`, {
@@ -599,14 +618,16 @@ export function KeysSection({
 			</SettingsGroup>
 
 			{(["Dictation", "Search"] as const).map((label) => <SettingsGroup key={label} label={label} testid={label === "Dictation" ? "group-dictation" : "group-search"}>
-				{toolRows.filter((status) => label === "Dictation" ? status.id === "DEEPGRAM_API_KEY" : status.id !== "DEEPGRAM_API_KEY").map((status) => (
+				{label === "Dictation" && <DictationProviderSetting />}
+				{(label === "Dictation" ? ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY"].map(id => statuses.find(status => status.id === id) ?? { id, info: null, present: false, masked: null, source: "none" as const, shadowedByEnv: false }) : toolRows.filter(status => !["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY"].includes(status.id))).map((status) => (
+                    <div key={status.id} hidden={label === "Dictation" && status.id !== dictationKeyId} inert={label === "Dictation" && status.id !== dictationKeyId} style={{ display: label === "Dictation" && status.id !== dictationKeyId ? "none" : undefined }}>
 					<KeyTableRow
 						key={status.id}
-						label={status.info?.label ?? status.id}
+						label={status.info?.label ?? (status.id === "OPENAI_API_KEY" ? "OpenAI" : status.id === "GROQ_API_KEY" ? "Groq" : status.id)}
 						docsUrl={status.info?.docsUrl}
 						status={status}
-						expanded={openRow === status.id}
-						onToggle={() => setOpenRow(openRow === status.id ? null : status.id)}
+						expanded={openRow === (label === "Dictation" ? dictationRowId(status.id) : status.id)}
+						onToggle={() => { const row = label === "Dictation" ? dictationRowId(status.id) : status.id; setOpenRow(openRow === row ? null : row); }}
 						onSave={async (v) => {
 							const err = await saveKey(status.id, v);
 							if (!err) setOpenRow(null);
@@ -614,19 +635,28 @@ export function KeysSection({
 						}}
 						onCancel={() => setOpenRow(null)}
 						onDelete={() => deleteKey(status.id)}
-						testid={`key-${status.id.toLowerCase()}`}
+						testid={label === "Dictation" && ["OPENAI_API_KEY", "GROQ_API_KEY"].includes(status.id) ? `dictation-key-${status.id === "OPENAI_API_KEY" ? "openai" : "groq"}` : `key-${status.id.toLowerCase()}`}
 					/>
+                    </div>
 				))}
 				{label === "Dictation" && <>
-					<DictationLanguageSetting />
-					<p data-testid="dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
+					{dictationPreference.engine && dictationPreference.engine !== "parakeet" && <DictationLanguageSetting />}
+					{dictationPreference.engine === "groq" && <GroqDictationModelSetting />}
+					<CustomDictationSettings shown={dictationPreference.engine === "custom"} expanded={openRow === "dictation:custom"} onToggle={() => setOpenRow(openRow === "dictation:custom" ? null : "dictation:custom")} onFold={() => setOpenRow(null)} />
+                    {dictationPreference.engine === "openai" && <p className="text-[11px] text-muted-foreground">OpenAI uses gpt-transcribe after stopping. API credits and model access are required; ChatGPT subscription access alone does not supply API quota. Maximum recording: ten minutes.</p>}
+                    {dictationPreference.engine === "parakeet" && <ParakeetDictationSettings />}
+					{dictationPreference.engine === "deepgram" && <p data-testid="dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
 						Create a <a
 							href="https://console.deepgram.com/"
 							target="_blank"
 							rel="noreferrer"
 							className="underline underline-offset-2 hover:text-foreground"
 						>Deepgram API key</a> with the Member role or higher, then add it above.
-					</p>
+					</p>}
+					{dictationPreference.engine === "elevenlabs" && <p data-testid="elevenlabs-dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
+						Create an <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noreferrer"
+							className="underline underline-offset-2 hover:text-foreground">ElevenLabs API key</a>, then add it above.
+					</p>}
 				</>}
 			</SettingsGroup>)}
 
