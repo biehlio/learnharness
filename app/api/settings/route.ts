@@ -16,9 +16,11 @@
 
 import { settingsStore, fileAccessConfigurationError } from "@/src/server";
 
+import { readDictationRouting, keyValue } from "@/src/server";
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {
 	const fileAccessError = fileAccessConfigurationError();
-	return Response.json({ settings: settingsStore.readSettings(), ...(fileAccessError ? { fileAccessError } : {}) });
+	return Response.json({ settings: settingsStore.readSettings(), dictationRouting: readDictationRouting(Boolean(keyValue("DEEPGRAM_API_KEY")?.trim())), ...(fileAccessError ? { fileAccessError } : {}) }, { headers: { "Cache-Control": "no-store" } });
 }

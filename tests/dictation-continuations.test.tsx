@@ -80,7 +80,7 @@ async function fixture(pathname: string, component: React.ReactNode, messages = 
 		},
 		fetch: async (input, init) => {
 			const url = String(input);
-			if (url === "/api/settings") return startup.settings ?? Response.json({ settings: { version: 1, dictation: { provider: "deepgram", language: "en" } } });
+			if (url === "/api/settings") return startup.settings ? (await startup.settings).clone() : Response.json({ settings: { version: 1, dictation: { provider: "deepgram", language: "en" } } });
 			if (url === "/api/stt/token") return Response.json({ token: "fixture-token" });
 			if (init?.method === "POST") { posts++; return Response.json({ message: "Unexpected POST" }, { status: 500 }); }
 			if (url === "/api/models") return Response.json({ providers: [], models: [], slots: {} });

@@ -1,3 +1,4 @@
+import { resolveDictationRouting } from "../src/core/dictation-routing.ts";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,7 +45,7 @@ describe("Nova-3 dictation language contract", () => {
 		}
 	});
 
-	it("rejects invalid API values and drops invalid stored preferences", () => {
+	it("rejects invalid API values and preserves malformed raw routing for fail-closed confirmation", () => {
 		assert.deepEqual(parseDictationSettingsBody({}), { ok: true, settings: {} });
 		assert.deepEqual(parseDictationSettingsBody({ language: "multi" }), { ok: true, settings: { language: "multi" } });
 		for (const value of [null, [], "pl", { language: "xx" }, { language: null }, { language: 3 }]) {
@@ -52,7 +53,8 @@ describe("Nova-3 dictation language contract", () => {
 		}
 		for (const dictation of [null, [], "pl", { language: "xx" }, { language: 3 }]) {
 			const record = sanitizeUserSettings({ version: 1, dictation, general: { autoUpdate: false } });
-			assert.equal(resolveSettings(record).dictation.language, "en");
+			assert.deepEqual(record?.dictation, dictation);
+			assert.equal(resolveDictationRouting(record?.dictation, true).configuration, null);
 			assert.equal(record?.general?.autoUpdate, false);
 		}
 	});
@@ -92,7 +94,7 @@ it("the section route persists language independently and rejects unsupported va
 
 it("provider preferences preserve legacy Deepgram language and reject invalid ElevenLabs writes", () => {
 	assert.deepEqual(resolveSettings({ version: 1, dictation: { language: "pl" } }).dictation,
-		{ language: "pl", provider: "deepgram", elevenlabsLanguage: "auto" });
+		{ language: "pl", provider: undefined, elevenlabsLanguage: "auto" });
 	const preference = { language: "en-GB", provider: "elevenlabs", elevenlabsLanguage: "auto" } as const;
 	assert.deepEqual(parseDictationSettingsBody(preference), { ok: true, settings: preference });
 	assert.deepEqual(sanitizeUserSettings({ version: 1, dictation: preference })?.dictation, preference);
@@ -126,8 +128,7 @@ it("provider-specific validation cannot erase saved preferences through invalid 
 		}), { params: Promise.resolve({ section: "dictation" }) });
 		assert.equal(response.status, 400, String(elevenlabsLanguage));
 		assert.deepEqual(readSettings(), saved);
-		assert.deepEqual(resolveSettings(sanitizeUserSettings({ ...saved, dictation: { ...saved.dictation, elevenlabsLanguage } })).dictation,
-			{ provider: "elevenlabs", language: "en-GB", elevenlabsLanguage: "auto" });
+		assert.equal(resolveDictationRouting(sanitizeUserSettings({ ...saved, dictation: { ...saved.dictation, elevenlabsLanguage } })?.dictation).configuration, null);
 	}
 	assert.equal(parseDictationSettingsBody({ language: "eng" }).ok, false, "ElevenLabs codes cannot become Deepgram preferences");
 });

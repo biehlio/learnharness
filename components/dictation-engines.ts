@@ -1,4 +1,4 @@
-import { deepgramListenUrl, elevenLabsAuthenticationError, type DictationSettings, type DictationProvider, type ElevenLabsDictationLanguage } from "@/src/core";
+import { deepgramListenUrl, elevenLabsAuthenticationError, DICTATION_MAX_PCM_BYTES, type DictationRunConfig, type DictationEngineId, type ElevenLabsDictationLanguage } from "@/src/core";
 import { createWarmMinter } from "@/components/dictation-token";
 
 /** Recognized by the idle control to open the Deepgram credential row. */
@@ -60,7 +60,7 @@ export interface DictationSession {
 	cancel(): void;
 	result: Promise<string>;
 }
-interface SessionEvents { ready(): void }
+interface SessionEvents { ready(): void; limit(): void }
 
 /** A terminal streaming failure can still carry finalized speech. Unlike
  * cancel, transport failure must deliver these words before rejecting Finish. */
@@ -79,7 +79,7 @@ function completion() {
 
 /** Deepgram wire protocol, token cache, reconnect and completion live here.
  * Socket opens only after the mic graph is live; startup speech is queued. */
-function deepgramSession(config: Required<DictationSettings>, token: Promise<string>, events: SessionEvents): DictationSession {
+function deepgramSession(config: DictationRunConfig, token: Promise<string>, events: SessionEvents): DictationSession {
 	const done = completion();
 	let socket: WebSocket | null = null;
 	let pending: Int16Array[] = [];
@@ -321,13 +321,59 @@ function elevenlabsSession(language: ElevenLabsDictationLanguage, token: Promise
 	};
 }
 
-export function warmDictation(provider: DictationProvider) {
-	(provider === "elevenlabs" ? tokens : warmTokens).refresh();
+export function warmDictation(provider: DictationEngineId) {
+	if (provider === "deepgram" || provider === "elevenlabs") (provider === "elevenlabs" ? tokens : warmTokens).refresh();
 }
 
 /** Prepare auth alongside mic acquisition; connect remains capture-graph gated. */
-export function startDictationSession(config: Required<DictationSettings>, events: SessionEvents): DictationSession {
-	const token = (config.provider === "elevenlabs" ? tokens : warmTokens).mint();
-	void token.catch(() => {});
-	return config.provider === "elevenlabs" ? elevenlabsSession(config.elevenlabsLanguage, token, events) : deepgramSession(config, token, events);
+export function startDictationSession(config: DictationRunConfig, events: SessionEvents): DictationSession {
+ if (config.engine === "openai") return batchSession(config, events);
+ if (config.engine !== "deepgram" && config.engine !== "elevenlabs") throw new Error("Selected dictation engine is not available yet");
+ const token = (config.engine === "elevenlabs" ? tokens : warmTokens).mint();
+ void token.catch(() => {});
+ return config.engine === "elevenlabs" ? elevenlabsSession(config.elevenlabsLanguage, token, events) : deepgramSession(config, token, events);
+}
+
+function batchSession(config: DictationRunConfig, events: SessionEvents): DictationSession {
+	const done = completion();
+	const controller = new AbortController();
+	let frames: Int16Array[] = [];
+	let bytes = 0;
+	let finishing = false;
+	const label = "OpenAI";
+	return {
+		result: done.result,
+		connect: events.ready,
+		push(frame) {
+			if (finishing || controller.signal.aborted) return;
+			const remaining = DICTATION_MAX_PCM_BYTES - bytes;
+			if (frame.byteLength > remaining) frame = frame.slice(0, remaining / 2);
+			if (frame.length) { frames.push(frame.slice()); bytes += frame.byteLength; }
+			if (bytes >= DICTATION_MAX_PCM_BYTES) events.limit();
+		},
+		finish() {
+			if (finishing || controller.signal.aborted) return;
+			finishing = true;
+			const pcm = new Uint8Array(bytes);
+			let offset = 0;
+			for (const frame of frames) {
+				pcm.set(new Uint8Array(frame.buffer, frame.byteOffset, frame.byteLength), offset);
+				offset += frame.byteLength;
+			}
+			frames = [];
+			if (!pcm.length) { done.resolve(""); return; }
+			void (async () => {
+				try {
+					const response = await fetch(`/api/stt/transcribe/${config.engine}`, {
+						method: "POST", headers: { "Content-Type": "application/octet-stream", "x-dictation-config": encodeURIComponent(JSON.stringify(config)) },
+						body: pcm, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(300_000)]),
+					});
+					const body = await response.json() as { text?: unknown; message?: unknown };
+					if (!response.ok || typeof body.text !== "string") throw new Error(typeof body.message === "string" ? body.message : `${label} transcription failed`);
+					done.resolve(body.text);
+				} catch (error) { done.reject(error); }
+			})();
+		},
+		cancel() { frames = []; controller.abort(); done.resolve(""); },
+	};
 }

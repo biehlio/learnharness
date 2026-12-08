@@ -1,122 +1,99 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import {
-	FACTORY_SETTINGS, isDictationLanguage, isDictationProvider, isElevenLabsDictationLanguage, sanitizeUserSettings,
-	type ElevenLabsDictationLanguage, type DictationLanguage, type DictationProvider, type DictationSettings, type UserSettings,
-} from "@/src/core";
+import { dictationEngineChoice, resolveDictationRouting, type DictationRunConfig, type DictationRouting, type DictationEngineId, type ElevenLabsDictationLanguage, type DictationLanguage, type DictationProvider, type DictationSettings, type UserSettings } from "@/src/core";
 import { notifySettingsSaved, onSettingsSaved } from "@/components/settings-signal";
+export type { DictationRunConfig } from "@/src/core";
 
-const INITIAL = { provider: undefined as DictationProvider | undefined, elevenlabsLanguage: "auto" as ElevenLabsDictationLanguage, language: undefined as DictationLanguage | undefined, saving: false, error: null as string | null };
+const INITIAL = { engine: undefined as DictationEngineId | null | undefined, provider: undefined as DictationProvider | undefined, elevenlabsLanguage: "auto" as ElevenLabsDictationLanguage, language: undefined as DictationLanguage | undefined, preferences: {} as DictationSettings, saving: false, error: null as string | null };
 
-/** One confirmed preference and one write in flight, shared by every surface.
- * The factory keeps transport tests isolated without a second persistence path.
- */
 export function createDictationLanguageStore(request: typeof fetch, saved: () => void = () => {}) {
-	let snapshot = INITIAL;
-	let reading: Promise<DictationLanguage> | null = null;
-	let writing: Promise<boolean> | null = null;
-	let revision = 0;
-	let needsRead = true;
-	const listeners = new Set<() => void>();
-	const publish = (patch: Partial<typeof INITIAL>) => {
-		snapshot = { ...snapshot, ...patch };
-		for (const listener of listeners) listener();
-	};
-
-	function load(refresh = false): Promise<DictationLanguage> {
-		if (writing) return getLanguage();
-		if (reading && !refresh) return reading;
-		if (!refresh && !needsRead && snapshot.language !== undefined) return Promise.resolve(snapshot.language);
-		const version = ++revision;
-		needsRead = true;
-		reading = Promise.resolve().then(async () => {
-			try {
-				const res = await request("/api/settings");
-				if (!res.ok) throw new Error();
-				const body = await res.json() as { settings: UserSettings | null };
-				if (!("settings" in body)) throw new Error();
-				const record = sanitizeUserSettings(body.settings);
-				if (body.settings !== null && record === null) throw new Error();
-				if (version !== revision) return getLanguage();
-				const language = record?.dictation?.language ?? FACTORY_SETTINGS.dictation.language;
-				needsRead = false;
-				publish({ language, provider: record?.dictation?.provider ?? FACTORY_SETTINGS.dictation.provider, elevenlabsLanguage: record?.dictation?.elevenlabsLanguage ?? "auto", error: null });
-				return language;
-			} catch {
-				if (version !== revision) return getLanguage();
-				const message = "Could not load dictation language. Try again.";
-				publish({ error: message });
-				throw new Error(message);
-			} finally {
-				if (version === revision) reading = null;
-			}
-		});
-		return reading;
-	}
-
-	function savePreference(patch: DictationSettings): Promise<boolean> {
-		// A different selection must never inherit the previous write's success.
-		if (writing || snapshot.language === undefined) return Promise.resolve(false);
-		const preference = { language: snapshot.language, provider: snapshot.provider, elevenlabsLanguage: snapshot.elevenlabsLanguage, ...patch };
-		revision++;
-		reading = null;
-		writing = Promise.resolve().then(async () => {
-			try {
-				const res = await request("/api/settings/dictation", {
-					method: "PUT", headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(preference),
-				});
-				if (!res.ok) throw new Error();
-				const body = await res.json() as { settings: UserSettings };
-				const confirmed = body.settings?.dictation;
-				if (!isDictationLanguage(confirmed?.language)) throw new Error();
-				// Legacy response records remain readable, but a provider change must
-				// be explicitly confirmed before capture can use it.
-				const provider = confirmed?.provider ?? "deepgram";
-				const elevenlabsLanguage = confirmed.elevenlabsLanguage === undefined ? "auto" : confirmed.elevenlabsLanguage;
-				if (!isDictationProvider(provider) || !isElevenLabsDictationLanguage(elevenlabsLanguage) ||
-					provider !== preference.provider || confirmed.language !== preference.language ||
-					elevenlabsLanguage !== preference.elevenlabsLanguage) throw new Error();
-				needsRead = false;
-				publish({ language: confirmed.language, provider, elevenlabsLanguage, error: null });
-				saved();
-				return true;
-			} catch {
-				publish({ error: "Could not save dictation preference. Try again." });
-				return false;
-			} finally {
-				writing = null;
-				publish({ saving: false });
-			}
-		});
-		publish({ saving: true, error: null });
-		return writing;
-	}
-
-	async function getLanguage(): Promise<DictationLanguage> {
-		for (;;) {
-			if (writing) await writing;
-			else if (reading) await reading;
-			else if (needsRead || snapshot.language === undefined) await load();
-			else return snapshot.language;
-		}
-	}
-
-	async function getConfiguration(): Promise<Required<DictationSettings>> {
-		await getLanguage();
-		return { language: snapshot.language!, provider: snapshot.provider!, elevenlabsLanguage: snapshot.elevenlabsLanguage };
-	}
-
-	return {
-		load, save: (language: DictationLanguage) => savePreference({ language }),
-		saveProvider: (provider: DictationProvider) => savePreference({ provider }),
-		saveElevenLabsLanguage: (elevenlabsLanguage: ElevenLabsDictationLanguage) => savePreference({ elevenlabsLanguage }),
-		getLanguage, getConfiguration,
-		getSnapshot: () => snapshot,
-		getServerSnapshot: () => INITIAL,
-		subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
-	};
+ let snapshot = INITIAL;
+ let routing: DictationRouting | undefined;
+ let reading: Promise<DictationLanguage> | null = null;
+ let writing: Promise<boolean> | null = null;
+ let revision = 0;
+ let needsRead = true;
+ let failedWrite = false;
+ const listeners = new Set<() => void>();
+ const publish = (patch: Partial<typeof INITIAL>) => { snapshot = { ...snapshot, ...patch }; for (const listener of listeners) listener(); };
+ function accept(next: DictationRouting) {
+  routing = next;
+  const prefs = next.preferences;
+  publish({ engine: next.configuration?.engine ?? null, provider: next.configuration?.engine === "deepgram" || next.configuration?.engine === "elevenlabs" ? next.configuration.engine : undefined, language: prefs.language ?? "en", elevenlabsLanguage: prefs.elevenlabsLanguage ?? "auto", preferences: prefs, error: failedWrite ? "Could not save dictation preference. Try again." : next.error });
+ }
+ function load(refresh = false): Promise<DictationLanguage> {
+  if (writing) return getLanguage();
+  if (reading && !refresh) return reading;
+  if (!refresh && !needsRead && snapshot.language !== undefined) return Promise.resolve(snapshot.language);
+  const version = ++revision;
+  needsRead = true;
+  reading = Promise.resolve().then(async () => {
+   try {
+    const res = await request("/api/settings", { cache: "no-store" });
+    if (!res.ok) throw new Error();
+    const body = await res.json() as { settings: UserSettings | null; dictationRouting?: DictationRouting };
+    if (!("settings" in body) || (body.settings !== null && (typeof body.settings !== "object" || Array.isArray(body.settings)))) throw new Error();
+    if (version !== revision) return getLanguage();
+    accept(body.dictationRouting ?? resolveDictationRouting(body.settings?.dictation));
+    needsRead = false;
+    return snapshot.language!;
+   } catch {
+    if (version !== revision) return getLanguage();
+    const message = "Could not load dictation settings. Try again.";
+    publish({ error: message });
+    throw new Error(message);
+   } finally { if (version === revision) reading = null; }
+  });
+  return reading;
+ }
+ function savePreference(patch: DictationSettings): Promise<boolean> {
+  if (writing || snapshot.language === undefined) return Promise.resolve(false);
+  const preference = patch.engine ? dictationEngineChoice(snapshot.preferences, patch.engine) : { ...snapshot.preferences, ...patch };
+  revision++; reading = null;
+  writing = Promise.resolve().then(async () => {
+   try {
+    const res = await request("/api/settings/dictation", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(preference) });
+    if (!res.ok) throw new Error();
+    const body = await res.json() as { settings?: UserSettings };
+    const confirmed = body.settings?.dictation;
+    if (!confirmed || Object.entries(preference).some(([key, value]) => JSON.stringify(confirmed[key as keyof DictationSettings]) !== JSON.stringify(value))) throw new Error();
+    const next = resolveDictationRouting(confirmed);
+    if (!next.configuration) throw new Error();
+    needsRead = false; failedWrite = false; accept(next); saved(); return true;
+   } catch { failedWrite = true; publish({ error: "Could not save dictation preference. Try again." }); return false; }
+   finally { writing = null; publish({ saving: false }); }
+  });
+  publish({ saving: true, error: null });
+  return writing;
+ }
+ async function getLanguage(): Promise<DictationLanguage> {
+  for (;;) {
+   if (writing) await writing;
+   else if (reading) await reading;
+   else if (needsRead || snapshot.language === undefined) await load();
+   else return snapshot.language;
+  }
+ }
+ async function getConfiguration(): Promise<DictationRunConfig> {
+  if (reading) await reading;
+  if (writing && !await writing) throw new Error("Could not save dictation preference. Try again.");
+  if (failedWrite) throw new Error("Could not save dictation preference. Try again.");
+  await load(true);
+  // A subscriber can begin a write while fresh routing publishes.
+  if (writing) return getConfiguration();
+  if (failedWrite || !routing?.configuration) throw new Error(snapshot.error ?? "Dictation settings unavailable");
+  const config = { ...routing.configuration };
+  if (!["deepgram", "elevenlabs", "openai"].includes(config.engine)) throw new Error(`${config.engine} dictation is not available yet. Configure another engine explicitly in Settings.`);
+  if (config.engine === "openai") {
+   const res = await request("/api/keys", { cache: "no-store" });
+   const body = await res.json() as { keys?: { id: string; present: boolean }[] };
+   if (!res.ok || !Array.isArray(body.keys)) throw new Error("Could not check dictation credentials");
+   if (!body.keys.some(key => key.id === "OPENAI_API_KEY" && key.present)) throw new Error("Dictation needs an OpenAI key");
+  }
+  return Object.freeze(config);
+ }
+ return { load, save: (language: DictationLanguage) => savePreference({ language }), saveProvider: (provider: DictationProvider) => savePreference({ engine: provider }), saveEngine: (engine: DictationEngineId) => savePreference({ engine }), saveBatchLanguage: (engine: "openai" | "groq" | "custom", language: DictationLanguage) => savePreference({ [`${engine}Language`]: language }), saveElevenLabsLanguage: (elevenlabsLanguage: ElevenLabsDictationLanguage) => savePreference({ elevenlabsLanguage }), getLanguage, getConfiguration, getSnapshot: () => snapshot, getServerSnapshot: () => INITIAL, subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; } };
 }
 
 let announcingSave = false;
@@ -144,5 +121,5 @@ function subscribe(listener: () => void) {
 
 export function useDictationLanguage() {
 	const snapshot = useSyncExternalStore(subscribe, store.getSnapshot, store.getServerSnapshot);
-	return { ...snapshot, load: store.load, save: store.save, saveProvider: store.saveProvider, saveElevenLabsLanguage: store.saveElevenLabsLanguage, getLanguage: store.getLanguage, getConfiguration: store.getConfiguration };
+	return { ...snapshot, load: store.load, save: store.save, saveProvider: store.saveProvider, saveEngine: store.saveEngine, saveBatchLanguage: store.saveBatchLanguage, saveElevenLabsLanguage: store.saveElevenLabsLanguage, getLanguage: store.getLanguage, getConfiguration: store.getConfiguration };
 }

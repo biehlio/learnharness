@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
 import { useSettingsDialog } from "@/components/settings/settings-dialog-provider";
 import { Hint } from "@/components/ui/hint";
-import { DICTATION_PROVIDERS, type DictationSettings } from "@/src/core";
+import { DICTATION_PROVIDERS, type DictationRunConfig, type DictationEngineId } from "@/src/core";
 import { DICTATION_KEYLESS, ELEVENLABS_DICTATION_KEYLESS, DictationTransportError, startDictationSession, warmDictation, type DictationSession } from "@/components/dictation-engines";
 export { createWarmMinter, WARM_TOKEN_TTL_MS, DICTATION_KEYLESS, type WarmMinter } from "@/components/dictation-engines";
 import { useDictationLanguage } from "@/components/dictation-preference";
@@ -217,8 +217,8 @@ export function useDictation({ append, destination = "primary", disabled = false
 }): Dictation {
 	const primary = destination === "primary";
 	const owner = useRef(Symbol("dictation")).current;
-	const { getConfiguration } = useDictationLanguage();
-	const providerRef = useRef<Required<DictationSettings>["provider"]>("deepgram");
+	const { getConfiguration, engine } = useDictationLanguage();
+	const providerRef = useRef<DictationEngineId>("deepgram");
 	const [phase, setPhaseState] = useState<DictationPhase>("idle");
 	const phaseRef = useRef<DictationPhase>("idle");
 	const setPhase = useCallback((next: DictationPhase) => {
@@ -381,7 +381,7 @@ export function useDictation({ append, destination = "primary", disabled = false
 		finishRequestedRef.current = false;
 		captureFailureRef.current = undefined;
 		const gen = ++genRef.current;
-		let configuration: Required<DictationSettings>;
+		let configuration: DictationRunConfig;
 		try {
 			configuration = await getConfiguration();
 		} catch (e) {
@@ -391,8 +391,9 @@ export function useDictation({ append, destination = "primary", disabled = false
 		}
 		if (gen !== genRef.current) return;
 
-		providerRef.current = configuration.provider;
+		providerRef.current = configuration.engine;
 		const session = startDictationSession(configuration, {
+			limit: () => { if (gen === genRef.current) stop(); },
 			ready: () => {
 				if (gen !== genRef.current) return;
 				readyRef.current = true;
@@ -519,19 +520,14 @@ export function useDictation({ append, destination = "primary", disabled = false
 	// One shared pair of shortcut listeners, regardless of widget count:
 	// focused plugin control first, otherwise core fallback; Esc always
 	// cancels the actual recording owner rather than the focused widget.
+	useEffect(() => { if (engine) warmDictation(engine); }, [engine]);
 	useEffect(() => {
-		let mounted = true;
-		void getConfiguration().then((configuration) => {
-			if (!mounted) return;
-			warmDictation(configuration.provider);
-		}).catch(() => {}); // pre-mint the selected provider only, silent if keyless
 		return () => {
-			mounted = false;
 			// Navigation cancels capture: invalidate every pending await before
 			// releasing resources, and never append into a different page's input.
 			cleanup("", { warmNext: false });
 		};
-	}, [cleanup, getConfiguration]);
+	}, [cleanup]);
 	useEffect(() => registerController(owner, { primary, toggle, cancel }), [owner, primary, toggle, cancel]);
 
 	return {
@@ -572,7 +568,7 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 	const credentialKey = DICTATION_PROVIDERS.find(({ id, label }) =>
 		error === (id === "deepgram" ? DICTATION_KEYLESS : ELEVENLABS_DICTATION_KEYLESS) ||
 		error?.startsWith(`${label} rejected authentication`) || error?.startsWith(`${label} rejected token minting`),
-	)?.keyId;
+	)?.keyId ?? (error === "Dictation needs an OpenAI key" ? "OPENAI_API_KEY" : error?.includes("Settings") ? "dictation" : undefined);
 	const [levels, setLevels] = useState<number[]>(() => new Array(METER_CELLS).fill(0));
 	/** Adaptive cell count (owner round 2): derived from the meter's
 	 *  measured width — narrow rows show fewer bars instead of

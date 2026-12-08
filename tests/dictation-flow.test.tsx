@@ -14,7 +14,7 @@ import { PluginStandardComposer } from "../components/plugin-composer.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { SideThreadBody } from "../components/side-thread.tsx";
-import type { DictationProvider, UserSettings } from "../src/core/index.ts";
+import type { DictationEngineId, DictationRunConfig, UserSettings } from "../src/core/index.ts";
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;
@@ -100,13 +100,16 @@ function capturedPcm(): Int16Array {
 
 const globals = globalThis as Record<string, unknown>;
 let restore: (() => void) | undefined;
+let repairPreferences: (() => Promise<void>) | undefined;
 let dispose: (() => Promise<void>) | undefined;
 
-async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>, provider: DictationProvider = "deepgram", control?: "side" | "draft" | "plugin" | "question") {
+async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>, provider: DictationEngineId = "deepgram", control?: "side" | "draft" | "plugin" | "question") {
 	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
 	const state = {
-		record: { version: 1, dictation: { language, provider } } as UserSettings,
+		record: { version: 1, dictation: { language, engine: provider, elevenlabsLanguage: "auto", openaiLanguage: "multi", groqLanguage: "multi", customLanguage: "multi" } } as UserSettings,
 		nextRead: delayedRead,
+		nextTranscription: undefined as Promise<Response> | undefined,
+		uploads: [] as { pcm: Uint8Array; config: DictationRunConfig; signal: AbortSignal }[],
 		nextWrite: undefined as Promise<Response> | undefined,
 		nextMic: undefined as Promise<{ getTracks: () => { stop: () => void }[] }> | undefined,
 		nextToken: undefined as Promise<Response> | undefined,
@@ -118,7 +121,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		active: false,
 		captures: 0,
 		stops: 0,
-		appends: [] as string[],
+		appends: (provider === "openai" ? ["typed draft"] : []) as string[],
 		sent: [] as string[],
 		claimed: undefined as ((text: string) => void) | undefined,
 	};
@@ -139,7 +142,12 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		WebSocket: Socket, AudioContext: AudioGraph, AudioWorkletNode: Worklet,
 		IS_REACT_ACT_ENVIRONMENT: true,
 		fetch: async (url: string, init?: RequestInit) => {
-			if (url.startsWith("/api/stt/token")) {
+			if (url === "/api/keys") return Response.json({ keys: [{ id: "OPENAI_API_KEY", present: true }] });
+            if (url.startsWith("/api/stt/transcribe/")) {
+                state.uploads.push({ pcm: init!.body as Uint8Array, config: JSON.parse(decodeURIComponent((init!.headers as Record<string, string>)["x-dictation-config"]!)), signal: init!.signal! });
+                return state.nextTranscription ?? Response.json({ text: "OpenAI transcript" });
+            }
+            if (url.startsWith("/api/stt/token")) {
 				state.tokenUrls.push(url);
 				state.tokenRequests++;
 				if (state.nextToken) { const response = state.nextToken; state.nextToken = undefined; return response; }
@@ -174,7 +182,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		const claimed = state.claimed;
 		useDictationTarget(React.useCallback((text: string) => claimed?.(text), [claimed]), !!claimed);
 		latest = useDictation({ append: (text) => state.appends.push(text), destination: control === "draft" || control === "plugin" ? "explicit" : "primary" });
-		const [value, setValue] = React.useState("");
+		const [value, setValue] = React.useState(state.appends.join(" "));
 		const change = (text: string) => { state.appends = [text]; setValue(text); };
 		const send = () => { state.sent.push(state.appends.join(" ")); };
 		setting = useDictationLanguage();
@@ -203,6 +211,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		}
 		firstMount = false;
 	};
+	repairPreferences = async () => { state.nextWrite = undefined; state.readFails = false; await act(async () => { await setting.saveEngine(provider); }); };
 	dispose = async () => { await act(async () => { root.unmount(); }); };
 	return {
 		state,
@@ -218,7 +227,7 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 	};
 }
 
-afterEach(async () => { await dispose?.(); restore?.(); dispose = undefined; restore = undefined; });
+afterEach(async () => { await repairPreferences?.(); await dispose?.(); restore?.(); dispose = undefined; restore = undefined; });
 
 test("side recording has a fixed destination, and main finish never waits for or stops it", async () => {
 	const f = await fixture(); await f.mount();
@@ -286,7 +295,7 @@ test("waits for the saved language; reconnect preserves it and finals still flus
 	await act(async () => { first.open(); first.final("Cześć"); });
 	assert.deepEqual(f.state.appends, []);
 	// A preference refresh during capture affects the next run only.
-	f.state.record.dictation = { language: "multi" };
+	f.state.record.dictation = { ...f.setting.preferences, language: "multi" };
 	await act(async () => { notifySettingsSaved("dictation"); });
 	await act(async () => { first.end(1006); });
 	const second = Socket.all[1]!;
@@ -305,7 +314,7 @@ test("waits for the saved language; reconnect preserves it and finals still flus
 	assert.equal(Socket.all[2]!.language, "multi");
 });
 
-test("a failed save keeps the previous language, including a shortcut pressed while saving", async () => {
+test("a failed save keeps the displayed language but blocks a shortcut pressed while saving", async () => {
 	const f = await fixture();
 	await f.mount();
 	const write = deferred<Response>();
@@ -319,7 +328,9 @@ test("a failed save keeps the previous language, including a shortcut pressed wh
 	assert.equal(await saved, false);
 	assert.equal(f.setting.language, "pl");
 	assert.match(f.setting.error!, /Could not save/);
-	assert.equal(Socket.all[0]!.language, "pl");
+	assert.equal(Socket.all.length, 0);
+	assert.equal(f.state.captures, 0);
+	assert.match(f.dictation.error!, /Could not save/);
 });
 
 test("confirmed choices stay cached across navigation; failed explicit refreshes block capture", async () => {
@@ -350,7 +361,7 @@ test("a shortcut waits for a language save made by the separate settings control
 	await act(async () => { saved = f.setting.save("multi"); });
 	await act(async () => { f.dictation.toggle(); });
 	assert.equal(f.state.captures, 0);
-	f.state.record.dictation = { language: "multi" };
+	f.state.record.dictation = { ...f.setting.preferences, language: "multi" };
 	await act(async () => { write.resolve(Response.json({ settings: f.state.record })); await saved; });
 	assert.equal(Socket.all[0]!.language, "multi");
 });
@@ -360,7 +371,7 @@ test("a saved-language refresh gates capture even when an older choice is cached
 	await f.mount();
 	const read = deferred<Response>();
 	f.state.nextRead = read.promise;
-	f.state.record.dictation = { language: "multi" };
+	f.state.record.dictation = { ...f.setting.preferences, language: "multi" };
 	await act(async () => { notifySettingsSaved("dictation"); });
 	await act(async () => { f.dictation.toggle(); });
 	assert.equal(f.state.captures, 0);
@@ -404,20 +415,22 @@ test("reopening settings during a save shares its busy state and rejects a compe
 	await f.remount();
 	assert.equal(f.setting.saving, true);
 	assert.equal(await f.setting.save("en"), false, "a different selection cannot inherit another write's success");
-	f.state.record.dictation = { language: "multi" };
+	f.state.record.dictation = { ...f.setting.preferences, language: "multi" };
 	await act(async () => { write.resolve(Response.json({ settings: f.state.record })); await first; });
 	assert.equal(f.setting.saving, false);
 	assert.equal(f.setting.language, "multi");
 });
 
-test("a confirmed save applies to capture even when subsequent settings GET requests would fail", async () => {
+test("a confirmed save cannot authorize capture when fresh settings GET fails", async () => {
 	const f = await fixture();
 	await f.mount();
 	f.state.readFails = true;
 	await act(async () => { assert.equal(await f.setting.save("multi"), true); });
 	assert.equal(f.state.record.dictation?.language, "multi");
 	await act(async () => { f.dictation.toggle(); });
-	assert.equal(Socket.all[0]!.language, "multi");
+	assert.equal(Socket.all.length, 0);
+	assert.equal(f.state.captures, 0);
+	assert.match(f.dictation.error!, /Could not load/);
 });
 
 test("unmount during a pending language read prevents orphaned capture", async () => {
@@ -975,8 +988,9 @@ for (const succeeds of [true, false]) test(`ElevenLabs recording waits for pendi
 	f.state.record.dictation!.elevenlabsLanguage = "multi";
 	await act(async () => { write.resolve(succeeds ? Response.json({ settings: f.state.record }) : Response.json({}, { status: 500 })); await saved; });
 	assert.equal(await saved, succeeds);
+	if (!succeeds) { assert.equal(f.state.captures, 0); assert.equal(Socket.all.length, 0); assert.match(f.dictation.error!, /Could not save/); return; }
 	const socket = Socket.all[0]!;
-	assert.equal(new URL(socket.url).searchParams.get("multilang_mode"), succeeds ? "true" : null);
+	assert.equal(new URL(socket.url).searchParams.get("multilang_mode"), "true");
 	assert.equal(new URL(socket.url).searchParams.has("language_code"), false);
 	await act(async () => { socket.ready(); });
 	assert.equal(f.state.active, true);
@@ -1277,4 +1291,47 @@ for (const provider of ["deepgram", "elevenlabs"] as const) for (const processed
 	if (processedSilence) await assert.rejects(f.dictation.finish(), /key/);
 	else await f.dictation.finish();
 	assert.deepEqual(f.state.appends, []); assert.equal(f.state.stops, 1);
+});
+
+for (const control of ["side", "draft", "plugin", "question"] as const) test(`OpenAI ${control} actual Send waits for batch completion, blocks active and idle failures, and Dismiss retains the draft`, async () => {
+ const f = await fixture("pl", undefined, "openai", control); await f.mount();
+ if (control === "question") await act(async () => { document.querySelector<HTMLButtonElement>('[role="radio"]')!.click(); });
+ const toggle = () => document.querySelector<HTMLButtonElement>(control === "side" ? '[data-testid="side-dictation-toggle"]' : '[data-testid="dictation-toggle"]')!;
+ const submit = async () => { await act(async () => { const button = document.querySelector<HTMLButtonElement>(control === "side" ? '[aria-label="Send side question"]' : control === "question" ? '[data-testid="question-dock"] button[type="submit"]' : '[aria-label="Send"]')!; assert.ok(button); if (button.type === "submit") button.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); else button.click(); }); };
+ await act(async () => { toggle().click(); });
+ assert.equal(Socket.all.length, 0); assert.equal(f.state.captures, 1);
+ const response = deferred<Response>(); f.state.nextTranscription = response.promise;
+ Worklet.all.at(-1)!.samples(new Float32Array([-1, 0, 1]));
+ await submit(); assert.deepEqual(f.state.sent, []);
+ assert.deepEqual([...f.state.uploads[0]!.pcm], [0, 128, 0, 0, 255, 127]);
+ assert.equal(f.state.uploads[0]!.config.engine, "openai");
+ await act(async () => { response.resolve(Response.json({ message: "OpenAI API quota exhausted (429)." }, { status: 502 })); });
+ await submit(); assert.deepEqual(f.state.sent, []);
+ const dismiss = [...document.querySelectorAll("button")].find(button => button.textContent === "Dismiss error"); assert.ok(dismiss);
+ await act(async () => { dismiss.click(); }); await submit(); assert.equal(f.state.sent.length, 1);
+});
+
+test("OpenAI success uploads exact PCM with fixed config, waits through async transcript delivery, and appends once", async () => {
+ const f = await fixture("pl", undefined, "openai"); await f.mount();
+ const delivered = deferred<void>(); const appended: string[] = [];
+ await act(async () => { f.dictation.toggleFor({ id: "plugin:async", append: async text => { appended.push(text); await delivered.promise; } }); });
+ Worklet.all[0]!.audio(new Int16Array([99, -1, 0, 32767, 99]).subarray(1, 4));
+ const response = deferred<Response>(); f.state.nextTranscription = response.promise;
+ f.state.record.dictation = { engine: "deepgram", language: "fr" };
+ let finished = false; let finish!: Promise<void>;
+ await act(async () => { finish = f.dictation.finishFor("plugin:async").then(() => { finished = true; }); });
+ assert.equal(f.state.uploads[0]!.config.engine, "openai"); assert.equal(f.state.uploads[0]!.config.language, "multi");
+ assert.deepEqual([...f.state.uploads[0]!.pcm], [255, 255, 0, 0, 255, 127]);
+ await act(async () => { response.resolve(Response.json({ text: "batch final words" })); });
+ assert.deepEqual(appended, ["batch final words"]); assert.equal(finished, false); assert.equal(f.state.active, true);
+ await act(async () => { delivered.resolve(); await finish; }); assert.equal(finished, true); assert.equal(f.state.active, false);
+ assert.equal(f.state.uploads.length, 1);
+});
+
+test("OpenAI cancellation aborts upload and prevents late transcript delivery", async () => {
+ const f = await fixture("pl", undefined, "openai"); await f.mount(); await act(async () => { f.dictation.toggle(); });
+ Worklet.all[0]!.audio(new Int16Array([1, 2])); const response = deferred<Response>(); f.state.nextTranscription = response.promise;
+ await act(async () => { f.dictation.stop(); }); assert.equal(f.state.uploads.length, 1);
+ await act(async () => { f.dictation.cancel(); response.resolve(Response.json({ text: "must not append" })); });
+ assert.equal(f.state.uploads[0]!.signal.aborted, true); assert.deepEqual(f.state.appends, ["typed draft"]); assert.equal(f.state.active, false);
 });

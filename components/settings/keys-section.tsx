@@ -43,6 +43,8 @@ import { useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { MenuShell } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
+import { useDictationLanguage } from "@/components/dictation-preference";
+import { DICTATION_ENGINES } from "@/src/core";
 import { DictationLanguageSetting, DictationProviderSetting } from "@/components/dictation-language";
 
 /** One pi-ai provider with plain API-key auth (the Platform seam —
@@ -381,6 +383,9 @@ export function KeysSection({
 }: {
 	initialRow?: string;
 }) {
+	const dictationPreference = useDictationLanguage();
+	const selectedDictationKey = DICTATION_ENGINES.find(engine => engine.id === dictationPreference.engine);
+	const dictationKeyId = selectedDictationKey && "keyId" in selectedDictationKey ? selectedDictationKey.keyId : null;
 	const [statuses, setStatuses] = useState<AuthKeyStatus[] | null>(null);
 	const [providers, setProviders] = useState<ProviderKeyInfo[] | undefined>(undefined);
 	const [loading, setLoading] = useState(true);
@@ -600,10 +605,11 @@ export function KeysSection({
 
 			{(["Dictation", "Search"] as const).map((label) => <SettingsGroup key={label} label={label} testid={label === "Dictation" ? "group-dictation" : "group-search"}>
 				{label === "Dictation" && <DictationProviderSetting />}
-				{toolRows.filter((status) => label === "Dictation" ? ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY"].includes(status.id) : !["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY"].includes(status.id)).map((status) => (
+				{(label === "Dictation" ? ["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY", "OPENAI_API_KEY"].map(id => statuses.find(status => status.id === id) ?? { id, info: null, present: false, masked: null, source: "none" as const, shadowedByEnv: false }) : toolRows.filter(status => !["DEEPGRAM_API_KEY", "ELEVENLABS_API_KEY"].includes(status.id))).map((status) => (
+                    <div key={status.id} hidden={label === "Dictation" && status.id !== dictationKeyId} inert={label === "Dictation" && status.id !== dictationKeyId} style={{ display: label === "Dictation" && status.id !== dictationKeyId ? "none" : undefined }}>
 					<KeyTableRow
 						key={status.id}
-						label={status.info?.label ?? status.id}
+						label={status.info?.label ?? (status.id === "OPENAI_API_KEY" ? "OpenAI" : status.id)}
 						docsUrl={status.info?.docsUrl}
 						status={status}
 						expanded={openRow === status.id}
@@ -617,21 +623,24 @@ export function KeysSection({
 						onDelete={() => deleteKey(status.id)}
 						testid={`key-${status.id.toLowerCase()}`}
 					/>
+                    </div>
 				))}
 				{label === "Dictation" && <>
-					<DictationLanguageSetting />
-					<p data-testid="dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
+					{dictationPreference.engine && <DictationLanguageSetting />}
+                    {dictationPreference.engine === "openai" && <p className="text-[11px] text-muted-foreground">OpenAI uses gpt-transcribe after stopping. API credits and model access are required; ChatGPT subscription access alone does not supply API quota. Maximum recording: ten minutes.</p>}
+                    {["groq", "custom", "parakeet"].includes(dictationPreference.engine ?? "") && <p role="status" className="text-xs text-muted-foreground">This engine’s setup and transcription are not available yet. Saved configuration is retained.</p>}
+					{dictationPreference.engine === "deepgram" && <p data-testid="dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
 						Create a <a
 							href="https://console.deepgram.com/"
 							target="_blank"
 							rel="noreferrer"
 							className="underline underline-offset-2 hover:text-foreground"
 						>Deepgram API key</a> with the Member role or higher, then add it above.
-					</p>
-					<p data-testid="elevenlabs-dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
+					</p>}
+					{dictationPreference.engine === "elevenlabs" && <p data-testid="elevenlabs-dictation-setup-hint" className="px-1 text-[11px] leading-relaxed text-muted-foreground/70">
 						Create an <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noreferrer"
 							className="underline underline-offset-2 hover:text-foreground">ElevenLabs API key</a>, then add it above.
-					</p>
+					</p>}
 				</>}
 			</SettingsGroup>)}
 

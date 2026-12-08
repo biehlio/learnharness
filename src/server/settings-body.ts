@@ -12,6 +12,8 @@
  */
 
 import path from "node:path";
+import { resolveDictationRouting } from "../core/dictation-routing.ts";
+import { isDictationEngineId } from "../core/dictation.ts";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { isHexColor, type ChatSettings } from "../core";
 import { COLOR_OVERRIDE_KEYS, isThemeId, type AppearanceColorOverrides, type ColorOverrideKey } from "../core/themes.ts";
@@ -32,7 +34,6 @@ import type {
 import { BACKGROUND_MODEL_ROLES, CACHE_RETENTIONS, COMPACTION_THRESHOLD_FLOOR, CUSTOM_MODEL_PIN_FLOOR, DISCLOSURE_KINDS, EXTRACTION_CHUNK_TOKENS_FLOOR, isTranscriptMaxWidth, MODEL_SLOTS, TRANSCRIPT_WIDTH_MAX_REM, TRANSCRIPT_WIDTH_MIN_REM } from "../core/settings.ts";
 import { WRITABLE_TOOL_KEYS } from "../core/pending.ts";
 import { isSearchEngineId, SEARCH_ENGINES } from "../core/search.ts";
-import { isDictationLanguage, isDictationProvider, isElevenLabsDictationLanguage } from "../core/dictation.ts";
 import { parseFileAccessSettings } from "../core/file-access.ts";
 
 /** Parsed-or-rejected — `ok: false` carries the 400's error message. */
@@ -479,19 +480,11 @@ export function parseCompactionSettingsBody(body: unknown): SettingsBodyResult<C
 export function parseDictationSettingsBody(body: unknown): SettingsBodyResult<DictationSettings> {
 	const raw = asRecord(body);
 	if (!raw) return { ok: false, error: "Invalid JSON body" };
-	const settings: DictationSettings = {};
-	if (raw.language !== undefined) {
-		if (!isDictationLanguage(raw.language)) return { ok: false, error: "Unsupported dictation language" };
-		settings.language = raw.language;
-	}
-	if (raw.provider !== undefined) {
-		if (!isDictationProvider(raw.provider)) return { ok: false, error: "Unsupported dictation provider" };
-		settings.provider = raw.provider;
-	}
-	if (raw.elevenlabsLanguage !== undefined) {
-		if (!isElevenLabsDictationLanguage(raw.elevenlabsLanguage)) return { ok: false, error: "Unsupported ElevenLabs dictation language" };
-		settings.elevenlabsLanguage = raw.elevenlabsLanguage;
-	}
+	if (raw.engine !== undefined && raw.engine !== null && !isDictationEngineId(raw.engine)) return { ok: false, error: "Unsupported dictation engine" };
+	const routing = resolveDictationRouting(raw);
+	if (routing.error && routing.error !== "Choose a dictation engine in Settings → Providers → Dictation.") return { ok: false, error: routing.error };
+	const settings = { ...raw } as DictationSettings;
+
 	return { ok: true, settings };
 }
 
