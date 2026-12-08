@@ -27,7 +27,13 @@ class Socket extends EventTarget {
 	final(text: string) { this.dispatchEvent(Object.assign(new Event("message"), { data: JSON.stringify({ type: "Results", is_final: true, channel: { alternatives: [{ transcript: text }] } }) })); }
 }
 class AudioGraph { state = "running"; destination = {}; audioWorklet = { addModule: async () => {} }; createMediaStreamSource() { return { connect() {}, disconnect() {} }; } }
-class Worklet { port = {}; connect() {} disconnect() {} }
+class Worklet {
+	port = {
+		onmessage: null as ((event: { data: unknown }) => void) | null,
+		postMessage: (message: { type: string }) => { if (message.type === "flush") this.port.onmessage?.({ data: { type: "flushed" } }); },
+	};
+	connect() {} disconnect() {}
+}
 let cleanup: (() => Promise<void>) | undefined;
 let restore: (() => void) | undefined;
 afterEach(async () => { await cleanup?.(); restore?.(); cleanup = undefined; restore = undefined; });

@@ -48,9 +48,28 @@ class AudioGraph {
 }
 class Worklet {
 	static all: Worklet[] = [];
-	port = { onmessage: null as ((event: { data: unknown }) => void) | null };
+	port = {
+		onmessage: null as ((event: { data: unknown }) => void) | null,
+		postMessage: (message: { type: string }) => {
+			this.processor.port.onmessage({ data: message });
+			if (!this.holdMessages) this.drain();
+		},
+	};
+	holdMessages = false;
+	messages: unknown[] = [];
+	processor!: { port: { onmessage: (event: { data: { type: string } }) => void }; process: (inputs: Float32Array[][]) => boolean };
 	disconnected = false;
-	constructor() { Worklet.all.push(this); }
+	constructor() {
+		Worklet.all.push(this);
+		const thisWorklet = this;
+		runInNewContext(readFileSync(new URL("../public/worklets/pcm-capture.js", import.meta.url), "utf8"), {
+			Int16Array,
+			AudioWorkletProcessor: class { port = { postMessage: (message: unknown) => thisWorklet.messages.push(message) }; },
+			registerProcessor: (_name: string, Processor: new () => Worklet["processor"]) => { this.processor = new Processor(); },
+		});
+	}
+	samples(samples: Float32Array) { this.processor.process([[samples]]); if (!this.holdMessages) this.drain(); }
+	drain() { for (const data of this.messages.splice(0)) this.port.onmessage?.({ data }); }
 	connect() {}
 	disconnect() { this.disconnected = true; }
 	audio(buffer: ArrayBuffer | ArrayBufferView) { this.port.onmessage?.({ data: { type: "audio", buffer } }); }
@@ -231,12 +250,12 @@ test("side finish waits for final speech and flushes once into its original save
 	assert.deepEqual(side, ["Closing words"]);
 });
 
-test("closing side recording during microphone setup cannot leave a late live capture", async () => {
+test("plain Stop during side microphone setup cannot leave a late live capture", async () => {
 	const f = await fixture(); const mic = deferred<{ getTracks: () => { stop: () => void }[] }>();
 	f.state.nextMic = mic.promise; await f.mount();
 	await act(async () => { f.dictation.toggleFor({ id: "side:connecting", append: (text) => { f.state.appends.push(text); } }); });
 	assert.equal(f.dictation.phase, "connecting");
-	await act(async () => { await f.dictation.finishFor("side:connecting"); });
+	await act(async () => { f.dictation.stop(); });
 	assert.equal(f.dictation.phase, "idle");
 	await act(async () => { mic.resolve({ getTracks: () => [{ stop() { f.state.stops++; } }] }); });
 	assert.equal(f.state.stops, 1); assert.equal(Socket.all.length, 0); assert.deepEqual(f.state.appends, []);
@@ -732,7 +751,7 @@ for (const microphonePending of [false, true]) test(`ElevenLabs no-audio stop du
 	const mic = deferred<{ getTracks: () => { stop: () => void }[] }>();
 	if (microphonePending) f.state.nextMic = mic.promise;
 	await f.mount(); await act(async () => { f.dictation.toggle(); });
-	await act(async () => { await f.dictation.finish(); });
+	await act(async () => { f.dictation.stop(); });
 	assert.equal(f.dictation.phase, "idle");
 	await act(async () => {
 		token.resolve(Response.json({ token: "unused-token" }));
@@ -870,7 +889,7 @@ test("ElevenLabs late microphone acquisition after navigation stops tracks witho
 for (const status of [401, 403, 503]) test(`ElevenLabs reconnect token ${status} preserves actionable credential recovery without fallback`, async () => {
 	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
 	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
-	await act(async () => { socket.ready(); });
+	await act(async () => { socket.ready(); Worklet.all[0]!.samples(new Float32Array([0])); });
 	f.state.tokenUrls = [];
 	const message = status === 503 ? "No ELEVENLABS_API_KEY — add it in Settings → Providers → Dictation."
 		: `ElevenLabs rejected authentication (${status}): check your ElevenLabs API key in Settings → Providers → Dictation and replace it if invalid or revoked.`;
@@ -890,7 +909,7 @@ for (const message of [
 ]) test(`ElevenLabs reconnect sanitizes unrecognized token errors: ${message.slice(0, 35)}`, async () => {
 	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
 	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
-	await act(async () => { socket.ready(); });
+	await act(async () => { socket.ready(); Worklet.all[0]!.samples(new Float32Array([0])); });
 	f.state.nextToken = Promise.resolve(Response.json({ message }, { status: 502 }));
 	await act(async () => { socket.end(1006); });
 	assert.equal(f.dictation.error, "ElevenLabs reconnect failed");
@@ -1086,4 +1105,176 @@ for (const control of ["side", "draft", "plugin"] as const) test(`${control} act
 	await act(async () => { Socket.all.at(-1)!.ready(); Worklet.all.at(-1)!.audio(new ArrayBuffer(2)); toggle().click(); Socket.all.at(-1)!.committed("completed retry"); });
 	await submit();
 	assert.deepEqual(f.state.sent, ["confirmed words completed retry"]);
+});
+
+
+for (const provider of ["deepgram", "elevenlabs"] as const) test(`${provider} stop drains already-posted PCM and the shipped worklet short tail before finalization`, async () => {
+	const f = await fixture("pl", undefined, provider); await f.mount();
+	await act(async () => { f.dictation.toggle(); });
+	await act(async () => { Socket.all[0]!.ready(); });
+	const socket = Socket.all[0]!; const worklet = Worklet.all[0]!;
+	worklet.holdMessages = true;
+	worklet.samples(new Float32Array(2048).fill(0.5));
+	worklet.samples(new Float32Array([-1, 0, 1]));
+	let done!: Promise<void>;
+	await act(async () => { done = f.dictation.finish(); });
+	assert.deepEqual(socket.sent, [], "provider finalization waits for the capture acknowledgment");
+	assert.equal(worklet.disconnected, false);
+	await act(async () => { worklet.drain(); });
+	const pcm = socket.sent.slice(0, -1).map(message => provider === "elevenlabs"
+		? Buffer.from(JSON.parse(String(message)).audio_base_64, "base64")
+		: Buffer.from(message as ArrayBuffer));
+	assert.equal(pcm[0]!.length, 4096);
+	assert.deepEqual([...pcm[0]!.subarray(0, 4)], [255, 63, 255, 63]);
+	assert.deepEqual([...pcm[1]!], [0, 128, 0, 0, 255, 127]);
+	assert.equal(worklet.disconnected, true);
+	await act(async () => { if (provider === "elevenlabs") socket.committed("tail retained"); else { socket.final("tail retained"); socket.end(); } await done; });
+	assert.deepEqual(f.state.appends, ["tail retained"]);
+});
+
+for (const control of ["side", "draft", "plugin", "question"] as const) test(`Deepgram ${control} actual submission rejects terminal failure and retains confirmed words until dismissal`, async () => {
+	const f = await fixture("pl", undefined, "deepgram", control); await f.mount();
+	if (control === "question") await act(async () => { document.querySelector<HTMLButtonElement>('[role="radio"]')!.click(); });
+	const submit = async () => { await act(async () => {
+		const button = document.querySelector<HTMLButtonElement>(control === "side" ? '[aria-label="Send side question"]' : control === "question" ? '[data-testid="question-dock"] button[type="submit"]' : '[aria-label="Send"]')!;
+		if (button.type === "submit") button.closest("form")!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); else button.click();
+	}); };
+	await act(async () => { document.querySelector<HTMLButtonElement>(control === "side" ? '[data-testid="side-dictation-toggle"]' : '[data-testid="dictation-toggle"]')!.click(); });
+	const socket = Socket.all[0]!;
+	await act(async () => { socket.ready(); Worklet.all.at(-1)!.samples(new Float32Array([-1, 1])); socket.final("confirmed words"); });
+	await submit();
+	await act(async () => { socket.end(1011); });
+	assert.equal(f.dictation.phase, "idle");
+	assert.deepEqual(f.state.sent, [], "pending Send rejects");
+	await submit(); assert.deepEqual(f.state.sent, [], "idle Send remains blocked");
+	const dismiss = [...document.querySelectorAll("button")].find(button => button.textContent === "Dismiss error"); assert.ok(dismiss);
+	await act(async () => { dismiss.click(); });
+	await submit(); assert.deepEqual(f.state.sent, ["confirmed words"]);
+});
+
+for (const startup of ["token", "session"] as const) test(`ElevenLabs stopped ${startup} startup fails explicitly after its separate 10-second readiness deadline`, async (t) => {
+	const f = await fixture("pl", undefined, "elevenlabs");
+	const token = deferred<Response>(); if (startup === "token") f.state.nextToken = token.promise;
+	await f.mount(); await act(async () => { f.dictation.toggle(); });
+	const worklet = Worklet.all[0]!;
+	worklet.samples(new Float32Array([-1, 1])); // partial capture must be retained before token/readiness
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	const outcomes: unknown[] = [];
+	await act(async () => { void f.dictation.finish().then(() => { outcomes.push("incorrect success"); }, error => { outcomes.push(error); }); });
+	await act(async () => { t.mock.timers.tick(9999); });
+	assert.equal(outcomes.length, 0);
+	await act(async () => { t.mock.timers.tick(1); });
+	const outcome = outcomes[0];
+	assert.ok(outcome instanceof Error);
+	assert.equal(outcome.message, "ElevenLabs connection timed out");
+	await assert.rejects(f.dictation.finish(), /ElevenLabs connection timed out/);
+	assert.deepEqual(f.state.appends, []); assert.equal(f.state.stops, 1);
+	const sockets = Socket.all.length;
+	await act(async () => { token.resolve(Response.json({ token: "obsolete-token" })); Socket.all[0]?.ready(); worklet.drain(); });
+	assert.equal(Socket.all.length, sockets); assert.deepEqual(f.state.appends, []);
+});
+
+for (const provider of ["deepgram", "elevenlabs"] as const) test(`${provider} missing worklet flush acknowledgment rejects finish with confirmed text retained`, async (t) => {
+	const f = await fixture("pl", undefined, provider); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
+	await act(async () => { socket.ready(); });
+	const worklet = Worklet.all[0]!;
+	if (provider === "elevenlabs") await act(async () => { worklet.audio(new ArrayBuffer(640000)); socket.committed("confirmed words"); });
+	else { worklet.samples(new Float32Array(2048)); socket.final("confirmed words"); }
+	worklet.holdMessages = true;
+	worklet.samples(new Float32Array([-1, 1]));
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	let result!: Promise<unknown>;
+	await act(async () => { result = f.dictation.finish().then(() => "incorrect success", error => error); });
+	await act(async () => { t.mock.timers.tick(999); });
+	assert.equal(worklet.disconnected, false);
+	await act(async () => { t.mock.timers.tick(1); if (provider === "deepgram") socket.end(); });
+	const error = await result;
+	assert.ok(error instanceof Error); assert.equal(error.message, "Could not finish audio capture");
+	assert.deepEqual(f.state.appends, ["confirmed words"]);
+	await assert.rejects(f.dictation.finish(), /Could not finish audio capture/);
+	const sent = socket.sent.length;
+	await act(async () => { worklet.drain(); });
+	assert.equal(socket.sent.length, sent, "timed-out tail and ack cannot extend the retired recording");
+});
+
+for (const provider of ["deepgram", "elevenlabs"] as const) test(`${provider} cancellation during worklet flush discards queued and partial audio and clears the ack timer`, async (t) => {
+	const f = await fixture("pl", undefined, provider); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const old = Socket.all[0]!;
+	await act(async () => { old.ready(); });
+	const worklet = Worklet.all[0]!;
+	worklet.holdMessages = true;
+	worklet.samples(new Float32Array(2048).fill(0.5)); worklet.samples(new Float32Array([-1, 1]));
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	let done!: Promise<void>;
+	await act(async () => { done = f.dictation.finish(); f.dictation.cancel(); await done; });
+	await act(async () => { f.dictation.toggle(); }); const next = Socket.all[1]!;
+	await act(async () => { next.ready(); worklet.drain(); t.mock.timers.tick(10000); });
+	assert.equal(f.dictation.phase, "recording"); assert.deepEqual(next.sent, []); assert.deepEqual(old.sent, []);
+	assert.deepEqual(f.state.appends, []); assert.equal(f.state.captures, 2); assert.equal(f.state.stops, 1);
+});
+
+for (const startup of ["token", "connection"] as const) test(`Deepgram stop during delayed ${startup} retains full and partial shipped PCM before CloseStream`, async () => {
+	const f = await fixture(); const token = deferred<Response>(); if (startup === "token") f.state.nextToken = token.promise;
+	await f.mount(); await act(async () => { f.dictation.toggle(); });
+	const worklet = Worklet.all[0]!;
+	worklet.samples(new Float32Array(2048).fill(0.5)); worklet.samples(new Float32Array([-1, 1]));
+	let done!: Promise<void>;
+	await act(async () => { done = f.dictation.finish(); });
+	assert.equal(f.dictation.phase, "stopping"); assert.deepEqual(f.state.appends, []);
+	if (startup === "token") await act(async () => { token.resolve(Response.json({ token: "delayed-token" })); });
+	const socket = Socket.all[0]!;
+	await act(async () => { socket.open(); });
+	assert.equal(f.dictation.phase, "stopping");
+	assert.equal((socket.sent[0] as ArrayBuffer).byteLength, 4096);
+	assert.deepEqual([...new Uint8Array(socket.sent[1] as ArrayBuffer)], [0, 128, 255, 127]);
+	assert.equal(socket.sent[2], '{"type":"CloseStream"}');
+	await act(async () => { socket.final("startup words"); socket.end(); await done; });
+	assert.deepEqual(f.state.appends, ["startup words"]); assert.equal(f.state.stops, 1);
+});
+
+test("ElevenLabs stopped-startup deadline begins at Stop, not after the worklet flush wait", async (t) => {
+	const f = await fixture("pl", undefined, "elevenlabs"); const token = deferred<Response>(); f.state.nextToken = token.promise;
+	await f.mount(); await act(async () => { f.dictation.toggle(); });
+	const worklet = Worklet.all[0]!; worklet.holdMessages = true; worklet.samples(new Float32Array([-1, 1]));
+	t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+	const outcomes: unknown[] = [];
+	await act(async () => { void f.dictation.finish().then(() => outcomes.push("incorrect success"), error => outcomes.push(error)); });
+	await act(async () => { t.mock.timers.tick(900); worklet.drain(); });
+	await act(async () => { t.mock.timers.tick(9099); });
+	assert.equal(outcomes.length, 0);
+	await act(async () => { t.mock.timers.tick(1); });
+	assert.match(String(outcomes[0]), /ElevenLabs connection timed out/);
+});
+
+test("ElevenLabs readiness just before its deadline starts a fresh, independent commit acknowledgment deadline", async (t) => {
+	const f = await fixture("pl", undefined, "elevenlabs"); await f.mount();
+	await act(async () => { f.dictation.toggle(); }); const socket = Socket.all[0]!;
+	Worklet.all[0]!.samples(new Float32Array([-1, 1]));
+	t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+	const outcomes: unknown[] = [];
+	await act(async () => { void f.dictation.finish().then(() => outcomes.push("finished"), error => outcomes.push(error)); });
+	await act(async () => { t.mock.timers.tick(9999); socket.ready(); });
+	assert.equal(JSON.parse(String(socket.sent.at(-1))).commit, true);
+	await act(async () => { t.mock.timers.tick(9999); });
+	assert.equal(outcomes.length, 0);
+	await act(async () => { socket.committed(""); });
+	assert.deepEqual(outcomes, ["finished"]); assert.deepEqual(f.state.appends, []);
+});
+
+
+for (const provider of ["deepgram", "elevenlabs"] as const) for (const processedSilence of [false, true]) test(`${provider} token failure latches only after actual sample processing (silence processed: ${processedSilence})`, async () => {
+	const f = await fixture("pl", undefined, provider);
+	await f.mount();
+	// Confirm this fixture's provider before warming the deferred token; the
+	// previous fixture's window-cached provider can otherwise consume it.
+	const token = deferred<Response>(); f.state.nextToken = token.promise;
+	await f.remount(); await act(async () => { f.dictation.toggle(); });
+	assert.equal(Worklet.all.length, 1, "graph construction alone is not captured audio");
+	if (processedSilence) Worklet.all[0]!.samples(new Float32Array([0]));
+	await act(async () => { token.resolve(Response.json({}, { status: 503 })); });
+	assert.equal(f.dictation.phase, "idle"); assert.match(f.dictation.error!, /key/);
+	if (processedSilence) await assert.rejects(f.dictation.finish(), /key/);
+	else await f.dictation.finish();
+	assert.deepEqual(f.state.appends, []); assert.equal(f.state.stops, 1);
 });

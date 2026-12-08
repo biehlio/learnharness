@@ -30,9 +30,9 @@ class Socket extends EventTarget {
 		this.readyState = Socket.OPEN; this.dispatchEvent(new Event("open"));
 		if (this.elevenlabs) this.message({ message_type: "session_started" });
 	}
-	end() {
+	end(code = 1000) {
 		if (this.elevenlabs) this.message({ message_type: "committed_transcript", text: this.pendingText.join(" ") });
-		this.close(); this.dispatchEvent(Object.assign(new Event("close"), { code: 1000 }));
+		this.close(); this.dispatchEvent(Object.assign(new Event("close"), { code }));
 	}
 	final(text: string) {
 		if (this.elevenlabs) {
@@ -49,7 +49,10 @@ class AudioGraph {
 }
 class Worklet {
 	static all: Worklet[] = [];
-	port = { onmessage: null as ((event: { data: unknown }) => void) | null };
+	port = {
+		onmessage: null as ((event: { data: unknown }) => void) | null,
+		postMessage: (message: { type: string }) => { if (message.type === "flush") this.port.onmessage?.({ data: { type: "flushed" } }); },
+	};
 	constructor() { Worklet.all.push(this); }
 	audio(buffer: ArrayBuffer) { this.port.onmessage?.({ data: { type: "audio", buffer } }); }
 	connect() {} disconnect() {}
@@ -313,7 +316,7 @@ test("async transcript failure rejects finish, displays the error, and does not 
 	f.state.append = () => delivered.promise;
 	await act(async () => { f.plugin.toggle(); });
 	const socket = Socket.all[0]!;
-	await act(async () => { socket.open(); socket.final("not delivered"); });
+	await act(async () => { socket.open(); Worklet.all.at(-1)!.audio(new Int16Array([1]).buffer); socket.final("not delivered"); });
 	let failure!: Promise<unknown>;
 	await act(async () => { failure = f.plugin.finish().then(() => assert.fail("must not send"), (error) => error); socket.end(); });
 	const error = new Error("Plugin input unavailable");
@@ -406,4 +409,22 @@ test("ElevenLabs failed final commit still awaits confirmed async plugin deliver
 	const error = await finish;
 	assert.ok(error instanceof Error); assert.match(error.message, /ElevenLabs.*timed out/);
 	assert.equal(controlled, "confirmed text"); assert.equal(sent, false); assert.equal(f.plugin.phase, "idle");
+});
+
+
+test("Deepgram terminal failure retains confirmed async plugin delivery and rejects pending and idle sends", async () => {
+	const f = await fixture(); const delivered = deferred<void>();
+	let controlled = "typed draft";
+	f.state.append = async (text) => { await delivered.promise; controlled += " " + text; };
+	await act(async () => { f.plugin.toggle(); }); const socket = Socket.all[0]!;
+	await act(async () => { socket.open(); Worklet.all.at(-1)!.audio(new Int16Array([1]).buffer); socket.final("confirmed words"); });
+	const outcomes: unknown[] = [];
+	await act(async () => { void f.plugin.finish().then(() => outcomes.push("incorrect send"), error => outcomes.push(error)); socket.end(1011); });
+	assert.equal(outcomes.length, 0); assert.equal(controlled, "typed draft");
+	assert.equal(f.plugin.phase, "stopping");
+	await act(async () => { delivered.resolve(); });
+	assert.match(String(outcomes[0]), /Deepgram connection lost/);
+	assert.equal(controlled, "typed draft confirmed words");
+	await assert.rejects(f.plugin.finish(), /Deepgram connection lost/);
+	await act(async () => { f.plugin.dismissErrorFor("main"); }); await f.plugin.finish();
 });

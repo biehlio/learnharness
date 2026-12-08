@@ -271,7 +271,7 @@ export function QuestionDock({
 				<QuestionDockBar
 					toolName={canonical}
 					question={parsed.question}
-					onExpand={onExpand}
+					onExpand={() => { void finishDictation().then(onExpand).catch(() => {}); }}
 					variant={reveal ? "reveal" : "collapsed"}
 					toolLabel={toolLabel}
 					label={
