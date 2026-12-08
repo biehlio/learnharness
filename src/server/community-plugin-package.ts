@@ -23,7 +23,7 @@ export function verifyCommunityPluginPackage(zip: Buffer, options: {
 	const raw = files.get("manifest.json");
 	if (!raw || raw.length > 32 * 1024) throw new Error("Missing or oversized manifest");
 	const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw));
-	const declaredId: unknown = value && typeof value === "object" ? Reflect.get(value, "id") : undefined;
+	const declaredId: unknown = value && typeof value === "object" && "id" in value ? value.id : undefined;
 	const id = options.expectedId ?? wrappedId ?? (typeof declaredId === "string" ? declaredId : "");
 	const manifest = options.appVersion === undefined ? parsePluginManifestStructure(value, id) : parsePluginManifest(value, id, options.appVersion);
 	if ((options.expectedVersion !== undefined && manifest.version !== options.expectedVersion)
