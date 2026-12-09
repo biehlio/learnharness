@@ -45,9 +45,11 @@ type Controller = {
  * views of it. React never reconciles the editable DOM after a native mutation.
  */
 /** The field's own box classes (the question card's layout stand-in
- *  rebuilds an empty field from them). */
+ *  rebuilds an empty field from them). Float the zero-height placeholder
+ *  out of inline flow: Firefox otherwise places the empty caret AFTER its
+ *  generated text. It remains paint-only, never part of the source value. */
 export function pathInputClassName(singleLine: boolean): string {
-	return cn("block w-full min-w-0 outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]", singleLine ? "whitespace-pre break-normal overflow-x-auto overflow-y-hidden" : "whitespace-pre-wrap break-words overflow-y-auto");
+	return cn("block w-full min-w-0 outline-none data-[empty=true]:before:pointer-events-none data-[empty=true]:before:float-left data-[empty=true]:before:h-0 data-[empty=true]:before:text-muted-foreground data-[empty=true]:before:content-[attr(data-placeholder)]", singleLine ? "whitespace-pre break-normal overflow-x-auto overflow-y-hidden" : "whitespace-pre-wrap break-words overflow-y-auto");
 }
 
 export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(function PathInput({
