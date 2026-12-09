@@ -639,10 +639,10 @@ function QuestionDockForm({
 	// Focus the walked row's focusable element — the Other row is a div,
 	// so its inline input is the focus target there.
 	const focusRow = (idx: number) => {
-		const row = rootRef.current?.querySelector(`[data-kbdrow="${idx}"]`) as HTMLElement | null;
+		const row = optionsRef.current?.querySelector<HTMLElement>(`[data-kbdrow="${idx}"]`);
 		if (!row) return;
 		const el = (row.querySelector("input, [data-file-path-input]") as HTMLElement | null) ?? row;
-		el.focus();
+		el.focus({ preventScroll: phoneViewport });
 	};
 
 	useEffect(() => {
@@ -727,10 +727,12 @@ function QuestionDockForm({
 	// Keep the walked row visible (the question area scrolls internally).
 	useEffect(() => {
 		if (kbdIdx === null) return;
-		rootRef.current
-			?.querySelector(`[data-kbdrow="${kbdIdx}"]`)
-			?.scrollIntoView({ block: "nearest" });
-	}, [kbdIdx]);
+		if (phoneViewport && kind === "quiz" && qd.mode === "single-select") {
+			// Embla reveals the walked slide; scroll the static viewport rather
+			// than letting native horizontal scrolling fight its transforms.
+			optionsRef.current?.scrollIntoView({ block: "nearest" });
+		} else optionsRef.current?.querySelector(`[data-kbdrow="${kbdIdx}"]`)?.scrollIntoView({ block: "nearest" });
+	}, [kbdIdx, phoneViewport, kind, qd.mode]);
 
 	const switchPosition = useRef<{ anchors: ReturnType<typeof captureReadingPosition>; focused: Element | null } | null>(null);
 	const readingPosition = useRef<{ id: string; anchors: ReturnType<typeof captureReadingPosition> } | null>(null);

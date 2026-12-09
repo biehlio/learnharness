@@ -1835,7 +1835,7 @@ export function Chat({
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
 				<div ref={sessionFindScopeRef} className="relative flex min-h-0 flex-1">
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
-					<MobileReadingPosition enabled={phoneViewport} busy={busy} activePartId={activeMarkdownPartId} />
+					<MobileReadingPosition enabled={phoneViewport} busy={busy} activePartId={activeMarkdownPartId} transcript={messages} />
 					<SessionMessageNavigation />
 					<TranscriptElementReporter onElement={setTranscriptElement} />
 					<ConversationContent className="min-h-full gap-0 p-0">

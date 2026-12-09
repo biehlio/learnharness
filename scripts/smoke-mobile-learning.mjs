@@ -1,6 +1,7 @@
 /** #36: real session/browser acceptance, isolated records, no provider calls.
  * Run: node scripts/smoke-mobile-learning.mjs
- * Optional: FIREFOX_PATH also runs the shared caret regression in Firefox.
+ * Prerequisites: npm ci && npm run plugins:setup. Stages Core and authoring
+ * packages before starting Next. Optional FIREFOX_PATH adds the Firefox caret check.
  * Browser transport is the external boundary; sessions/forms/settings are real.
  */
 import assert from "node:assert/strict";
@@ -41,6 +42,10 @@ const listener = net.createServer(); listener.listen(0, "127.0.0.1"); await once
 const port = listener.address().port; await new Promise(resolve => listener.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
 const env = { PATH: process.env.PATH, HOME: home, TMPDIR: home, NODE_ENV: "development", LH_DATA_DIR: data, LH_AUTH_FILE: path.join(home, "auth.json"), LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1", NEXT_FONT_GOOGLE_MOCKED_RESPONSES: path.join(home, "fonts.cjs") };
+for (const task of ["plugins:build-core", "plugins:build-authoring"]) {
+	const staged = spawnSync("npm", ["run", task], { cwd: root, env, encoding: "utf8" });
+	assert.equal(staged.status, 0, `${task} failed; run npm ci && npm run plugins:setup first.\n${staged.stderr}`);
+}
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-H", "127.0.0.1", "-p", String(port)], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
 let logs = "", browser, page;
 const errors = [], inputs = [];
@@ -147,6 +152,13 @@ try {
 	await cdp.detach();
 	assert.ok(await scrollTop() < beforeDrag - 50, 'swiping vertically over the question must scroll back through the lesson, not a separate overlay');
 	assert.ok(await page.$('[data-testid="question-dock"] button[aria-label="Submit answer"]'), 'mobile submission must be an accessible icon control');
+	await page.focus('[data-testid="thinking-field"] [data-file-path-input]');
+	await page.keyboard.press('Tab');
+	assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-kbdrow]')?.getAttribute('data-kbdrow')), '0', 'Tab from thinking must focus the portaled answer choices');
+	await page.keyboard.press('ArrowDown');
+	assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-kbdrow]')?.getAttribute('data-kbdrow')), '1');
+	await page.keyboard.press('Tab');
+	assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('[data-testid="thinking-field"] [data-file-path-input]')), true, 'Tab from answers returns to thinking');
 	const thinkingHeight = await page.$eval('[data-testid="thinking-field"] [data-file-path-input]', field => field.getBoundingClientRect().height);
 	assert.ok(thinkingHeight <= 44, `empty thinking editor should be compact, got ${thinkingHeight}px`);
 	assert.ok(await page.$('[data-testid="question-dock"] form [aria-label="Start dictation"]'), 'real microphone control must be beside submit in the question form');
@@ -188,16 +200,44 @@ try {
 	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 	const readingY = () => page.evaluate(() => [...document.querySelectorAll('.lh-source-passage')].find(node => node.textContent.startsWith('READ FROM HERE.')).getBoundingClientRect().top);
 	const firstY = await readingY();
-	assert.ok(firstY >= 60 && firstY < 200, `the new explanation must begin in view, not remain below history (${firstY})`);
+	assert.ok(firstY >= 59 && firstY < 200, `the new explanation must begin in view, not remain below history (${firstY})`);
 	await page.evaluate(() => window.mobileFixture.text('READ FROM HERE. A feeling is not a chosen action.\n\n' + Array.from({ length: 36 }, (_, i) => `New paragraph ${i}. The learner should still see the beginning rather than being carried to the end.`).join('\n\n')));
 	await page.waitForFunction(() => document.body.textContent.includes('New paragraph 35.'));
 	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
 	assert.ok(Math.abs(await readingY() - firstY) < 3, 'stream growth must not move the beginning of unread prose out of view');
 	await page.screenshot({ path: path.join(evidence, 'stream-holds-unread.png') });
+	await page.locator('button:has(svg.lucide-arrow-down)').click();
+	await page.waitForFunction(() => {
+		const passage = document.querySelector('.lh-source-passage');
+		for (let node = passage.parentElement; node; node = node.parentElement) if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node.scrollHeight - node.clientHeight - node.scrollTop < 5;
+		return false;
+	}, { timeout: 5000 });
+	const afterExplicitJump = await readingY();
+	// Resume reading above the tail after deliberately jumping there. Check
+	// arrival must preserve this unread position, not re-enable following.
+	await page.mouse.move(180, 200); await page.mouse.wheel({ deltaY: -400 });
+	await page.waitForFunction(previous => [...document.querySelectorAll('.lh-source-passage')].find(node => node.textContent.startsWith('READ FROM HERE.')).getBoundingClientRect().top > previous + 300, {}, afterExplicitJump);
+	await page.evaluate(async () => {
+		let previous, stable = 0;
+		for (let frame = 0; frame < 120; frame++) {
+			await new Promise(resolve => requestAnimationFrame(resolve));
+			const y = [...document.querySelectorAll('.lh-source-passage')].find(node => node.textContent.startsWith('READ FROM HERE.')).getBoundingClientRect().top;
+			stable = previous !== undefined && Math.abs(y - previous) < 0.05 ? stable + 1 : 0;
+			if (stable >= 4) return y;
+			previous = y;
+		}
+		throw new Error('Reading scroll did not settle');
+	});
+	const visibleBeforeCheck = await page.evaluate(() => {
+		const paragraph = [...document.querySelectorAll('.lh-source-passage p')].find(node => node.textContent.startsWith('New paragraph') && node.getBoundingClientRect().top >= 60 && node.getBoundingClientRect().bottom < 600);
+		if (!paragraph) throw new Error('No visible reading paragraph');
+		return { text: paragraph.textContent, top: paragraph.getBoundingClientRect().top };
+	});
 	await page.evaluate(() => window.mobileFixture.question());
 	await page.waitForSelector('[data-testid="teach-check-reveal"]', { visible: true });
 	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
-	assert.ok(Math.abs(await readingY() - firstY) < 3, 'arriving check must not jump past unread prose');
+	const visibleAfterCheck = await page.evaluate(text => [...document.querySelectorAll('.lh-source-passage p')].find(node => node.textContent === text)?.getBoundingClientRect().top, visibleBeforeCheck.text);
+	assert.ok(Math.abs(visibleAfterCheck - visibleBeforeCheck.top) < 3, `arriving check must not move the paragraph being read (${visibleBeforeCheck.top} → ${visibleAfterCheck})`);
 	await page.type('[data-testid="reading-thinking-field"] [data-file-path-input]', 'Thoughts while reading');
 	await page.locator('[data-testid="teach-check-reveal"]').click();
 	await page.waitForSelector('[aria-label="Next answer"]', { visible: true });

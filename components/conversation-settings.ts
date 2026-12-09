@@ -5,6 +5,27 @@ import type { ChatSettings, ModelsSettings } from "@/src/core";
 import { useSettingsSaved } from "./settings-signal";
 
 const SESSION_SETTINGS_SAVED = "lh:session-settings-saved";
+const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+/** Decode the acknowledged session settings; a request is never a fallback. */
+export function confirmedSessionSettings(body: unknown): ChatSettings | null {
+	if (!body || typeof body !== "object" || Array.isArray(body) || !("settings" in body)) return null;
+	const raw = body.settings;
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const settings: ChatSettings = {};
+	if ("model" in raw && raw.model !== undefined) {
+		const model = raw.model;
+		if (!model || typeof model !== "object" || Array.isArray(model) || !("provider" in model) || !("id" in model)
+			|| typeof model.provider !== "string" || !model.provider.trim() || typeof model.id !== "string" || !model.id.trim()) return null;
+		settings.model = { provider: model.provider, id: model.id };
+	}
+	if ("thinkingLevel" in raw && raw.thinkingLevel !== undefined) {
+		const level = THINKING_LEVELS.find(level => level === raw.thinkingLevel);
+		if (level === undefined) return null;
+		settings.thinkingLevel = level;
+	}
+	return settings;
+}
 export function notifySessionSettingsSaved(chatId: string, settings?: ChatSettings) {
 	window.dispatchEvent(new CustomEvent(SESSION_SETTINGS_SAVED, { detail: { chatId, settings } }));
 }

@@ -12,7 +12,7 @@ import { isInputShortcutScopeEligible } from "@/components/plugin-input-focus";
 import { ModelPickerPill } from "@/components/model-picker-pill";
 import { Hint } from "@/components/ui/hint";
 import { notifySettingsSaved } from "@/components/settings-signal";
-import { notifySessionSettingsSaved, useConversationSettings } from "./conversation-settings";
+import { confirmedSessionSettings, notifySessionSettingsSaved, useConversationSettings } from "./conversation-settings";
 import { useModelCatalog } from "@/components/model-catalog";
 export { useModelCatalog } from "@/components/model-catalog";
 import { defaultOrderLevel, populateLevel, THINKING_LABEL } from "@/components/thinking-default";
@@ -142,9 +142,13 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 					setError(body.error ?? `settings rejected (${res.status})`);
 					return;
 				}
-				const stored = (await res.json().catch(() => null)) as { settings?: ChatSettings } | null;
-				setSession({ settings: stored?.settings ?? next });
-				if (chatId) notifySessionSettingsSaved(chatId, stored?.settings ?? next);
+				const stored = confirmedSessionSettings(await res.json().catch(() => null));
+				if (!stored) {
+					setError("Could not confirm saved settings. Your input has been kept.");
+					return;
+				}
+				setSession({ settings: stored });
+				if (chatId) notifySessionSettingsSaved(chatId, stored);
 				setOpen(null);
 			} catch {
 				setError("Could not reach the server — try again.");
