@@ -59,7 +59,7 @@ async function mount(
 	const root = createRoot(host);
 	const render = (req: QuestionLayoutRequest | null) => act(async () => root.render(
 		<QuestionDock toolName={kind.toolName} toolCallId={toolCallId} input={kind.input} expanded onExpand={() => {}} onSubmit={() => {}}
-			dictationClaim={false} layoutRequest={req} onLayout={(l) => layouts.push(l)} />,
+			dictationClaim={false} dictationSlot={<button type="button" data-testid="fixture-dictate">Dictate</button>} layoutRequest={req} onLayout={(l) => layouts.push(l)} />,
 	));
 	await render(layoutRequest);
 	return { host, root, render };
@@ -75,21 +75,45 @@ test("adaptation off: today's stacked card, nothing measured, no layout reported
 		assert.equal(host.querySelector('[data-testid="question-columns"]'), null);
 		const scroll = dock.querySelector("[data-dock-scroll-area]")!;
 		assert.ok(scroll.querySelector("[data-question-part]") && scroll.querySelector("[data-question-options]"));
-		// Confidence has no box of its own: it follows the options inside the
-		// scrolling area (sharing its padding), above "Your thinking".
-		const confidence = scroll.querySelector<HTMLElement>("[data-question-confidence]")!;
-		assert.ok(confidence, "confidence scrolls with the options");
-		// Next in reading order after the options (wrappers are display: contents).
-		const order = [...scroll.querySelectorAll("[data-question-options], [data-question-confidence]")];
-		assert.deepEqual(order, [scroll.querySelector("[data-question-options]"), confidence]);
-		assert.equal(/border-t|px-4/.test(confidence.className), false, "no separator, no second side padding");
+		assert.equal(scroll.querySelector('[aria-label="Answer confidence"]'), null, "confidence no longer takes question space");
+		assert.ok(dock.querySelector('[data-testid="thinking-field"] [aria-label="Answer confidence"]'));
 		assert.equal(measurements, 0);
 		assert.ok(layouts.every((l) => l === null));
 		assert.equal(document.querySelector("[data-question-layout-probe]"), null);
 	} finally { await act(async () => root.unmount()); host.remove(); }
 });
 
-test("adaptation on: question left, options + confidence right (one scroller), thinking full width below; typing never re-measures", async () => {
+test("confidence uses colored bounded steps inside thinking beside dictation, with no slider", async () => {
+	const { host, root } = await mount(null, []);
+	try {
+		const thinking = host.querySelector('[data-testid="thinking-field"]')!;
+		const value = thinking.querySelector<HTMLElement>('[data-testid="confidence-value"]');
+		assert.ok(value, "confidence belongs inside the thinking field");
+		assert.equal(host.querySelector('input[type="range"]'), null);
+		assert.ok(thinking.querySelector('[data-testid="fixture-dictate"]'), "dictation shares the thinking toolbar");
+		assert.equal(value.closest('[aria-label="Answer confidence"]')?.nextElementSibling?.querySelector('[data-testid="fixture-dictate"]')?.textContent, "Dictate");
+		const decrease = thinking.querySelector<HTMLButtonElement>('[aria-label="Decrease confidence"]')!;
+		const increase = thinking.querySelector<HTMLButtonElement>('[aria-label="Increase confidence"]')!;
+		assert.equal(value.textContent, "50%");
+		assert.equal(value.style.color, "#eab308");
+		await act(async () => increase.click());
+		assert.equal(value.textContent, "70%");
+		assert.equal(value.style.color, "#84cc16");
+		for (let n = 0; n < 6; n++) await act(async () => increase.click());
+		assert.equal(value.textContent, "100%");
+		assert.equal(increase.disabled, true);
+		for (let n = 0; n < 6; n++) await act(async () => decrease.click());
+		assert.equal(value.textContent, "0%");
+		assert.equal(decrease.disabled, true);
+		const unknown = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("I don't know"))!;
+		await act(async () => unknown.click());
+		assert.equal(value.textContent, "—");
+		assert.equal(increase.disabled, true);
+		assert.equal(decrease.disabled, true);
+	} finally { await act(async () => root.unmount()); host.remove(); }
+});
+
+test("adaptation on: question left, options right, thinking and confidence below; typing never re-measures", async () => {
 	const layouts: (QuestionLayout | null)[] = [];
 	measurements = 0;
 	const { host, root, render } = await mount(request, layouts);
@@ -104,16 +128,12 @@ test("adaptation on: question left, options + confidence right (one scroller), t
 		assert.ok(left!.querySelector("[data-question-part]"));
 		assert.equal(left!.querySelector("[data-question-options]"), null);
 		assert.ok(right!.querySelector("[data-question-options]"));
-		// Confidence scrolls with the options, as stacked (owner): both
-		// inside the answer column's one scroller, nothing pinned beside it.
 		const scroller = right!.querySelector<HTMLElement>("[data-dock-scroll-area]")!;
 		assert.equal(right!.children.length, 1, "nothing pinned outside the scroller");
 		assert.ok(scroller.querySelector("[data-question-options]"));
-		const confidence = scroller.querySelector<HTMLElement>("[data-question-confidence]")!;
-		assert.equal(confidence.previousElementSibling?.hasAttribute("data-question-options"), true);
-		// No divider; options and confidence centered together vertically.
+		assert.equal(grid.querySelector('[aria-label="Answer confidence"]'), null);
+		assert.ok(dock.querySelector('[data-testid="thinking-field"] [aria-label="Answer confidence"]'));
 		assert.equal(right!.className.includes("border-l"), false);
-		assert.equal(confidence.className.includes("border-t"), false);
 		assert.ok(right!.className.split(" ").includes("justify-center"));
 		// "Your thinking" stays outside the columns.
 		assert.equal(grid.querySelector('[data-testid="thinking-field"]'), null);
@@ -243,7 +263,7 @@ test("crossing the threshold keeps the same nodes both ways: focus, caret, scrol
 			radio: host.querySelector('[role="radio"]'),
 			question: host.querySelector("[data-question-part]"),
 			options: host.querySelector("[data-question-options]"),
-			slider: host.querySelector('[data-testid="confidence-slider"]'),
+			confidence: host.querySelector('[aria-label="Answer confidence"]'),
 			thinking: host.querySelector('[data-testid="thinking-field"] [role="textbox"]'),
 		});
 		const wide = pick();
@@ -262,7 +282,8 @@ test("crossing the threshold keeps the same nodes both ways: focus, caret, scrol
 		await render({ ...request, available: 700 });
 		const area = dock.querySelector<HTMLElement>("[data-dock-scroll-area]")!;
 		assert.equal(dock.querySelectorAll("[data-dock-scroll-area]").length, 1);
-		assert.ok(area.contains(wide.question) && area.contains(wide.options) && area.contains(wide.slider));
+		assert.ok(area.contains(wide.question) && area.contains(wide.options));
+		assert.ok(dock.querySelector('[data-testid="thinking-field"]')?.contains(wide.confidence));
 	} finally { await act(async () => root.unmount()); host.remove(); }
 });
 

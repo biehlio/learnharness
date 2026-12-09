@@ -49,6 +49,7 @@ function StatsBarContent({
 	cliContextWindow = null,
 	pricing,
 	dictationSlot,
+	confidenceSlot,
 	chatId,
 	leadingSlot,
 	onModelChange,
@@ -77,6 +78,8 @@ function StatsBarContent({
 	 *  button lives there, and while recording the meter unfurls to fill
 	 *  whatever width the row has (owner placement). */
 	dictationSlot?: ReactNode;
+	/** Pending quiz confidence, immediately before the microphone. */
+	confidenceSlot?: ReactNode;
 	/** The row's LEFT edge (practice sessions, 2026-10-04): the home
 	 *  composer's teach | practice switch rides here — before the session
 	 *  data (which renders nothing pre-chat on that surface). */
@@ -240,6 +243,7 @@ function StatsBarContent({
 			{/* The middle slot: dictation (owner, 2026-09-17). flex-1 lets the
 			    meter expand into the row's free width; justify-center keeps the
 			    lone idle mic button visually centered. */}
+			{confidenceSlot}
 			{dictationSlot && (
 				<div className={compact ? "flex min-w-0 flex-1 items-center justify-end" : "flex min-w-0 flex-1 items-center justify-center"}>{dictationSlot}</div>
 			)}

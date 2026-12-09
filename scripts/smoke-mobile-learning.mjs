@@ -70,7 +70,13 @@ try {
 			if (first) fx.emit({ type: 'message_start', message: fx.live });
 			fx.emit({ type: 'message_update', message: fx.live, assistantMessageEvent: { type: 'text_delta', contentIndex: 0, delta: text } });
 		};
-		fx.question = () => {
+		fx.nextResponse = text => {
+		fx.emit({ type: 'message_end', message: fx.live });
+		fx.messages.push({ ...fx.live, id: `response-${fx.messages.length}`, stopReason: 'stop' });
+		fx.live = null;
+		fx.text(text);
+	};
+	fx.question = () => {
 			fx.live.content.push({ type: 'toolCall', id: 'stream-q', name: 'quiz', arguments: quiz });
 			fx.emit({ type: 'message_update', message: fx.live });
 			fx.emit({ type: 'message_end', message: fx.live });
@@ -106,6 +112,34 @@ try {
 	await page.waitForSelector('[data-testid="teach-check-reveal"]');
 	await page.locator('[data-testid="teach-check-reveal"]').click();
 	await page.waitForSelector('[data-question-options] [role="radio"]', { visible: true });
+	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+	const questionTop = await page.$eval('[data-question-part]', node => node.getBoundingClientRect().top);
+	assert.ok(questionTop >= 59 && questionTop < 110, `revealed question must begin at the reading viewport's top (${questionTop})`);
+	assert.equal(await page.$('[data-testid="confidence-slider"]'), null);
+	assert.ok(await page.$('[data-testid="thinking-field"] [aria-label="Increase confidence"]'));
+	await page.locator('[aria-label="Increase confidence"]').click();
+	assert.equal(await page.$eval('[data-testid="confidence-value"]', node => node.textContent), '70%');
+	assert.equal(await page.$eval('[data-testid="confidence-value"]', node => getComputedStyle(node).color), 'rgb(132, 204, 22)');
+	await page.locator('[aria-label="Decrease confidence"]').click();
+	for (const width of [320, 360, 1024, 1440]) {
+		await page.setViewport({ width, height: 760, isMobile: true, hasTouch: true });
+		await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+		const collapsed = await page.$('[data-testid="question-dock-bar"]');
+		if (collapsed && await collapsed.evaluate(node => node.checkVisibility())) await collapsed.click();
+		await page.waitForFunction(() => !!document.querySelector('[data-testid="thinking-field"] [aria-label="Start dictation"]'));
+		const controls = await page.$eval('[data-testid="thinking-field"]', field => {
+			const box = field.getBoundingClientRect();
+			return [...field.querySelectorAll('[aria-label="Answer confidence"], [aria-label="Start dictation"], [aria-label="Submit answer"]')].map(node => {
+				const rect = node.getBoundingClientRect();
+				return { label: node.getAttribute('aria-label'), top: rect.top, inside: rect.left >= box.left && rect.right <= box.right };
+			});
+		});
+		assert.ok(controls.every(control => control.inside), `${width}px controls must fit: ${JSON.stringify(controls)}`);
+		assert.ok(Math.max(...controls.map(control => control.top)) - Math.min(...controls.map(control => control.top)) < 10, `${width}px controls share a row`);
+		await page.screenshot({ path: path.join(evidence, `confidence-${width}.png`) });
+	}
+	await page.setViewport({ width: 360, height: 760, isMobile: true, hasTouch: true });
+	await page.waitForSelector('[aria-label="Next answer"]');
 	assert.equal(await page.$$eval('[data-testid="reading-thinking-field"]', fields => fields.some(field => field.checkVisibility())), false, "reading-thoughts must hide once the check is revealed");
 	// First vertical slice: a real built-in quiz, including the IDK slide.
 	assert.ok(await page.$('button[aria-label="Next answer"]'), "mobile check must expose the carousel's next-answer control");
@@ -262,19 +296,24 @@ try {
 	await page.type('[data-testid="reading-thinking-field"] [data-file-path-input]', 'Thoughts while reading');
 	await page.locator('[data-testid="teach-check-reveal"]').click();
 	await page.waitForSelector('[aria-label="Next answer"]', { visible: true });
+	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+	const revealedTop = await page.$eval('[data-question-part]', node => node.getBoundingClientRect().top);
+	assert.ok(revealedTop >= 59 && revealedTop < 110, `streamed check reveal must not restore the prior lesson paragraph (${revealedTop})`);
 	await page.type('[data-testid="thinking-field"] [data-file-path-input]', 'My separate reasoning');
 	for (const expected of ['2 / 4', '3 / 4', '4 / 4']) {
 		await page.locator('[aria-label="Next answer"]').click();
 		await page.waitForFunction(expected => document.querySelector('[aria-label="Answer position"]')?.textContent === expected, {}, expected);
 	}
 	await page.locator('[data-question-options] [data-kbdrow="3"]').click();
-	assert.equal(await page.$eval('[data-testid="confidence-slider"]', input => input.disabled), true, 'IDK disables confidence');
+	assert.equal(await page.$eval('[aria-label="Increase confidence"]', button => button.disabled), true, 'IDK disables confidence');
 	await page.setViewport({ width: 360, height: 480, isMobile: true, hasTouch: true });
 	await page.waitForFunction(() => { const box = document.querySelector('button[aria-label="Submit answer"]').getBoundingClientRect(); return box.top >= 0 && box.bottom <= 480; });
 	await page.setViewport({ width: 1024, height: 768, isMobile: true, hasTouch: true });
 	await page.waitForFunction(() => !document.querySelector('[aria-label="Next answer"]'));
 	assert.equal(await page.$eval('[data-testid="thinking-field"] [data-file-path-input]', field => field.textContent), 'My separate reasoning');
-	assert.equal(await page.$eval('[data-testid="confidence-slider"]', input => input.disabled), true);
+	assert.equal(await page.$eval('[aria-label="Increase confidence"]', button => button.disabled), true);
+	assert.ok(await page.$('[data-testid="thinking-field"] [aria-label="Start dictation"]'), 'desktop microphone must also be inside thinking');
+	assert.equal(await page.$eval('[data-testid="thinking-field"] button[aria-label="Submit answer"]', button => button.textContent.trim()), '', 'retain the compact up-arrow submission button');
 	await page.setViewport({ width: 360, height: 760, isMobile: true, hasTouch: true });
 	await page.waitForSelector('button[aria-label="Submit answer"]');
 	await page.locator('button[aria-label="Submit answer"]').click();
@@ -283,16 +322,49 @@ try {
 	assert.equal(delivered.type, 'answer'); assert.equal(delivered.answer.dontKnow, true);
 	assert.equal(delivered.answer.thinking, 'My separate reasoning');
 	assert.equal(delivered.answer.readingThinking, 'Thoughts while reading', 'hidden reading channel must survive reveal + viewport changes');
+	// Desktop uses the same response-start policy, without hijacking history.
+	await page.setViewport({ width: 1280, height: 900, isMobile: false, hasTouch: false });
+	await page.goto(origin + '/chat/mobile_stream', { waitUntil: 'domcontentloaded', timeout: 120000 });
+	await page.waitForSelector('[data-testid="composer"] [data-file-path-input]');
+	await page.type('[data-testid="composer"] [data-file-path-input]', 'Desktop response start');
+	await page.locator('[data-testid="composer"] button[aria-label="Send"]').click();
+	await page.waitForFunction(() => !!window.mobileFixture.controller);
+	await page.evaluate(() => window.mobileFixture.text('DESKTOP START. Read from here.'));
+	await page.waitForFunction(() => document.body.textContent.includes('DESKTOP START.'));
+	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+	const desktopStart = () => page.evaluate(() => [...document.querySelectorAll('.lh-source-passage')].find(node => node.textContent.startsWith('DESKTOP START.')).getBoundingClientRect().top);
+	const desktopY = await desktopStart();
+	assert.ok(desktopY >= 59 && desktopY < 150, `desktop starts at the response top (${desktopY})`);
+	await page.evaluate(() => window.mobileFixture.text('DESKTOP START. Read from here.\n\n' + Array.from({ length: 40 }, (_, i) => `Desktop paragraph ${i}. Streaming should not carry the reader to the bottom.`).join('\n\n')));
+	await page.waitForFunction(() => document.body.textContent.includes('Desktop paragraph 39.'));
+	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+	assert.ok(Math.abs(await desktopStart() - desktopY) < 3, 'desktop stream growth holds the start');
+	await page.evaluate(() => window.mobileFixture.nextResponse('SECOND RESPONSE. This is a new native response in the same run.'));
+	await page.waitForFunction(() => document.body.textContent.includes('SECOND RESPONSE.'));
+	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+	const secondY = await page.evaluate(() => [...document.querySelectorAll('.lh-source-passage')].find(node => node.textContent.startsWith('SECOND RESPONSE.')).getBoundingClientRect().top);
+	assert.ok(secondY >= 59 && secondY < 150, `next native response gets its own start (${secondY})`);
+	// Read older history before another response arrives.
+	await page.mouse.move(600, 200);
+	await page.mouse.wheel({ deltaY: -20000 });
+	await page.waitForFunction(() => document.querySelector('.lh-source-passage').getBoundingClientRect().top > 59);
+	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+	const historyY = await page.$eval('.lh-source-passage', node => node.getBoundingClientRect().top);
+	await page.evaluate(() => window.mobileFixture.nextResponse('THIRD RESPONSE. Do not interrupt history.'));
+	await page.waitForFunction(() => document.body.textContent.includes('THIRD RESPONSE.'));
+	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+	assert.ok(Math.abs(await page.$eval('.lh-source-passage', node => node.getBoundingClientRect().top) - historyY) < 3, 'new response preserves older history being read');
+	await page.screenshot({ path: path.join(evidence, 'desktop-preserves-history.png') });
 	assert.deepEqual(errors, []);
 	for (const firefox of [undefined, ...(process.env.FIREFOX_PATH ? [process.env.FIREFOX_PATH] : [])]) {
 		const caret = spawnSync(process.execPath, ['scripts/smoke-placeholder-caret.mjs'], { cwd: root, stdio: 'inherit', env: { ...env, LH_SMOKE_ORIGIN: origin, CHROME_PATH: process.env.CHROME_PATH, FIREFOX_PATH: firefox } });
 		assert.equal(caret.status, 0, 'shared placeholder caret regression');
 	}
-	console.log(`PASS: real mobile carousel/touch scrolling, compact controls, current-session settings APIs, streaming/check reading position, IDK + draft retention across viewport changes, and captured answer channels. Physical-phone keyboard not checked. Evidence: ${evidence}`);
+	console.log(`PASS: mobile carousel/touch scrolling, colored confidence + microphone at 320/360/1024/1440px, current-session settings APIs, question reveal, desktop/mobile response-start anchoring, history preservation, IDK + draft retention across viewport changes, and captured answer channels. Physical-phone keyboard not checked. Evidence: ${evidence}`);
 } catch (error) {
 	await page?.screenshot({ path: path.join(evidence, "failure.png") }).catch(() => {});
 	console.error(logs);
-	console.error('Failure evidence:', evidence, await page?.evaluate(() => ({ position: document.querySelector('[aria-label="Answer position"]')?.textContent, errors: document.querySelector('[role="alert"]')?.textContent, question: document.querySelector('[data-question-part]')?.getBoundingClientRect().toJSON() })).catch(() => null));
+	console.error('Failure evidence:', evidence, await page?.evaluate(() => ({ position: document.querySelector('[aria-label="Answer position"]')?.textContent, errors: document.querySelector('[role="alert"]')?.textContent, question: document.querySelector('[data-question-part]')?.getBoundingClientRect().toJSON(), scrolls: [...document.querySelectorAll('*')].filter(node => node.scrollHeight > node.clientHeight && /auto|scroll/.test(getComputedStyle(node).overflowY)).map(node => ({ tag: node.tagName, cls: node.className, top: node.scrollTop, height: node.clientHeight, total: node.scrollHeight, tail: node.style.getPropertyValue('--lh-reading-tail'), rect: node.getBoundingClientRect().toJSON() })), tail: document.querySelector('[data-testid="dock-spacer"]')?.getBoundingClientRect().toJSON() })).catch(() => null));
 	throw error;
 } finally {
 	fs.writeFileSync(path.join(evidence, "browser-errors.json"), JSON.stringify(errors));

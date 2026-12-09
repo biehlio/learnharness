@@ -63,6 +63,9 @@ for (const kind of ["teach", "practice"] as const) {
 						Object.defineProperty(dom.window, "location", { configurable: true, value: new URL(`http://fixture/chat/${chat.id}`) });
 						Object.defineProperty(dom.window, "localStorage", { configurable: true, value: { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value), removeItem: (key: string) => values.delete(key) } });
 						Object.defineProperty(prototype, "getAnimations", { configurable: true, value: () => [] });
+						// Reading-position updates can fold/reopen the dock while the
+						// scripted question arrives. linkedom has no Web Animations API.
+						Object.defineProperty(prototype, "animate", { configurable: true, value: () => ({ cancel() {}, finished: Promise.resolve() }) });
 						Object.defineProperty(prototype, "offsetWidth", { configurable: true, get() { return this.clientWidth; } });
 					},
 					fetch: async (input, init) => {

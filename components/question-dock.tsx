@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ViewReaderRef, NativeQuestionViewState } from "./session-view-readers";
-import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { finishDictation, joinDictation, useDictationTarget } from "@/components/dictation";
 import { useEnterSubmits } from "@/components/enter-submits";
@@ -45,11 +45,10 @@ import {
 	type Phase3,
 } from "@/src/core";
 import type { PrepareBuiltinSubmission } from "./plugin-submission-adapters";
-import { CONFIDENCE_COLORS, confidenceRailStyle } from "@/components/confidence-rail";
+import { CONFIDENCE_COLORS } from "@/components/confidence-rail";
 import {
 	ANSWER_COLUMN_FRAME,
 	ANSWER_OPTIONS_PAD,
-	CONFIDENCE_ROW_PAD,
 	QUESTION_COLUMN_PAD,
 	STACKED_AREA_PAD,
 	cloneWithImageSizes,
@@ -69,22 +68,13 @@ const QC_LABEL = "mb-1 text-xs font-medium uppercase tracking-wide text-muted-fo
 const QC_QUESTION = "mb-3 font-medium";
 const QC_CONTEXT = "mb-3 text-sm text-muted-foreground";
 const QC_OPTION_LIST = "flex flex-col gap-2 pb-2";
-const QC_OPTION_ROW = "flex items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm outline-none transition-colors";
-const QC_OPTION_MARK = "flex size-4 shrink-0 items-center justify-center border";
+const QC_OPTION_ROW = "flex items-start gap-3 rounded-lg border px-3 py-2 text-left text-sm outline-none transition-colors";
+const QC_OPTION_MARK = "mt-1 flex size-4 shrink-0 items-center justify-center border";
 const QC_OPTION_LETTER = "text-[0.625rem] font-medium leading-none";
 const QC_OTHER_INPUT = "lh-input w-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground";
 const OTHER_PLACEHOLDER = "Type your own answer…";
-// The confidence row has no separator: its padding (CONFIDENCE_ROW_PAD,
-// question-layout.ts) centers the slider between the last option (whose
-// list ends in 8px) and whatever follows — 8+6 above, 14 below (owner).
-const QC_CONFIDENCE_ROW = "flex items-center gap-3";
-const QC_CONFIDENCE_LABEL = "shrink-0 text-xs font-medium uppercase tracking-wide";
-const QC_CONFIDENCE_TRACK = "relative h-4 min-w-0 flex-1";
-// Balanced gaps (owner): the rail is inset 8px in its track on both ends,
-// so label→rail is the 12px flex gap + 8px. The slot fits "100%" exactly,
-// so rail→"100%" is that same 12px + 8px; shorter values sit CENTERED in
-// it, splitting their spare width across both sides.
-const QC_CONFIDENCE_VALUE = "w-[4ch] shrink-0 text-center font-mono text-sm tabular-nums";
+// Confidence is a compact stepper in the thinking toolbar, not part of
+// the question/options geometry measured by the adaptive layout probe.
 
 /** The question card's label: the tool's own name for probe-phase calls. */
 export function questionCardLabel(tool: string | undefined, kind: string, questionType: string | undefined): string {
@@ -110,9 +100,10 @@ export interface QuestionCardContent {
 }
 
 /**
- * A detached stand-in of the pending question card's question part, option
- * list and confidence row, built from the same classes as its JSX, for the
- * layout probe: the answered card's layout is then exactly the one the
+ * A detached stand-in of the pending question card's question and options,
+ * built from the same classes as its JSX for the layout probe. Confidence
+ * lives outside this measured area, in the thinking toolbar. The answered
+ * card's layout is then exactly the one the
  * question card had (owner: "exactly when the question card would").
  */
 export function questionCardStandIn(doc: Document, c: QuestionCardContent): { question: HTMLElement; options: HTMLElement; confidence: HTMLElement | null } {
@@ -144,14 +135,7 @@ export function questionCardStandIn(doc: Document, c: QuestionCardContent): { qu
 		list.append(el("div", cn(QC_OPTION_ROW, "border-dashed"), mark(!c.multiSelect), input));
 	}
 	const options = el("div", "", list);
-	const confidence = c.kind === "quiz"
-		? el("div", CONFIDENCE_ROW_PAD,
-			el("div", QC_CONFIDENCE_ROW,
-				el("span", QC_CONFIDENCE_LABEL, "Confidence"),
-				el("div", QC_CONFIDENCE_TRACK),
-				el("span", QC_CONFIDENCE_VALUE, "50%")))
-		: null;
-	return { question, options, confidence };
+	return { question, options, confidence: null };
 }
 
 /**
@@ -214,6 +198,8 @@ export interface QuestionDockProps {
 	 *  during the reading; the dock reclaims on reveal. Default true (probe
 	 *  questions, predictions, old callers). */
 	dictationClaim?: boolean;
+	/** Session microphone, placed beside confidence inside the thinking field. */
+	dictationSlot?: ReactNode;
 	/** Compaction is running for this chat (owner round 14): the answer
 	 *  POST would block on the server's compaction gate — disable submit
 	 *  and say so in the hint row. The server registry is the real gate;
@@ -242,6 +228,7 @@ export function QuestionDock({
 	onEscape,
 	phase = "probe",
 	dictationClaim = true,
+	dictationSlot,
 	compactionRunning = false,
 	workingRef,
 	layoutRequest,
@@ -302,6 +289,7 @@ export function QuestionDock({
 					onEscape={onEscape}
 					workingRef={workingRef}
 					dictationClaim={dictationClaim}
+					dictationSlot={dictationSlot}
 					compactionRunning={compactionRunning}
 					layoutRequest={layoutRequest}
 					onLayout={onLayout}
@@ -396,6 +384,7 @@ function QuestionDockForm({
 	onSaveDraft,
 	onEscape,
 	dictationClaim = true,
+	dictationSlot,
 	compactionRunning = false,
 	workingRef,
 	layoutRequest,
@@ -664,9 +653,11 @@ function QuestionDockForm({
 			// Alt/Cmd/Ctrl combos are never ours (Alt+arrows cycle sessions
 			// globally — they must not ALSO walk the question rows).
 			const modded = e.altKey || e.metaKey || e.ctrlKey;
-			// Plain Tab toggles focus: rows → thinking. The confidence
-			// slider takes NO focus at all (owner, UI round 2026-10-01) —
-			// global ←/→ own its keyboard, so it never joins the chain.
+			// Confidence buttons keep native Space/Enter activation, even when
+			// an answer row was previously walked with the keyboard.
+			if (t?.closest('[aria-label="Answer confidence"]') && (e.key === " " || e.key === "Enter")) return;
+			// Plain Tab toggles focus: rows → thinking. Confidence also keeps
+			// the global ←/→ shortcut, while its buttons activate natively.
 			// Shift+Tab falls through (the global thinking-level cycle owns
 			// it), so the shift check matters.
 			if (e.key === "Tab" && !e.shiftKey && !modded) {
@@ -698,8 +689,8 @@ function QuestionDockForm({
 			} else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
 				// Global confidence cycling (owner, UI round 2026-10-01): the
 				// SAME pattern as ↑/↓ over the rows — works wherever focus
-				// sits, no click-in, no focus ring. Dead on "I don't know"
-				// (the slider grays out and nothing is sent).
+				// sits, no click-in. Dead on "I don't know": the controls are
+				// disabled and no confidence is sent.
 				if (kind !== "quiz" || sel.dontKnow) return;
 				e.preventDefault();
 				setConfIdx((i) =>
@@ -708,8 +699,8 @@ function QuestionDockForm({
 						Math.max(0, i + (e.key === "ArrowRight" ? 1 : -1)),
 					),
 				);
-				// Confidence scrolls with the options: keep it in view.
-				confidenceRef.current?.scrollIntoView({ block: "nearest" });
+				// The toolbar stays with the thinking field; do not scroll away
+				// from the question merely to adjust confidence.
 			} else if (e.key === " ") {
 				if (kbdIdx === null) return; // plain Space keeps scrolling the page
 				e.preventDefault();
@@ -760,7 +751,7 @@ function QuestionDockForm({
 			if (!root || !question) return null;
 			return { root, question, options: optionsRef.current, observe: [question, optionsRef.current] };
 		},
-		parts: (live) => ({ root: live.root, question: live.question, options: live.options, confidence: confidenceRef.current }),
+		parts: (live) => ({ root: live.root, question: live.question, options: live.options, confidence: null }),
 		onLayout,
 		onSwitch: (_, to) => {
 			const question = questionPartRef.current;
@@ -793,104 +784,25 @@ function QuestionDockForm({
 		}, { onStop: () => { holdingPosition.current = false; } });
 	}, [arrangement, qd.id]);
 
-	/* Confidence (owner, 2026-10-01; UI rounds same day): a snapped
-		slider below the options and above "Your thinking" — the
-		learner's stated probability that his selected answer is
-		correct. The thumb's POSITION is the raw fraction; the painted
-		RAIL overlays exactly the thumb-center range (inset half a disc
-		per side), so 0 and 100 rest flush against the rail's very
-		ends. Fill + handle wear the stop's ramp color; SOLID stop
-		ticks are background layers behind the fill (empty side only,
-		never over the color; 0/100 need no tick — the flush ends say
-		them). Keyboard: GLOBAL ←/→ (the ↑/↓ pattern; the ring is gone
-		app-wide). Clicking and dragging are native. "I don't know"
-		GRAYS it out — the layout holds, no value is sent, the IDK
-		signal stands alone. No box of its own (owner, session-appearance-
-		layout): right under the options, scrolling with them and sharing
-		their padding — in the stacked question area, or in the answer
-		column's scroller (owner: the same in both arrangements). */
-	const confidenceRow = kind === "quiz" ? (
-			<div ref={confidenceRef} data-question-confidence="" className={CONFIDENCE_ROW_PAD}>
-				<div className={QC_CONFIDENCE_ROW}>
-					<span
-						className={cn(
-							QC_CONFIDENCE_LABEL,
-							sel.dontKnow ? "text-muted-foreground/50" : "text-muted-foreground",
-						)}
-					>
-						Confidence
-					</span>
-					<div
-						className={cn(QC_CONFIDENCE_TRACK, phoneViewport && "h-11", sel.dontKnow && "opacity-40")}
-						data-testid="confidence-track"
-					>
-						{/* The RAIL is painted here, not on the input: this overlay spans
-							exactly the thumb-CENTER range (inset 8px = half the 16px disc,
-							left and right), so at 0 and 100 the disc sits flush against the
-							rail's very ends — no bare stub poking past it (owner round 4).
-							STACKING LAW (owner round 5): the input is absolute too — a
-							positioned overlay paints above an in-flow input no matter the
-							DOM order, which put the rail OVER the disc. Both positioned,
-							input later in DOM → the disc rides on top. The wrapper's height
-							is pinned (h-4) so the rail's top-1/2 and the disc's track share
-							one box — centered by construction, not by hope. */}
-						<div
-							aria-hidden
-							data-testid="confidence-rail"
-							className="pointer-events-none absolute top-1/2 left-2 right-2 h-1.5 -translate-y-1/2 rounded-full border border-border"
-							style={confidenceRailStyle(CONFIDENCE_STOPS[confIdx]!)}
-						/>
-						<input
-							type="range"
-							min={0}
-							max={100}
-							step={1}
-							value={CONFIDENCE_STOPS[confIdx]}
-							disabled={sel.dontKnow}
-							aria-label="Confidence — the probability your selected answer is correct"
-							aria-valuetext={`${CONFIDENCE_STOPS[confIdx]} percent`}
-							title="The probability your selected answer is correct — 50% is a coin flip. Adjust with ←/→."
-							data-testid="confidence-slider"
-							onChange={(e) => {
-								// Snap to the nearest stop; the rendered VALUE is the stop's own
-								// percent, so the thumb always rests at its true fraction (50 =
-								// halfway). Keyboard needs no handler here: the dock machine treats
-								// a focused range as non-typing (see the guard above) and its ←/→
-								// branch preventDefaults, which also cancels the native 1% step.
-								const v = Number(e.target.value);
-								let best = 0;
-								for (let i = 1; i < CONFIDENCE_STOPS.length; i++) {
-									if (Math.abs(CONFIDENCE_STOPS[i]! - v) < Math.abs(CONFIDENCE_STOPS[best]! - v)) best = i;
-								}
-								setConfIdx(best);
-							}}
-							style={{ color: CONFIDENCE_COLORS[confIdx] }}
-							className={cn(
-								"absolute inset-0 w-full cursor-pointer appearance-none bg-transparent outline-none",
-								phoneViewport ? "h-11" : "h-4",
-								"[&::-webkit-slider-runnable-track]:h-4 [&::-webkit-slider-runnable-track]:bg-transparent",
-								"[&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-current",
-								"[&::-moz-range-track]:h-4 [&::-moz-range-track]:bg-transparent",
-								"[&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-current",
-							)}
-						/>
-					</div>
-					<span
-						data-testid="confidence-value"
-						className={cn(
-							// Balanced gaps (owner): the rail is inset 8px in its
-							// track on both ends, so label→rail is the 12px flex gap
-							// + 8px. The slot fits "100%" exactly, so rail→"100%" is
-							// that same 12px + 8px; shorter values sit CENTERED in
-							// it, splitting their spare width across both sides.
-							QC_CONFIDENCE_VALUE,
-							sel.dontKnow && "text-muted-foreground/50",
-						)}
-					>
-						{sel.dontKnow ? "—" : `${CONFIDENCE_STOPS[confIdx]}%`}
-					</span>
-				</div>
-			</div>
+	const confidenceControl = kind === "quiz" ? (
+		<div ref={confidenceRef} role="group" aria-label="Answer confidence"
+			title="Confidence — the probability your selected answer is correct. Adjust with ←/→."
+			className="flex shrink-0 items-center text-sm">
+			<button type="button" aria-label="Decrease confidence" disabled={sel.dontKnow || confIdx === 0}
+				onClick={() => setConfIdx(i => Math.max(0, i - 1))}
+				className="flex h-11 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent disabled:opacity-30">
+				<ChevronLeftIcon aria-hidden className="size-4" />
+			</button>
+			<span data-testid="confidence-value" role="status" aria-label="Selected confidence"
+				className="w-[4ch] text-center font-mono tabular-nums" style={{ color: sel.dontKnow ? undefined : CONFIDENCE_COLORS[confIdx] }}>
+				{sel.dontKnow ? "—" : `${CONFIDENCE_STOPS[confIdx]}%`}
+			</span>
+			<button type="button" aria-label="Increase confidence" disabled={sel.dontKnow || confIdx === CONFIDENCE_STOPS.length - 1}
+				onClick={() => setConfIdx(i => Math.min(CONFIDENCE_STOPS.length - 1, i + 1))}
+				className="flex h-11 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent disabled:opacity-30">
+				<ChevronRightIcon aria-hidden className="size-4" />
+			</button>
+		</div>
 	) : null;
 
 	// The question part (label, question, context) and the answer list are
@@ -1082,7 +994,7 @@ function QuestionDockForm({
 			    fixed 55dvh cut long questions short — owner round, 2026-10-05);
 			    the inner wrappers are display: contents.
 			    TWO COLUMNS (Adapt question layout): the question left, the
-			    options + confidence right, "Your thinking" full width below. The
+			    options right, "Your thinking" and confidence full width below. The
 			    row caps at --dock-max-h; each column scrolls on its own. No
 			    divider: a shorter answer column centers its content vertically.
 			    The question track is the flexible one, so while the dock's width
@@ -1108,13 +1020,11 @@ function QuestionDockForm({
 						className={columns ? cn("flex min-h-0 flex-col overflow-y-auto", ANSWER_OPTIONS_PAD) : "contents"}
 					>
 						{optionList}
-						{!mobile && confidenceRow}
 					</div>
 				</div>
 			</div>
 
 			</MobileQuestionBody>
-			{mobile && confidenceRow}
 			{/* The learner's half of the dock — a composer TWIN: a labeled, bordered
 			    field with Submit docked inside, exactly like the chat composer's
 			    send. Select modes get "Your thinking" (Enter makes a newline — it
@@ -1201,17 +1111,20 @@ function QuestionDockForm({
 						/>
 					)}
 					<div className="flex items-center justify-between gap-2 p-1">
-						{active && mobile?.controls}
+						{active && mobile?.questionControls ? mobile.questionControls(confidenceControl) : <>
+							{confidenceControl}
+							{active && (mobile?.controls ?? (dictationSlot && <div className="min-w-0 flex-1">{dictationSlot}</div>))}
+						</>}
 						<span aria-hidden={!compactionRunning} className={cn("pl-1.5 text-xs text-muted-foreground", phoneViewport && !compactionRunning && "sr-only")} data-keyboard-hint={!compactionRunning || undefined}>
 								{compactionRunning ? "compacting session…" : "↵ submits · ⇧↵ newline"}
 						</span>
 						<Button
 							type="submit"
-							aria-label={phoneViewport ? "Submit answer" : undefined}
+							aria-label="Submit answer"
 							disabled={!canSubmit || compactionRunning || preparing}
-							className={phoneViewport ? "ml-auto size-11 shrink-0 rounded-lg p-0" : "ml-auto h-9 shrink-0 rounded-[6px] px-3.5 text-sm font-medium"}
+							className="ml-auto size-11 shrink-0 rounded-lg p-0"
 						>
-							{phoneViewport ? <ArrowUpIcon className="size-4" /> : "Submit answer"}
+							<ArrowUpIcon aria-hidden className="size-4" />
 						</Button>
 					</div>
 				</div>
