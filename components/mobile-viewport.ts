@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 const phoneViewport = "(width < 768px)";
 
 function browserPhoneQuery() {
-	return !navigator.userAgent.includes("Electron") && typeof window.matchMedia === "function"
+	return typeof navigator !== "undefined" && !navigator.userAgent?.includes("Electron") && typeof window.matchMedia === "function"
 		? window.matchMedia(phoneViewport) : null;
 }
 

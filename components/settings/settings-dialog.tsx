@@ -45,6 +45,7 @@ import {
 import { useAppearance } from "./appearance.tsx";
 import { SettingsSection } from "./controls.tsx";
 import { UpdateSettings } from "./update-settings.tsx";
+import { CurrentSessionSettings } from "./current-session-settings";
 import { AgentSection, composePromptSwitch } from "./agent-section.tsx";
 import type { ModelsSettings } from "@/src/core";
 import { MENU_CLOSE_EVENT, MENU_OPEN_EVENT } from "@/components/menu-shell";
@@ -450,6 +451,7 @@ export function SettingsDialogBody({
 									title="Agent"
 									testid="section-agent"
 								>
+									<CurrentSessionSettings />
 									<AgentSection
 										agent={record.agent}
 										fileAccessError={fileAccessError}

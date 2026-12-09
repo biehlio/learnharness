@@ -11,7 +11,8 @@ import { useInteractionLayers } from "@/components/interaction-layers";
 import { isInputShortcutScopeEligible } from "@/components/plugin-input-focus";
 import { ModelPickerPill } from "@/components/model-picker-pill";
 import { Hint } from "@/components/ui/hint";
-import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-signal";
+import { notifySettingsSaved } from "@/components/settings-signal";
+import { notifySessionSettingsSaved, useConversationSettings } from "./conversation-settings";
 import { useModelCatalog } from "@/components/model-catalog";
 export { useModelCatalog } from "@/components/model-catalog";
 import { defaultOrderLevel, populateLevel, THINKING_LABEL } from "@/components/thinking-default";
@@ -42,62 +43,12 @@ export function catalogLimits(catalog: Pick<ModelCatalogResponse, "models">): Ma
  */
 export function ModelControl({ chatId, onModelChange }: { chatId?: string; onModelChange?: (model: string | undefined) => void }) {
 	const { catalog, refresh } = useModelCatalog();
-	const [models, setModels] = useState<ModelsSettings | undefined>();
-	// A successful read with no settings is a legacy session; undefined
-	// means no session record is known yet, not permission to inherit Strong.
-	const [session, setSession] = useState<{ settings?: ChatSettings }>();
+	const { models, setModels, setSession, override } = useConversationSettings(chatId);
 	const [open, setOpen] = useState<"model" | "thinking" | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const containerRef = useRef<HTMLDivElement>(null);
 	const interactions = useInteractionLayers();
 
-	// The record read — BOTH mount and the cross-surface signal land
-	// here (fix wave: another surface's models write re-reads into the
-	// pill live; own writes also notify, and the refetch is idempotent).
-	// Dual-bound: chat mode reads BOTH the session record (the source of
-	// truth) and the models section (the display fallback for a legacy
-	// unstamped session — exactly what the engine resolves); draft mode
-	// reads the models section alone.
-	const readRecord = useCallback(() => {
-		if (chatId) {
-			fetch(`/api/chats/${chatId}`)
-				.then((r) => { if (!r.ok) throw new Error(`session read failed: ${r.status}`); return r.json() as Promise<{ settings?: ChatSettings }>; })
-				.then((body) => setSession({ settings: body.settings }))
-				.catch(() => {
-					/* same read-only posture as a models-section failure */
-				});
-		}
-		fetch("/api/settings")
-			.then((r) => r.json() as Promise<{ settings: { models?: ModelsSettings } | null }>)
-			.then((body) => setModels(body.settings?.models ?? undefined))
-			.catch(() => {
-				/* the record fetch failing leaves the control read-only
-				   ("—" triggers, closed menus) — same posture as a
-				   catalog failure */
-			});
-	}, [chatId]);
-
-	useEffect(() => {
-		readRecord();
-	}, [readRecord]);
-
-	useSettingsSaved((section) => {
-		if (section === "models") readRecord();
-	});
-
-	// Dual-bound truth: chat mode displays the session's own record,
-	// falling back to Strong only for a successfully read legacy unstamped
-	// session — EXACTLY what resolveConversationSpec runs. An unresolved or
-	// failed record read must not report a provisional global preference as
-	// this session's identity (including to the Send guard). Draft mode is
-	// the strong slot itself.
-	const strong = models?.strong;
-	const override: ChatSettings | undefined = chatId
-		? session ? {
-				model: session.settings?.model ?? strong?.model,
-				thinkingLevel: session.settings?.thinkingLevel ?? strong?.thinkingLevel,
-			} : undefined
-		: strong;
 	const effectiveId = override?.model?.id;
 	const effectiveProvider = override?.model?.provider;
 	useEffect(() => {
@@ -175,8 +126,8 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 	// The session write seam (chat mode): PUT the per-chat settings route
 	// — validated + level-clamped server-side; the response is the stored
 	// truth (a pick riding an unsupported level lands CLAMPED — the pill
-	// shows the stored value). No notifySettingsSaved: the write touches
-	// one session's record, not the slots — no other surface reads it.
+	// shows the stored value). Publish the stored truth to session readers
+	// (including mobile's meter), not the global-defaults signal.
 	const saveChat = useCallback(
 		async (next: ChatSettings) => {
 			setError(null);
@@ -193,12 +144,13 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 				}
 				const stored = (await res.json().catch(() => null)) as { settings?: ChatSettings } | null;
 				setSession({ settings: stored?.settings ?? next });
+				if (chatId) notifySessionSettingsSaved(chatId, stored?.settings ?? next);
 				setOpen(null);
 			} catch {
 				setError("Could not reach the server — try again.");
 			}
 		},
-		[chatId],
+		[chatId, setSession],
 	);
 
 	// One apply seam over both write paths: a pick names provider + id +
