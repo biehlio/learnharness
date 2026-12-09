@@ -159,6 +159,7 @@ try {
 	assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-kbdrow]')?.getAttribute('data-kbdrow')), '1');
 	await page.keyboard.press('Tab');
 	assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('[data-testid="thinking-field"] [data-file-path-input]')), true, 'Tab from answers returns to thinking');
+	assert.equal(await page.$eval('[data-testid="thinking-field"] [data-file-path-input]', field => field.getAttribute('aria-placeholder')), 'Why this answer?', 'retain prototype A’s short mobile placeholder so it does not wrap into the compact action row');
 	const thinkingHeight = await page.$eval('[data-testid="thinking-field"] [data-file-path-input]', field => field.getBoundingClientRect().height);
 	assert.ok(thinkingHeight <= 44, `empty thinking editor should be compact, got ${thinkingHeight}px`);
 	assert.ok(await page.$('[data-testid="question-dock"] form [aria-label="Start dictation"]'), 'real microphone control must be beside submit in the question form');
@@ -206,12 +207,32 @@ try {
 	await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
 	assert.ok(Math.abs(await readingY() - firstY) < 3, 'stream growth must not move the beginning of unread prose out of view');
 	await page.screenshot({ path: path.join(evidence, 'stream-holds-unread.png') });
-	await page.locator('button:has(svg.lucide-arrow-down)').click();
-	await page.waitForFunction(() => {
-		const passage = document.querySelector('.lh-source-passage');
-		for (let node = passage.parentElement; node; node = node.parentElement) if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node.scrollHeight - node.clientHeight - node.scrollTop < 5;
-		return false;
-	}, { timeout: 5000 });
+	await page.evaluate(() => {
+		// Observe after React's root click listener, then inject the next chunk
+		// in the same turn. A target listener would measure BEFORE the handler.
+		document.addEventListener('click', () => {
+			const passage = document.querySelector('.lh-source-passage');
+			for (let node = passage.parentElement; node; node = node.parentElement) if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) {
+				window.mobileFixture.jumpGapAtTap = node.scrollHeight - node.clientHeight - node.scrollTop;
+				const viewport = node.getBoundingClientRect();
+				const paragraphs = [...node.querySelectorAll('.lh-source-passage p')];
+				const index = paragraphs.findIndex(paragraph => paragraph.getBoundingClientRect().bottom > viewport.top && paragraph.getBoundingClientRect().top < viewport.bottom);
+				window.mobileFixture.jumpParagraphAtTap = { index, text: paragraphs[index].textContent, top: paragraphs[index].getBoundingClientRect().top };
+				break;
+			}
+			window.mobileFixture.text(window.mobileFixture.live.content[0].text + '\n\nA new chunk immediately after tapping jump.');
+		}, { once: true });
+	});
+	await page.locator('button[aria-label="Scroll to latest"]').click();
+	await page.waitForFunction(() => document.body.textContent.includes('A new chunk immediately after tapping jump.'));
+	assert.ok(await page.evaluate(() => window.mobileFixture.jumpGapAtTap < 2), 'mobile jump must reach the text available at the tap synchronously, before another chunk can interrupt');
+	await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+	const jumpPosition = await page.evaluate(() => {
+		const atTap = window.mobileFixture.jumpParagraphAtTap;
+		const paragraph = document.querySelectorAll('.lh-source-passage p')[atTap.index];
+		return { atTap: atTap.top, afterChunk: paragraph.textContent === atTap.text ? paragraph.getBoundingClientRect().top : null };
+	});
+	assert.ok(jumpPosition.afterChunk !== null && Math.abs(jumpPosition.afterChunk - jumpPosition.atTap) < 3, `post-tap chunks must return to holding the deliberate reading position: ${JSON.stringify(jumpPosition)}`);
 	const afterExplicitJump = await readingY();
 	// Resume reading above the tail after deliberately jumping there. Check
 	// arrival must preserve this unread position, not re-enable following.

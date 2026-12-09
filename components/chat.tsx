@@ -91,7 +91,7 @@ import { revealCitationSource } from "@/components/citation-source";
 import { createSideQuestionActions, MobileSideThread, SideThreadBody, SideThreadPanel, SideThreadPopover } from "@/components/side-thread";
 import { useBrowserPhoneViewport } from "@/components/mobile-viewport";
 import { MobileSessionContext, useMobileSession } from "./mobile-session";
-import { MobileReadingPosition } from "./mobile-reading-position";
+import { jumpToLatestReadingPosition, MobileReadingPosition } from "./mobile-reading-position";
 import { useSideThread, type SideThreadOpenArgs } from "@/components/use-side-thread";
 import { useRouter } from "next/navigation";
 import { PracticeDock } from "@/components/practice-dock";
@@ -3086,7 +3086,9 @@ export function DockOverlay({
 					    overlay is none by default. The isAtBottom/scrollToBottom
 					    context still reaches it — DockOverlay is a Conversation
 					    child. */}
-					<ConversationScrollButton className="pointer-events-auto bottom-full mb-2" />
+					<ConversationScrollButton
+						{...(phoneViewport ? { onClick: () => { stopScroll(); if (scrollRef.current) jumpToLatestReadingPosition(scrollRef.current); } } : {})}
+						className="pointer-events-auto bottom-full mb-2" />
 				</div>
 				{/* The plan marginalia (owner, plan-placement round): the bare
 				    diagram in the band's right flank — boundaless, meet-fitted, part

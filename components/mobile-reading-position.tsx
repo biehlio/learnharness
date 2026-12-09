@@ -4,6 +4,15 @@ import { useCallback, useLayoutEffect, useRef } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import type { LhViewMessage } from "@/src/core";
 
+const readingControllers = new WeakMap<HTMLElement, () => void>();
+
+/** Move AND acknowledge the new anchor in the same turn. Queued chunks must
+ * not restore the paragraph the learner deliberately jumped away from. */
+export function jumpToLatestReadingPosition(scroll: HTMLElement) {
+	scroll.scrollTo({ top: scroll.scrollHeight, behavior: "instant" });
+	readingControllers.get(scroll)?.();
+}
+
 /** Mobile reading is anchored to the FIRST prose of a response, not its tail.
  * Streaming, question arrival and footer geometry must not chase unread text.
  * A temporary reading tail lets even the first short chunk reach the top;
@@ -77,9 +86,11 @@ export function MobileReadingPosition({ enabled, busy, activePartId, transcript 
 		observer.observe(scroll);
 		if (contentRef.current) observer.observe(contentRef.current);
 		scroll.addEventListener("scroll", captureReading, { passive: true });
+		readingControllers.set(scroll, captureReading);
 		return () => {
 			observer.disconnect();
 			scroll.removeEventListener("scroll", captureReading);
+			if (readingControllers.get(scroll) === captureReading) readingControllers.delete(scroll);
 			reading.current = null;
 			scroll.style.removeProperty("--lh-reading-tail");
 			anchor.current = null;
