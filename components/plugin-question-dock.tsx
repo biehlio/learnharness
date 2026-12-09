@@ -17,6 +17,8 @@ import { createQuestionEditorLease, type QuestionEditorLease } from "./plugin-qu
 import { PluginQuestionPresentation, questionMountContext } from "./plugin-question-slots";
 import type { PreparePluginQuestionSubmission } from "./plugin-submission-adapters";
 import { Button } from "./ui/button";
+import { ArrowUpIcon } from "lucide-react";
+import { useMobileSession } from "./mobile-session";
 
 const keyOf = (snapshot: PluginQuestionSnapshot) => pluginQuestionOccurrenceKey(snapshot.occurrence);
 
@@ -36,6 +38,7 @@ export function PluginQuestionDock(props: PluginQuestionDockProps) {
 /** Host-only component seam for deterministic DOM/capture fixtures, not SDK. */
 export function PluginQuestionDockContent({ viewReader, snapshot, chatId, draft, expanded, reveal, onExpand, ready, reconciliation, available, readingRef, onMicAvailable, send, dismiss, registration, prepareSubmission }: PluginQuestionDockProps & { registration?: QuestionRendererRegistration }) {
 	const controller = useOptionalInteractionLayers();
+	const mobile = useMobileSession();
 	const root = useRef<HTMLDivElement>(null);
 	const editor = useRef<HTMLDivElement>(null);
 	const thinking = useRef<HTMLDivElement>(null);
@@ -164,12 +167,13 @@ export function PluginQuestionDockContent({ viewReader, snapshot, chatId, draft,
 							if (composingQuestionKey(event) || pluginQuestionKeySuppressed(event)) return;
 							if (!isInteractionScopeEligible(event.currentTarget, controller)) return;
 							if (event.key === "Enter" && !event.altKey && (!event.shiftKey || event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit(); }
-						}} className="field-sizing-content lh-input max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground/70" placeholder="Your thinking" />
+						}} className={mobile ? "field-sizing-content lh-input min-h-8 max-h-20 w-full bg-transparent px-2.5 py-2" : "field-sizing-content lh-input max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground/70"} placeholder="Your thinking" />
 					</>}
 					<div className="flex items-center justify-between gap-2 p-1">
-						<span aria-hidden className="pl-1.5 text-xs text-muted-foreground">↵ submits · ⇧↵ newline</span>
+						{expanded && mobile?.controls}
+						<span aria-hidden className={mobile ? "sr-only" : "pl-1.5 text-xs text-muted-foreground"}>↵ submits · ⇧↵ newline</span>
 						{unavailable && <Button type="button" variant="ghost" disabled={!ready || submitting} onClick={() => { if (latch.current) return; latch.current = true; void finishDictation().then(dismiss).catch(() => {}).finally(() => { latch.current = false; }); }}>Dismiss question</Button>}
-						<Button type="submit" disabled={!canSubmit} className="ml-auto h-9 rounded-[6px] px-3.5 text-sm font-medium">Submit answer</Button>
+						<Button type="submit" aria-label={mobile ? "Submit answer" : undefined} disabled={!canSubmit} className={mobile ? "ml-auto size-11 shrink-0 rounded-lg p-0" : "ml-auto h-9 rounded-[6px] px-3.5 text-sm font-medium"}>{mobile ? <ArrowUpIcon className="size-4" /> : "Submit answer"}</Button>
 					</div>
 				</div>
 			</form>

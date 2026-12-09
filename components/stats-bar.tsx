@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { CLAUDE_CODE_PROVIDER, sessionCacheHitRate, subscriptionLabels, subscriptionLabel, type cliContextWindowOf, type SessionPricing, type TurnUsage } from "@/src/core";
 import { formatTokens, formatUsd, planCostLabel, prettyModel } from "@/components/usage-format";
@@ -8,6 +8,8 @@ import { ModelControl, catalogLimits, useModelCatalog } from "@/components/model
 import { usePopoverDismiss } from "@/components/popover-dismiss";
 import { INTERACTION_LAYER_Z_BASE } from "@/components/host-dialog";
 import { useInteractionLayers } from "@/components/interaction-layers";
+import { useConversationSettings } from "./conversation-settings";
+import { useMobileSession } from "./mobile-session";
 
 export function formatContextMeasurement(tokens: number | null, limit: number | null): string {
 	const numerator = tokens === null ? "?" : formatTokens(tokens);
@@ -41,7 +43,7 @@ export function contextLimitForModel(model: string | undefined, limits: Readonly
  * catalog or the session's CLI report; model changes preserve the numerator.
  * Successful compaction clears the numerator and any old CLI report.
  */
-export function StatsBar({
+function StatsBarContent({
 	turns,
 	contextTokens = null,
 	cliContextWindow = null,
@@ -51,7 +53,11 @@ export function StatsBar({
 	leadingSlot,
 	onModelChange,
 	portalHostRef,
+	compact = false,
+	modelIdentity,
 }: {
+	compact?: boolean;
+	modelIdentity?: string;
 	turns: TurnUsage[];
 	contextTokens?: number | null;
 	cliContextWindow?: ReturnType<typeof cliContextWindowOf>;
@@ -111,7 +117,8 @@ export function StatsBar({
 	// scoped; unknown metadata always means usage-only, never a guessed maximum.
 	const { catalog } = useModelCatalog();
 	const limits = useMemo(() => (catalog ? catalogLimits(catalog) : undefined), [catalog]);
-	const limit = contextLimitForModel(selectedModel, limits, cliContextWindow);
+	const effectiveModel = compact ? modelIdentity : selectedModel;
+	const limit = contextLimitForModel(effectiveModel, limits, cliContextWindow);
 	const contextLabel = formatContextMeasurement(contextTokens, limit);
 	const cacheHitRate = useMemo(() => sessionCacheHitRate({ turns }), [turns]);
 	const { cost = 0, unpriced = turns.length, subscription = 0 } = pricing ?? {};
@@ -129,7 +136,7 @@ export function StatsBar({
 			// (so its transparent gradient area never blocks scrolling) — this row
 			// must re-enable events or every control on it is dead (the model-
 			// control wave caught this live: buttons rendered, clicks never landed).
-			className="pointer-events-auto relative flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground"
+			className={compact ? "pointer-events-auto relative flex min-w-0 flex-1 items-center gap-1 text-xs text-muted-foreground" : "pointer-events-auto relative flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground"}
 		>
 			{/* The summary button + its popover: the popover anchors to this
 			    wrapper, CENTERED over the button itself (owner, stats round 2)
@@ -150,14 +157,19 @@ export function StatsBar({
 				type="button"
 				onClick={() => setOpen((o) => !o)}
 				aria-expanded={open}
+				aria-label={compact ? `Context usage: ${contextLabel} tokens` : undefined}
 				data-testid="stats-summary"
-				className="flex items-center gap-1.5 tabular-nums transition-colors hover:text-foreground"
+				className={compact ? "grid size-11 shrink-0 place-items-center rounded-lg hover:bg-accent" : "flex items-center gap-1.5 tabular-nums transition-colors hover:text-foreground"}
 			>
-				<span data-testid="stats-context">
-					{contextLabel}
-				</span>
-				<span aria-hidden>·</span>
-				<span data-testid="stats-cost">{costLabel}</span>
+				{compact ? <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 -rotate-90">
+					<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+					<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="3" pathLength="100"
+						strokeDasharray={contextTokens !== null && limit !== null && limit > 0 ? `${Math.max(0, Math.min(100, contextTokens / limit * 100))} 100` : "8 12"} />
+				</svg> : <>
+					<span data-testid="stats-context">{contextLabel}</span>
+					<span aria-hidden>·</span>
+					<span data-testid="stats-cost">{costLabel}</span>
+				</>}
 			</button>
 				{portal && createPortal(
 					<div
@@ -176,7 +188,7 @@ export function StatsBar({
 									{contextLabel}
 								</span>
 							</div>
-							{selectedModel?.startsWith(`${CLAUDE_CODE_PROVIDER}:`) && (
+							{effectiveModel?.startsWith(`${CLAUDE_CODE_PROVIDER}:`) && (
 								<p>Window reported by Claude Code; may be lower for auto-compaction.</p>
 							)}
 							<div className="flex justify-between gap-2">
@@ -229,12 +241,27 @@ export function StatsBar({
 			    meter expand into the row's free width; justify-center keeps the
 			    lone idle mic button visually centered. */}
 			{dictationSlot && (
-				<div className="flex min-w-0 flex-1 items-center justify-center">{dictationSlot}</div>
+				<div className={compact ? "flex min-w-0 flex-1 items-center justify-end" : "flex min-w-0 flex-1 items-center justify-center"}>{dictationSlot}</div>
 			)}
 			{/* The model + thinking control — one controller for the conversation
 			    agents (prober/teacher); the record's `turns` above still folds
 			    the ACTUAL models billed, regardless of what the picker says. */}
-			<ModelControl chatId={chatId} onModelChange={modelChanged} />
+			{!compact && <ModelControl chatId={chatId} onModelChange={modelChanged} />}
 		</div>
 	);
+}
+
+type StatsBarProps = Omit<Parameters<typeof StatsBarContent>[0], "compact" | "modelIdentity">;
+
+function MobileStatsBar(props: StatsBarProps) {
+	const { override } = useConversationSettings(props.chatId);
+	const model = override?.model;
+	const identity = model ? `${model.provider}:${model.id}` : undefined;
+	useEffect(() => { props.onModelChange?.(identity); }, [props.onModelChange, identity]);
+	return <StatsBarContent {...props} compact modelIdentity={identity} />;
+}
+
+export function StatsBar(props: StatsBarProps) {
+	const mobile = useMobileSession();
+	return mobile ? <MobileStatsBar {...props} /> : <StatsBarContent {...props} />;
 }

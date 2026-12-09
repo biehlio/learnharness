@@ -236,6 +236,26 @@ test("saved completeness follows ordinary repairs and survives temporary connect
 	assert.equal(state!.configured, true); assert.equal(state!.zeroKeys, true, "saved is not connected");
 });
 
+test("a session picker cannot confirm or publish its requested model without a canonical saved-settings response", async () => {
+	installFetch(); const body = catalog();
+	const globals: ModelsSettings = { strong: body.slots.strong ?? undefined };
+	const session = { model: { provider: a.provider, id: a.id }, thinkingLevel: "low" };
+	const fallback = globalThis.fetch; const attempted: unknown[] = [];
+	globalThis.fetch = async (input, init) => {
+		if (input === "/api/settings") return Response.json({ settings: { models: globals } });
+		if (input === "/api/chats/fixture") return Response.json({ settings: session });
+		if (input === "/api/chats/fixture/settings") { attempted.push(JSON.parse(String(init?.body))); return Response.json({}); }
+		return fallback(input, init);
+	};
+	await warm(body); let selected: string | undefined;
+	await render(<StatsBar turns={[]} chatId="fixture" onModelChange={value => { selected = value; }} />);
+	await click("stats-model");
+	await click("model-option-claude-opus-5-5");
+	assert.equal(attempted.length, 1);
+	assert.equal(selected, `${a.provider}:${a.id}`, "requested identity is not acknowledged identity");
+	assert.match(element("model-menu").textContent ?? "", /Could not confirm saved settings\. Your input has been kept\./);
+});
+
 test("blocked session recovery opens its ordinary picker, never changes Strong or substitutes a model", async () => {
 	installFetch(); const available = { ...b, provider: "other" }; const body = catalog();
 	body.models = [available]; body.providers = [{ id: "other", envVar: "OTHER_KEY", keyPresent: true }];

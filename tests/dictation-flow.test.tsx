@@ -105,7 +105,7 @@ let restore: (() => void) | undefined;
 let repairPreferences: (() => Promise<void>) | undefined;
 let dispose: (() => Promise<void>) | undefined;
 
-async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>, provider: DictationEngineId = "deepgram", control?: "side" | "draft" | "plugin" | "question", withSettings = false) {
+async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Response>, provider: DictationEngineId = "deepgram", control?: "side" | "draft" | "plugin" | "question", withSettings = false, compact = false) {
 	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
 	const state = {
 		record: { version: 1, dictation: { language, engine: provider, elevenlabsLanguage: "auto", openaiLanguage: "multi", groqLanguage: "multi", customLanguage: "multi", customBaseUrl: "http://localhost:8000/v1", customModel: "my-model" } } as UserSettings,
@@ -200,12 +200,12 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 		setting = useDictationLanguage();
 		state.active = useDictationActive();
 		if (control === "question") return <><QuestionDock toolName="quiz" toolCallId="test-question" input={{ question: "Pick one", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }], correctAnswer: "yes", explanation: "Yes" }}
-			expanded onExpand={() => {}} onSubmit={(answer) => { state.sent.push(answer.thinking ?? ""); }} /><DictationBar dictation={latest} /></>;
+			expanded onExpand={() => {}} onSubmit={(answer) => { state.sent.push(answer.thinking ?? ""); }} /><DictationBar dictation={latest} compact={compact} /></>;
 		if (control === "draft") return <DraftShell busy={false} text={value} onChange={change} onSend={send} />;
 		if (control === "plugin") return <PluginStandardComposer composer={{ value, onChange: change, onSend: send }}
 			model={{ value: undefined, onChange: () => {} }} thinking={{ model: undefined, value: "off", onChange: () => {} }}
 			dictation={{ onTranscript: async (text) => { change([state.appends.join(" "), text].filter(Boolean).join(" ")); if (state.nextDelivery) await state.nextDelivery; } }} onError={() => {}} />;
-		if (withSettings) return <DictationBar dictation={latest} />;
+		if (withSettings) return <DictationBar dictation={latest} compact={compact} />;
 		return control === "side" ? <SideThreadBody state={{ threadId: "test", segmentId: "test", messages: [], answering: false, streamText: "", mode: "panel", anchor: { kind: "composer" } }}
 			draft={state.appends.join(" ")} readDraft={() => state.appends.join(" ")}
 			dictation={{ ...latest, blocked: false, error: latest.errorFor("side:test"),
@@ -241,6 +241,25 @@ async function fixture(language: "pl" | "en" = "pl", delayedRead?: Promise<Respo
 }
 
 afterEach(async () => { await repairPreferences?.(); await dispose?.(); restore?.(); dispose = undefined; restore = undefined; });
+
+test("compact microphone keeps real capture, visible failure, and explicit failure acknowledgment", async () => {
+	const f = await fixture("pl", undefined, "deepgram", "question", false, true); await f.mount();
+	const start = document.querySelector<HTMLButtonElement>('[aria-label="Start dictation"]')!;
+	assert.equal(start.textContent, "", "compact idle control is icon-only, not a wide Dictate label");
+	await act(async () => { start.click(); });
+	const socket = Socket.all[0]!;
+	await act(async () => { socket.open(); Worklet.all[0]!.samples(new Float32Array(2048).fill(0.1)); socket.final("Confirmed thinking"); });
+	assert.ok(document.querySelector('[aria-label="Stop dictation"]'));
+	await act(async () => { document.querySelector<HTMLButtonElement>('[aria-label="Stop dictation"]')!.click(); });
+	await act(async () => { socket.end(1011); });
+	assert.match(document.querySelector('[role="alert"]')!.textContent!, /Deepgram/);
+	await assert.rejects(f.dictation.finish(), /Deepgram/);
+	const dismiss = [...document.querySelectorAll("button")].find(button => button.textContent === "Dismiss error")!;
+	await act(async () => { dismiss.click(); });
+	await f.dictation.finish();
+	assert.equal(document.querySelector('[role="alert"]'), null);
+	assert.equal(document.querySelector('[data-testid="thinking-field"] [data-file-path-input]')!.textContent, "Confirmed thinking");
+});
 
 test("side recording has a fixed destination, and main finish never waits for or stops it", async () => {
 	const f = await fixture(); await f.mount();

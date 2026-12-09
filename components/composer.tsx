@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import { ArrowRightIcon, CornerDownLeftIcon, SquareIcon } from "lucide-react";
+import { ArrowRightIcon, ArrowUpIcon, CornerDownLeftIcon, SquareIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PathInput } from "@/components/path-input";
 import { AttachFilesButton } from "@/components/attach-files-button";
+import { useMobileSession } from "./mobile-session";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 
@@ -149,6 +150,7 @@ export function Composer({
 	fileInsertion?: boolean;
 }) {
 	const controller = useOptionalInteractionLayers();
+	const mobile = useMobileSession();
 	const act = () => {
 		const action = enterAction({ busy, canSend, nextProblem });
 		if (action === "stop") onStop();
@@ -160,7 +162,7 @@ export function Composer({
 	return (
 		<form
 			data-testid="composer"
-			className="flex items-end gap-1.5 p-1.5"
+			className={mobile ? "p-1.5" : "flex items-end gap-1.5 p-1.5"}
 			onSubmit={(e) => {
 				e.preventDefault();
 				act();
@@ -195,9 +197,11 @@ export function Composer({
 				}}
 				placeholder={placeholder}
 				autoFocus={autoFocus}
-				className="field-sizing-content lh-input max-h-48 min-h-10 flex-1 resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
+				className={cn("field-sizing-content lh-input resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground", mobile ? "min-h-8 max-h-20 w-full" : "max-h-48 min-h-10 flex-1")}
 			/>
+			<div className={mobile ? "flex min-w-0 items-center gap-1" : "contents"}>
 			<AttachFilesButton editorRef={editorRef} />
+			{mobile?.controls}
 			{/* The button follows the text (owner report 2026-10-03): while
 				 a turn runs WITH text typed it stays the SEND affordance
 				 (click = steer — steering must be clickable, not Enter-only);
@@ -228,15 +232,17 @@ export function Composer({
 						aria-label={busy && !canSend ? "Stop" : "Send"}
 						disabled={!busy && !canSend}
 						className={cn(
-							"flex size-10 shrink-0 items-center justify-center rounded-[10px] transition-colors",
+							"flex shrink-0 items-center justify-center rounded-[10px] transition-colors",
+							mobile ? "size-11" : "size-10",
 							busy && !canSend
 								? "bg-secondary text-foreground hover:bg-accent"
 								: "bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40",
 						)}
 					>
-						{busy && !canSend ? <SquareIcon className="size-4" /> : <CornerDownLeftIcon className="size-5" />}
+						{busy && !canSend ? <SquareIcon className="size-4" /> : mobile ? <ArrowUpIcon className="size-4" /> : <CornerDownLeftIcon className="size-5" />}
 					</button>
 				)}
+			</div>
 		</form>
 	);
 }

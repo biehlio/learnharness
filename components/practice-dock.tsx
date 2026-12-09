@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ViewReaderRef } from "./session-view-readers";
-import { ChevronRightIcon } from "lucide-react";
+import { ArrowUpIcon, ChevronRightIcon } from "lucide-react";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { joinDictation, useDictationTarget } from "@/components/dictation";
@@ -12,6 +12,7 @@ import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { PathInput } from "@/components/path-input";
 import type { PrepareThinkingSubmission } from "./plugin-submission-adapters";
 import { cn } from "@/lib/utils";
+import { MobileQuestionBody, useMobileSession } from "./mobile-session";
 
 /**
  * The practice dock (practice sessions, owner design 2026-10-04): an
@@ -67,6 +68,7 @@ export interface PracticeDockProps {
 
 export function PracticeDock({ viewReader, problemCallId, input, expanded, onExpand, onSubmit, onPrepareSubmission, customInput, hasPendingInput = false, preparing = false, onEscape, compactionRunning = false }: PracticeDockProps) {
 	const controller = useOptionalInteractionLayers();
+	const mobile = useMobileSession();
 	const rootRef = useRef<HTMLElement>(null);
 	const [nativeThinking, setNativeThinking] = useState("");
 	const custom = useRef(customInput); custom.current = customInput;
@@ -146,13 +148,15 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 			    cards' label row — owner round, 2026-10-05) + the statement,
 			    markdown + LaTeX rendered, capped by the measured column
 			    (--dock-max-h; the old fixed 40vh cut long problems short). */}
-			<div data-dock-scroll-area="" className="max-h-[var(--dock-max-h,40vh)] overflow-y-auto px-4 pt-3 pb-2">
+			<MobileQuestionBody active={expanded}>
+			<div data-dock-scroll-area={mobile ? undefined : ""} className={mobile ? "rounded-2xl border bg-card px-4 pt-3 pb-2" : "max-h-[var(--dock-max-h,40vh)] overflow-y-auto px-4 pt-3 pb-2"}>
 				<div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Problem</div>
 				<div className="lh-prose text-[15px]">
 					<ToolContentResponse>{input.statement}</ToolContentResponse>
 				</div>
 			</div>
 
+			</MobileQuestionBody>
 			{customInput?.editor}
 
 			{/* The learner's half: Enter SENDS (owner round 2, 2026-10-05);
@@ -190,7 +194,8 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 					}}
 					placeholder="Work here, think out loud."
 					className={cn(
-						"field-sizing-content lh-input max-h-64 min-h-16 w-full resize-none bg-transparent px-2.5 pb-2 outline-none placeholder:text-muted-foreground",
+						"field-sizing-content lh-input w-full resize-none bg-transparent px-2.5 pb-2 outline-none placeholder:text-muted-foreground",
+						mobile ? "min-h-8 max-h-20" : "max-h-64 min-h-16",
 					)}
 				/>
 				{/* The submit row (owner round 4, 2026-10-05): IDENTICAL to the
@@ -198,17 +203,19 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 				    one p-1 row. Corner radii concentric: shell 16 − m-1.5 (6) =
 				    field 10 − p-1 (4) = button 6. */}
 				<div className="flex items-center justify-between gap-2 p-1">
-					<span aria-hidden={!compactionRunning} className="pl-1.5 text-xs text-muted-foreground" data-keyboard-hint={!compactionRunning || undefined}>
+					{expanded && mobile?.controls}
+					<span aria-hidden={!compactionRunning} className={cn("pl-1.5 text-xs text-muted-foreground", mobile && !compactionRunning && "sr-only")} data-keyboard-hint={!compactionRunning || undefined}>
 						{compactionRunning ? "compacting session…" : "↵ submits · ⇧↵ newline"}
 					</span>
 					<Button
 						type="button"
 						data-testid="practice-send"
+						aria-label={mobile ? customInput ? "Submit" : "Submit thinking" : undefined}
 						disabled={(customInput ? !customInput.ready : (!thinking.trim() && !hasPendingInput)) || compactionRunning || preparing}
 						onClick={() => submit()}
-						className="ml-auto h-9 shrink-0 rounded-[6px] px-3.5 text-sm font-medium"
+						className={mobile ? "ml-auto size-11 shrink-0 rounded-lg p-0" : "ml-auto h-9 shrink-0 rounded-[6px] px-3.5 text-sm font-medium"}
 					>
-						{customInput ? "Submit" : "Submit thinking"}
+						{mobile ? <ArrowUpIcon className="size-4" /> : customInput ? "Submit" : "Submit thinking"}
 					</Button>
 				</div>
 			</div>

@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { ViewReaderRef, NativeQuestionViewState } from "./session-view-readers";
-import { ArrowDownIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { finishDictation, joinDictation, useDictationTarget } from "@/components/dictation";
 import { useEnterSubmits } from "@/components/enter-submits";
+import { QuestionChoices } from "./question-choices";
+import { useBrowserPhoneViewport } from "./mobile-viewport";
+import { MobileQuestionBody, useMobileSession } from "./mobile-session";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { PathInput, pathInputClassName } from "@/components/path-input";
@@ -399,6 +402,8 @@ function QuestionDockForm({
 	onLayout,
 }: Omit<QuestionDockProps, "expanded" | "onExpand" | "reveal">) {
 	const kind = toolQuestionKind(toolName);
+	const phoneViewport = useBrowserPhoneViewport();
+	const mobile = useMobileSession();
 	const controller = useOptionalInteractionLayers();
 	const rootRef = useRef<HTMLDivElement>(null);
 	const questionPartRef = useRef<HTMLDivElement>(null);
@@ -634,10 +639,10 @@ function QuestionDockForm({
 	// Focus the walked row's focusable element — the Other row is a div,
 	// so its inline input is the focus target there.
 	const focusRow = (idx: number) => {
-		const row = rootRef.current?.querySelector(`[data-kbdrow="${idx}"]`) as HTMLElement | null;
+		const row = optionsRef.current?.querySelector<HTMLElement>(`[data-kbdrow="${idx}"]`);
 		if (!row) return;
 		const el = (row.querySelector("input, [data-file-path-input]") as HTMLElement | null) ?? row;
-		el.focus();
+		el.focus({ preventScroll: phoneViewport });
 	};
 
 	useEffect(() => {
@@ -722,10 +727,12 @@ function QuestionDockForm({
 	// Keep the walked row visible (the question area scrolls internally).
 	useEffect(() => {
 		if (kbdIdx === null) return;
-		rootRef.current
-			?.querySelector(`[data-kbdrow="${kbdIdx}"]`)
-			?.scrollIntoView({ block: "nearest" });
-	}, [kbdIdx]);
+		if (phoneViewport && kind === "quiz" && qd.mode === "single-select") {
+			// Embla reveals the walked slide; scroll the static viewport rather
+			// than letting native horizontal scrolling fight its transforms.
+			optionsRef.current?.scrollIntoView({ block: "nearest" });
+		} else optionsRef.current?.querySelector(`[data-kbdrow="${kbdIdx}"]`)?.scrollIntoView({ block: "nearest" });
+	}, [kbdIdx, phoneViewport, kind, qd.mode]);
 
 	const switchPosition = useRef<{ anchors: ReturnType<typeof captureReadingPosition>; focused: Element | null } | null>(null);
 	const readingPosition = useRef<{ id: string; anchors: ReturnType<typeof captureReadingPosition> } | null>(null);
@@ -814,7 +821,7 @@ function QuestionDockForm({
 						Confidence
 					</span>
 					<div
-						className={cn(QC_CONFIDENCE_TRACK, sel.dontKnow && "opacity-40")}
+						className={cn(QC_CONFIDENCE_TRACK, phoneViewport && "h-11", sel.dontKnow && "opacity-40")}
 						data-testid="confidence-track"
 					>
 						{/* The RAIL is painted here, not on the input: this overlay spans
@@ -859,7 +866,8 @@ function QuestionDockForm({
 							}}
 							style={{ color: CONFIDENCE_COLORS[confIdx] }}
 							className={cn(
-								"absolute inset-0 h-4 w-full cursor-pointer appearance-none bg-transparent outline-none",
+								"absolute inset-0 w-full cursor-pointer appearance-none bg-transparent outline-none",
+								phoneViewport ? "h-11" : "h-4",
 								"[&::-webkit-slider-runnable-track]:h-4 [&::-webkit-slider-runnable-track]:bg-transparent",
 								"[&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-current",
 								"[&::-moz-range-track]:h-4 [&::-moz-range-track]:bg-transparent",
@@ -905,7 +913,7 @@ function QuestionDockForm({
 	);
 	const optionList = qd.mode === "text" ? null : (
 		<div ref={optionsRef} data-question-options="">
-			<div className={QC_OPTION_LIST} role={qd.mode === "multi-select" ? "group" : "radiogroup"}>
+			<QuestionChoices carousel={phoneViewport && kind === "quiz" && qd.mode === "single-select"} currentIndex={kbdIdx ?? -1} className={QC_OPTION_LIST} role={qd.mode === "multi-select" ? "group" : "radiogroup"}>
 				{qd.options.map((opt, i) => {
 					const isSel = sel.selected.has(i);
 					const letter = displayedOptionLetter(qd.optionOrder, i + 1);
@@ -1060,7 +1068,7 @@ function QuestionDockForm({
 						/>
 					</div>
 				)}
-			</div>
+			</QuestionChoices>
 		</div>
 	);
 
@@ -1079,12 +1087,13 @@ function QuestionDockForm({
 			    divider: a shorter answer column centers its content vertically.
 			    The question track is the flexible one, so while the dock's width
 			    morphs the answer column is never clipped. */}
+			<MobileQuestionBody active={active}>
 			<div
-				data-dock-height-region={columns ? "" : undefined}
-				data-dock-scroll-area={columns ? undefined : ""}
+				data-dock-height-region={!mobile && columns ? "" : undefined}
+				data-dock-scroll-area={mobile || columns ? undefined : ""}
 				data-session-find-root=""
 				data-testid={columns ? "question-columns" : undefined}
-				className={columns ? "grid" : cn("max-h-[var(--dock-max-h,55dvh)] overflow-y-auto", STACKED_AREA_PAD)}
+				className={mobile ? cn(STACKED_AREA_PAD, "rounded-2xl border bg-card") : columns ? "grid" : cn("max-h-[var(--dock-max-h,55dvh)] overflow-y-auto", STACKED_AREA_PAD)}
 				style={columns ? { gridTemplateColumns: `minmax(0, 1fr) ${columns.answer}px` } : undefined}
 			>
 				<div
@@ -1099,11 +1108,13 @@ function QuestionDockForm({
 						className={columns ? cn("flex min-h-0 flex-col overflow-y-auto", ANSWER_OPTIONS_PAD) : "contents"}
 					>
 						{optionList}
-						{confidenceRow}
+						{!mobile && confidenceRow}
 					</div>
 				</div>
 			</div>
 
+			</MobileQuestionBody>
+			{mobile && confidenceRow}
 			{/* The learner's half of the dock — a composer TWIN: a labeled, bordered
 			    field with Submit docked inside, exactly like the chat composer's
 			    send. Select modes get "Your thinking" (Enter makes a newline — it
@@ -1150,7 +1161,7 @@ function QuestionDockForm({
 								}
 							}}
 							placeholder="Type your answer…"
-							className="field-sizing-content lh-input max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
+							className={cn("field-sizing-content lh-input w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground", phoneViewport ? "min-h-8 max-h-20" : "max-h-48 min-h-10")}
 						/>
 					) : (
 						<PathInput
@@ -1180,25 +1191,27 @@ function QuestionDockForm({
 									submit();
 								}
 							}}
-							placeholder="Why this answer? Whatever comes to mind."
+							placeholder={phoneViewport ? "Why this answer?" : "Why this answer? Whatever comes to mind."}
 							className={cn(
 								"field-sizing-content lh-input max-h-48 w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground/70",
 								// Phase-scaled prominence: teaching invites depth,
 								// probing stays quick.
-								phase === "teach" ? "min-h-[4.5rem]" : "min-h-10",
+								phoneViewport ? "min-h-8 max-h-20" : phase === "teach" ? "min-h-[4.5rem]" : "min-h-10",
 							)}
 						/>
 					)}
 					<div className="flex items-center justify-between gap-2 p-1">
-						<span aria-hidden={!compactionRunning} className="pl-1.5 text-xs text-muted-foreground" data-keyboard-hint={!compactionRunning || undefined}>
+						{active && mobile?.controls}
+						<span aria-hidden={!compactionRunning} className={cn("pl-1.5 text-xs text-muted-foreground", phoneViewport && !compactionRunning && "sr-only")} data-keyboard-hint={!compactionRunning || undefined}>
 								{compactionRunning ? "compacting session…" : "↵ submits · ⇧↵ newline"}
 						</span>
 						<Button
 							type="submit"
+							aria-label={phoneViewport ? "Submit answer" : undefined}
 							disabled={!canSubmit || compactionRunning || preparing}
-							className="ml-auto h-9 shrink-0 rounded-[6px] px-3.5 text-sm font-medium"
+							className={phoneViewport ? "ml-auto size-11 shrink-0 rounded-lg p-0" : "ml-auto h-9 shrink-0 rounded-[6px] px-3.5 text-sm font-medium"}
 						>
-							Submit answer
+							{phoneViewport ? <ArrowUpIcon className="size-4" /> : "Submit answer"}
 						</Button>
 					</div>
 				</div>

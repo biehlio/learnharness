@@ -7,11 +7,38 @@ import { StatsBar as StatsBarBase } from "../components/stats-bar.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 function StatsBar(props: React.ComponentProps<typeof StatsBarBase>) { return <InteractionLayersProvider><StatsBarBase {...props} /></InteractionLayersProvider>; }
 import { notifySettingsSaved } from "../components/settings-signal.ts";
+import { notifySessionSettingsSaved } from "../components/conversation-settings.ts";
+import { MobileSessionContext } from "../components/mobile-session.tsx";
 import type { ModelCatalogResponse, TurnUsage } from "../src/core/index.ts";
 
 (globalThis as Record<string, unknown>).React = React;
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, CustomEvent: dom.window.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true });
+
+test("mobile meter uses current-session identity without pills and ignores an older read after Settings saves", async () => {
+	const originalFetch = globalThis.fetch;
+	let resolveOld!: (response: Response) => void;
+	const oldRead = new Promise<Response>(resolve => { resolveOld = resolve; });
+	let reads = 0;
+	globalThis.fetch = async input => {
+		if (input === "/api/models") return Response.json({ models: [
+			{ id: "a", provider: "fixture", name: "a", input: ["text"], supportedLevels: ["off"], contextWindow: 100_000 },
+			{ id: "b", provider: "fixture", name: "b", input: ["text"], supportedLevels: ["off"], contextWindow: 200_000 },
+		], providers: [], slots: {}, rolePins: {} });
+		if (input === "/api/settings") return Response.json({ settings: { models: {} } });
+		if (input === "/api/chats/fixture") return ++reads === 1 ? oldRead : Response.json({ settings: { model: { provider: "fixture", id: "b" } } });
+		throw new Error(`unexpected fixture request ${String(input)}`);
+	};
+	const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+	try {
+		await act(async () => root.render(<MobileSessionContext.Provider value={{ questionHost: null }}><StatsBar chatId="fixture" turns={[]} contextTokens={83_000} /></MobileSessionContext.Provider>));
+		assert.equal(host.querySelector('[data-testid="stats-model"]'), null);
+		await act(async () => notifySessionSettingsSaved("fixture"));
+		assert.equal(host.querySelector('[data-testid="stats-summary"]')?.getAttribute("aria-label"), "Context usage: 83k / 200k tokens");
+		await act(async () => { resolveOld(Response.json({ settings: { model: { provider: "fixture", id: "a" } } })); await oldRead; });
+		assert.equal(host.querySelector('[data-testid="stats-summary"]')?.getAttribute("aria-label"), "Context usage: 83k / 200k tokens", "stale identity must not overwrite the new session setting");
+	} finally { await act(async () => root.unmount()); host.remove(); globalThis.fetch = originalFetch; }
+});
 
 test("meter keeps its measured numerator across selected-model/catalog changes, and renders post-compaction unknown", async () => {
 	const originalFetch = globalThis.fetch;

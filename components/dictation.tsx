@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2Icon, MicIcon } from "lucide-react";
 import { useSettingsDialog } from "@/components/settings/settings-dialog-provider";
 import { Hint } from "@/components/ui/hint";
+import { useMobileSession } from "./mobile-session";
 import { DICTATION_PROVIDERS, type DictationRunConfig, type DictationEngineId } from "@/src/core";
 import { DICTATION_KEYLESS, ELEVENLABS_DICTATION_KEYLESS, DictationTransportError, startDictationSession, warmDictation, type DictationSession } from "@/components/dictation-engines";
 export { createWarmMinter, WARM_TOKEN_TTL_MS, DICTATION_KEYLESS, type WarmMinter } from "@/components/dictation-engines";
@@ -560,7 +561,8 @@ export function useDictation({ append, destination = "primary", disabled = false
  *             Deepgram flushes the last final.
  *   error     retry/settings plus a separate explicit Dismiss error control.
  */
-export function DictationBar({ dictation, disabled = false }: { dictation: Dictation; disabled?: boolean }) {
+export function DictationBar({ dictation, disabled = false, compact: compactProp = false }: { dictation: Dictation; disabled?: boolean; compact?: boolean }) {
+	const compact = !!useMobileSession() || compactProp;
 	const { phase, levelRef, toggle, active, blocked } = dictation;
 	const error = dictation.errorFor("main");
 	const { open: openSettings } = useSettingsDialog();
@@ -613,8 +615,9 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 
 	if (!active) {
 		return (
-			<div className="flex w-full min-w-0 items-center gap-2">
-				<div className="min-w-0 flex-1"><Hint
+			<div className={compact ? "flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1" : "flex w-full min-w-0 items-center gap-2"}>
+				{compact && error && <p role="alert" className="w-full text-xs text-destructive">{error}</p>}
+				<div className={compact ? "shrink-0" : "min-w-0 flex-1"}><Hint
 					// The error line truncates in the button; its tooltip reveals it.
 					label={error ?? "Dictate"}
 					action={error ? undefined : "toggle-dictation"}
@@ -632,13 +635,13 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 						disabled={disabled || blocked}
 						aria-label={error ? `Dictation failed: ${error}` : "Start dictation"}
 						data-testid="dictation-toggle"
-						className="flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground"
+						className={compact ? "grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent disabled:opacity-40" : "flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground"}
 					>
 						<MicIcon className="size-3.5" />
-						<span className="max-w-full truncate">{error ?? "Dictate"}</span>
+						{!compact && <span className="max-w-full truncate">{error ?? "Dictate"}</span>}
 					</button>
 				</Hint></div>
-				{error && <button type="button" onClick={() => dictation.dismissErrorFor("main")} className="shrink-0 text-xs text-muted-foreground hover:text-foreground">Dismiss error</button>}
+				{error && <button type="button" onClick={() => dictation.dismissErrorFor("main")} className={compact ? "min-h-11 shrink-0 px-2 text-xs text-muted-foreground hover:text-foreground" : "shrink-0 text-xs text-muted-foreground hover:text-foreground"}>Dismiss error</button>}
 			</div>
 		);
 	}
@@ -652,10 +655,10 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 					disabled={phase === "stopping"}
 					aria-label="Stop dictation"
 					data-testid="dictation-toggle"
-					className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-destructive/10 px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"
+					className={compact ? "grid size-11 shrink-0 place-items-center rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20" : "flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-destructive/10 px-2 text-xs font-medium text-destructive transition-colors hover:bg-destructive/20"}
 				>
 					{phase === "stopping" ? <Loader2Icon className="size-3.5 animate-spin" /> : <MicIcon className="size-3.5" />}
-					Stop
+					<span className={compact ? "sr-only" : undefined}>Stop</span>
 				</button>
 			</Hint>
 			<span className="size-1.5 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />
