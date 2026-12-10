@@ -19,7 +19,7 @@
 
 ## TDD receipts
 
-Durable exact assertion/output receipts: [red-green.log](mobile-answering-58/red-green.log). Commands used `NODE_ENV=test TSX_DISABLE_CACHE=1 node --import tsx --test --test-concurrency=1`, with `--test-name-pattern` for each new slice.
+Durable exact assertion/output receipts: [red-green.txt](mobile-answering-58/red-green.txt). Commands used `NODE_ENV=test TSX_DISABLE_CACHE=1 node --import tsx --test --test-concurrency=1`, with `--test-name-pattern` for each new slice.
 
 | Slice | RED before implementation | GREEN |
 |---|---|---|

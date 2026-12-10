@@ -1,0 +1,293 @@
+
+=== baseline.log ===
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.48425ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.085625ms)
+✔ mobile first Submit opens confidence, second sends the current value and reasoning (44.748875ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (8.946083ms)
+✔ mobile Enter opens confidence and Enter in the popup submits without arrow-key double handling (10.69575ms)
+✔ Escape and outside pointer close the popup but preserve confidence (14.403625ms)
+✔ answer changes close confidence and require a fresh confirmation (18.900291ms)
+✔ I don't know bypasses confidence and omits it from the answer (5.765333ms)
+✔ mobile confirmation preserves prepare-submission eligibility and blocks while preparing (8.578666ms)
+✔ empty answers and compaction cannot open or submit mobile confidence (10.502459ms)
+✔ mobile ask questions retain one-step submission without confidence (4.458334ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (12.185375ms)
+✔ desktop retains confidence buttons and one-step submission (4.069833ms)
+✔ electron retains confidence buttons and one-step submission (3.951708ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1983.174208
+
+=== slice1-red.log ===
+✖ mobile shows default confidence before selection and Submit sends without adjustment (35.705417ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1667.88075
+
+✖ failing tests:
+
+test at tests/confidence-submit.test.tsx:1:4740
+✖ mobile shows default confidence before selection and Submit sends without adjustment (35.705417ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  undefined !== '50%'
+  
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4d8be6be-81be-4dcc-993c-758bb9196dee-s0-0/tests/confidence-submit.test.tsx:92:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: '50%',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+=== slice1-green.log ===
+✔ mobile shows default confidence before selection and Submit sends without adjustment (43.161583ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1490.659042
+
+=== slice2-red-assertion.log ===
+✖ mobile confidence opens independently and Enter closes adjustment without submitting (46.120583ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1920.523083
+
+✖ failing tests:
+
+test at tests/confidence-submit.test.tsx:1:6569
+✖ mobile confidence opens independently and Enter closes adjustment without submitting (46.120583ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4d8be6be-81be-4dcc-993c-758bb9196dee-s0-0/tests/confidence-submit.test.tsx:132:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+=== slice2-green.log ===
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (45.483875ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1554.959042
+
+=== slice3-red.log ===
+✖ mobile confidence tap applies immediately and release closes without submission (47.194084ms)
+✖ mobile confidence drag applies immediately and release closes without submission (13.420084ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1697.445875
+
+✖ failing tests:
+
+test at tests/confidence-submit.test.tsx:1:11816
+✖ mobile confidence tap applies immediately and release closes without submission (47.194084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4d8be6be-81be-4dcc-993c-758bb9196dee-s0-0/tests/confidence-submit.test.tsx:268:11)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/confidence-submit.test.tsx:1:11816
+✖ mobile confidence drag applies immediately and release closes without submission (13.420084ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4d8be6be-81be-4dcc-993c-758bb9196dee-s0-0/tests/confidence-submit.test.tsx:268:11)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+=== slice3-green.log ===
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.481875ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.085333ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (39.041125ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (10.335917ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (11.963084ms)
+✔ Escape and outside pointer close the popup but preserve confidence (13.737875ms)
+✔ answer changes close adjustment while retaining confidence (16.2015ms)
+✔ I don't know bypasses confidence and omits it from the answer (5.783291ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (11.770042ms)
+✔ empty answers and compaction cannot submit mobile answers (10.512959ms)
+✔ mobile ask questions retain one-step submission without confidence (4.341041ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (11.620292ms)
+✔ desktop retains confidence buttons and one-step submission (3.952667ms)
+✔ electron retains confidence buttons and one-step submission (4.153208ms)
+✔ mobile confidence tap applies immediately and release closes without submission (9.2935ms)
+✔ mobile confidence drag applies immediately and release closes without submission (10.652167ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1664.235542
+
+=== slice4-red.log ===
+✖ mobile confidence can be adjusted before selecting an answer (39.747875ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1553.392917
+
+✖ failing tests:
+
+test at tests/confidence-submit.test.tsx:1:12995
+✖ mobile confidence can be adjusted before selecting an answer (39.747875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4d8be6be-81be-4dcc-993c-758bb9196dee-s0-0/tests/confidence-submit.test.tsx:279:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+=== slice4-green.log ===
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.508375ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.088292ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (44.333625ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (10.040375ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (12.370041ms)
+✔ Escape and outside pointer close the popup but preserve confidence (14.086958ms)
+✔ answer changes close adjustment while retaining confidence (11.094708ms)
+✔ I don't know bypasses confidence and omits it from the answer (5.691125ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (12.091ms)
+✔ empty answers and compaction cannot submit mobile answers (14.241208ms)
+✔ mobile ask questions retain one-step submission without confidence (4.662167ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (12.272792ms)
+✔ desktop retains confidence buttons and one-step submission (4.174417ms)
+✔ electron retains confidence buttons and one-step submission (4.053209ms)
+✔ mobile confidence tap applies immediately and release closes without submission (8.916958ms)
+✔ mobile confidence drag applies immediately and release closes without submission (9.88225ms)
+✔ mobile confidence can be adjusted before selecting an answer (9.317167ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1668.459958
+
+=== focused-confidence.log ===
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.554709ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.098083ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (48.477375ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (10.024833ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (11.977875ms)
+✔ Escape and outside pointer close the popup but preserve confidence (15.3235ms)
+✔ answer changes close adjustment while retaining confidence (11.488875ms)
+✔ I don't know bypasses confidence and omits it from the answer (6.193042ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (12.726375ms)
+✔ empty answers and compaction cannot submit mobile answers (14.850125ms)
+✔ mobile ask questions retain one-step submission without confidence (4.969625ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (12.455083ms)
+✔ desktop retains confidence buttons and one-step submission (4.431292ms)
+✔ electron retains confidence buttons and one-step submission (4.988875ms)
+✔ mobile confidence tap applies immediately and release closes without submission (9.115375ms)
+✔ mobile confidence drag applies immediately and release closes without submission (10.279458ms)
+✔ mobile confidence can be adjusted before selecting an answer (10.022875ms)
+✔ a new graded question resets confidence to 50 while a recovered failed draft keeps its value (17.078167ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1710.025
+
+=== final confidence rerun after retaining color regression ===
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.765333ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.095708ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (41.333083ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (11.995542ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (14.414625ms)
+✔ Escape and outside pointer close the popup but preserve confidence (15.438834ms)
+✔ answer changes close adjustment while retaining confidence (13.029708ms)
+✔ I don't know bypasses confidence and omits it from the answer (7.374542ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (19.888333ms)
+✔ empty answers and compaction cannot submit mobile answers (12.814959ms)
+✔ mobile ask questions retain one-step submission without confidence (5.250125ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (13.898083ms)
+✔ desktop retains confidence buttons and one-step submission (4.871292ms)
+✔ electron retains confidence buttons and one-step submission (4.351792ms)
+✔ mobile confidence tap applies immediately and release closes without submission (8.994583ms)
+✔ mobile confidence drag applies immediately and release closes without submission (11.027416ms)
+✔ mobile confidence can be adjusted before selecting an answer (10.856583ms)
+✔ a new graded question resets confidence to 50 while a recovered failed draft keeps its value (17.664083ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1896.143041
