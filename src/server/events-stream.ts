@@ -14,8 +14,8 @@
  * loopback; the poll lattice it left behind is what this replaces).
  *
  * Wire dialect mirrors the turn stream (pi/ui-stream.ts): text/event-stream,
- * no-cache/no-transform, X-Accel-Buffering off — plus a `: ping` comment
- * every 25s to keep any intermediary from idling the socket out (locally
+ * no-cache/no-transform, X-Accel-Buffering off — an immediate comment to
+ * flush the handshake, plus a `: ping` comment every 25s to keep any intermediary from idling the socket out (locally
  * unnecessary, harmless, and it makes dead-connection detection cheap).
  *
  * The DIFFERENCE from the turn stream is lifetime: a turn's stream ends at
@@ -61,6 +61,10 @@ export function eventsResponse(): Response {
 				const { type, ...payload } = event;
 				frame(`event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`);
 			});
+			// A Response alone does not flush through Next/proxies. Without
+			// initial bytes an idle EventSource waits 25s to report open, even
+			// after the user explicitly retries a healthy server.
+			frame(": connected\n\n");
 			heartbeat = setInterval(() => frame(": ping\n\n"), 25_000);
 
 			teardown = stop;

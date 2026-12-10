@@ -237,7 +237,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 	return (
 		<SidebarContext.Provider value={{ open: mobile ? mobileOpen : open && !narrow, mobile, toggle, closeMobile }}>
 			<div className={mobile ? "fixed inset-x-0 top-[var(--lh-viewport-top,0px)]" : undefined}>
-				{connection?.unreachable && <ReconnectNotice retry={connection.retry} />}
+				{connection?.unreachable && <ReconnectNotice retry={connection.retry} reconnecting={connection.reconnecting} />}
 				{/* transitions gated on mount: no slide-in flash on page load */}
 				<div data-phone-layout={mobile || undefined} data-connection-lost={connection?.unreachable || undefined}
 					className={cn("lh-app-layout flex h-[var(--lh-app-height)]", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>

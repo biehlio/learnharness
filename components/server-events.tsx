@@ -9,9 +9,9 @@
  * whole trick — see src/core/events.ts and server/events-stream.ts).
  *
  * This file is the ONE place in the app that knows EventSource exists.
- * Auto-reconnect is EventSource's own — never fought, always exploited:
- * every (re)open fires the resync callbacks, so a reconnect heals with
- * one ordinary fetch per consumer (a dev-server restart self-heals here).
+ * EventSource owns transport retries between explicit attempts. Retry,
+ * online, and foreground return replace stale channels; every (re)open
+ * fires resync callbacks, healing with one ordinary fetch per consumer.
  *
  * Shape: the provider holds a hub (window-local fan-out — the client twin
  * of the server bus; per-window, NOT globalThis: each window's connection
@@ -19,10 +19,9 @@
  * callbacks (events fire between renders — never trust a stale closure)
  * plus hub membership for the component's lifetime.
  *
- * TEST SEAM: `connect` injects the source factory — the hub + wiring are
- * plain functions the tests drive directly (no React, no server); the
- * React glue is an adapter seam like lh:turn-state (untested by
- * precedent, components/session.ts).
+ * TEST SEAM: `connect` injects the source factory. Hub + wiring tests
+ * drive plain functions; provider tests exercise Retry, browser lifecycle,
+ * progress timeout, and cleanup with the same source contract.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SERVER_EVENT_TYPES, type ServerEventType, type ServerEvents } from "@/src/core";
@@ -125,14 +124,15 @@ export function wireSource(source: NotifySource, hub: ReturnType<typeof createNo
 // ── the React glue ──────────────────────────────────────────────────────────
 
 const EventsContext = createContext<ReturnType<typeof createNotifyHub> | null>(null);
-const ConnectionContext = createContext<{ unreachable: boolean; retry: () => void } | null>(null);
+const ConnectionContext = createContext<{ unreachable: boolean; reconnecting: boolean; retry: () => void } | null>(null);
 
 export function useServerConnection() { return useContext(ConnectionContext); }
 
-export function ReconnectNotice({ retry }: { retry: () => void }) {
+export function ReconnectNotice({ retry, reconnecting = false }: { retry: () => void; reconnecting?: boolean }) {
 	return <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b bg-card px-3 text-sm">
-		<span role="status">Server unreachable</span>
-		<button type="button" onClick={retry} className="rounded-md px-3 py-2 font-medium hover:bg-accent">Retry connection</button>
+		<span role="status">{reconnecting ? "Reconnecting…" : "Live updates disconnected"}</span>
+		<button type="button" onClick={retry} disabled={reconnecting} aria-busy={reconnecting}
+			className="shrink-0 whitespace-nowrap rounded-md px-3 py-2 font-medium hover:bg-accent disabled:cursor-wait disabled:opacity-50">Retry connection</button>
 	</div>;
 }
 
@@ -143,19 +143,37 @@ export function ServerEventsProvider({ children, connect }: { children: ReactNod
 	const hub = useMemo(() => createNotifyHub(), []);
 	const [attempt, setAttempt] = useState(0);
 	const [unreachable, setUnreachable] = useState(false);
-	const retry = useCallback(() => setAttempt((previous) => previous + 1), []);
+	const [reconnecting, setReconnecting] = useState(false);
+	const retry = useCallback(() => {
+		setReconnecting(true);
+		setAttempt((previous) => previous + 1);
+	}, []);
 	useEffect(() => {
 		const browser = !navigator.userAgent.includes("Electron");
-		const offline = () => setUnreachable(true);
-		if (browser) window.addEventListener("offline", offline);
+		const offline = () => { setUnreachable(true); setReconnecting(false); };
+		const foreground = () => { if (document.visibilityState === "visible") retry(); };
+		if (browser) {
+			window.addEventListener("offline", offline);
+			window.addEventListener("online", retry);
+			document.addEventListener("visibilitychange", foreground);
+		}
 		const disconnect = wireSource((connect ?? openEventsChannel)(), hub, browser
-			? (result) => setUnreachable(result === "unreachable") : undefined);
+			? (result) => { setUnreachable(result === "unreachable"); setReconnecting(false); } : undefined);
 		return () => {
 			window.removeEventListener("offline", offline);
+			window.removeEventListener("online", retry);
+			document.removeEventListener("visibilitychange", foreground);
 			disconnect();
 		};
-	}, [hub, connect, attempt]);
-	const connection = useMemo(() => ({ unreachable, retry }), [unreachable, retry]);
+	}, [hub, connect, attempt, retry]);
+	useEffect(() => {
+		if (!reconnecting) return;
+		// A tunnel can leave a request pending without open/error. Keep
+		// EventSource's own recovery alive, but never disable Retry forever.
+		const timer = setTimeout(() => setReconnecting(false), 10_000);
+		return () => clearTimeout(timer);
+	}, [reconnecting, attempt]);
+	const connection = useMemo(() => ({ unreachable, reconnecting, retry }), [unreachable, reconnecting, retry]);
 	return <EventsContext.Provider value={hub}><ConnectionContext.Provider value={connection}>{children}</ConnectionContext.Provider></EventsContext.Provider>;
 }
 

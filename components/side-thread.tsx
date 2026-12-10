@@ -22,7 +22,7 @@ export function MobileSideThread(props: Parameters<typeof SideThreadBody>[0]) {
 	const connection = useServerConnection();
 	return <HostDialog open aria-label="Side question" onClose={props.onClose} initialFocusRef={back}
 		frame={<div data-side-thread-mobile="" className="relative top-[var(--lh-viewport-top,0px)] flex h-[var(--lh-viewport-height,100dvh)] w-full min-w-0 flex-col bg-background p-3 [overflow-wrap:anywhere]" />}>
-		{connection?.unreachable && <ReconnectNotice retry={connection.retry} />}
+		{connection?.unreachable && <ReconnectNotice retry={connection.retry} reconnecting={connection.reconnecting} />}
 		<SideThreadBody {...props} backRef={back} />
 	</HostDialog>;
 }

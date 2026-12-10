@@ -78,6 +78,21 @@ function decode(chunk: Uint8Array): string {
 }
 
 describe("eventsResponse (the SSE seam)", () => {
+	it("opens an idle connection immediately, without waiting for a bus event or heartbeat", async () => {
+		const reader = eventsResponse().body!.getReader();
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			const first = await Promise.race([
+				reader.read().then(({ value }) => decode(value!)),
+				new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 100); }),
+			]);
+			assert.equal(first, ": connected\n\n", "flush a comment so EventSource receives headers and fires open promptly");
+		} finally {
+			clearTimeout(timer);
+			await reader.cancel();
+		}
+	});
+
 	it("holds an SSE response: event frames as they are emitted", async () => {
 		const res = eventsResponse();
 		assert.equal(res.status, 200);
@@ -88,6 +103,7 @@ describe("eventsResponse (the SSE seam)", () => {
 		// The listener attached synchronously in start() — emit NOW lands
 		// as a queued chunk (no race, single-threaded).
 		emit("turn-started", { chatId: "chat_x" });
+		assert.equal(decode((await reader.read()).value!), ": connected\n\n");
 		const { value, done } = await reader.read();
 		assert.equal(done, false);
 		assert.equal(
@@ -104,6 +120,7 @@ describe("eventsResponse (the SSE seam)", () => {
 		const r1 = first.body!.getReader();
 		const r2 = second.body!.getReader();
 		await r1.cancel(); // window one goes away
+		assert.equal(decode((await r2.read()).value!), ": connected\n\n");
 		emit("turn-settled", { chatId: "chat_y" });
 		// window two still receives…
 		const { value } = await r2.read();
@@ -120,6 +137,7 @@ describe("eventsResponse (the SSE seam)", () => {
 		// stream — it stays live for the next event.
 		const res = eventsResponse();
 		const reader = res.body!.getReader();
+		assert.equal(decode((await reader.read()).value!), ": connected\n\n");
 		emit("turn-settled", { chatId: "chat_z" });
 		await reader.read();
 		emit("chats-changed", {});
