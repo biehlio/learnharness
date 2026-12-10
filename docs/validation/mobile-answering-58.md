@@ -19,7 +19,9 @@
 
 ## TDD receipts
 
-Durable exact assertion/output receipts: [red-green.txt](mobile-answering-58/red-green.txt). Commands used `NODE_ENV=test TSX_DISABLE_CACHE=1 node --import tsx --test --test-concurrency=1`, with `--test-name-pattern` for each new slice.
+Merger hygiene note: the committed receipt copy has trailing whitespace normalized; original bytes remain available in commit `8019341a57877bb2117e811b158c2bd57b49a28a` and `/tmp/mobile-answering-merge-58/red-green-original.txt` (SHA-256 `fa5cf6ef6f545788ef997f1719510af0e9f9a1ef7f2fbc1698e10f230a1a1c12`). Test outcomes are unchanged. The implementer's clean-working-tree `git diff --check` did not validate committed evidence; merger range-check found and corrected ten whitespace-only lines.
+
+Durable assertion/output receipts: [red-green.txt](mobile-answering-58/red-green.txt). Commands used `NODE_ENV=test TSX_DISABLE_CACHE=1 node --import tsx --test --test-concurrency=1`, with `--test-name-pattern` for each new slice.
 
 | Slice | RED before implementation | GREEN |
 |---|---|---|

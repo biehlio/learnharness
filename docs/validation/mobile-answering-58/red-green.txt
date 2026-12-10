@@ -39,9 +39,9 @@
 test at tests/confidence-submit.test.tsx:1:4740
 ✖ mobile shows default confidence before selection and Submit sends without adjustment (35.705417ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-  
+
   undefined !== '50%'
-  
+
       at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4d8be6be-81be-4dcc-993c-758bb9196dee-s0-0/tests/confidence-submit.test.tsx:92:10)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
@@ -80,9 +80,9 @@ test at tests/confidence-submit.test.tsx:1:4740
 test at tests/confidence-submit.test.tsx:1:6569
 ✖ mobile confidence opens independently and Enter closes adjustment without submitting (46.120583ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-  
+
   true !== false
-  
+
       at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4d8be6be-81be-4dcc-993c-758bb9196dee-s0-0/tests/confidence-submit.test.tsx:132:10)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
@@ -122,9 +122,9 @@ test at tests/confidence-submit.test.tsx:1:6569
 test at tests/confidence-submit.test.tsx:1:11816
 ✖ mobile confidence tap applies immediately and release closes without submission (47.194084ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-  
+
   true !== false
-  
+
       at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4d8be6be-81be-4dcc-993c-758bb9196dee-s0-0/tests/confidence-submit.test.tsx:268:11)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
@@ -139,9 +139,9 @@ test at tests/confidence-submit.test.tsx:1:11816
 test at tests/confidence-submit.test.tsx:1:11816
 ✖ mobile confidence drag applies immediately and release closes without submission (13.420084ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-  
+
   true !== false
-  
+
       at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4d8be6be-81be-4dcc-993c-758bb9196dee-s0-0/tests/confidence-submit.test.tsx:268:11)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
@@ -195,9 +195,9 @@ test at tests/confidence-submit.test.tsx:1:11816
 test at tests/confidence-submit.test.tsx:1:12995
 ✖ mobile confidence can be adjusted before selecting an answer (39.747875ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-  
+
   true !== false
-  
+
       at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4d8be6be-81be-4dcc-993c-758bb9196dee-s0-0/tests/confidence-submit.test.tsx:279:10)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
