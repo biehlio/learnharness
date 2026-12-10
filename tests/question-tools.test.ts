@@ -27,6 +27,8 @@ import {
 	type TeacherToolContext,
 } from "../src/agent/tools.ts";
 import { TOGGLEABLE_TOOLS } from "../src/core/pending.ts";
+import { parseQuizInput } from "../src/core/tool-parts.ts";
+import { auditedPositionalExplanation } from "./fixtures/question-explanation.ts";
 import { jobStore } from "../src/store/jobs.ts";
 import { probeQuizInputSchema, quizInputObject, quizInputProblems } from "../src/core/question-core.ts";
 import { chatStore } from "../src/store/chats.ts";
@@ -88,6 +90,53 @@ async function boundaryParse(
 }
 const problemLines = (r?: AgentToolResult<{ tool: string; problems: string[] }>): string[] =>
 	r?.details.problems ?? [];
+
+describe("quiz explanations independent of answer order", () => {
+	it("tells both agents to explain answer content independently of shuffled order", async () => {
+		const guidance = await fs.promises.readFile(path.join(PATHS.root, "src/agent/prompts/shared/20-question-tools.md"), "utf-8");
+		assert.match(guidance, /answer content/);
+		assert.match(guidance, /shuffl/);
+		assert.match(guidance, /first question/);
+		for (const tool of [probeQuizTool, teachQuizToolFor({ chatId: "unused", chatStore })]) {
+			assert.match(tool.description, /answer content/);
+			assert.match(tool.description, /shuffl/);
+			assert.match(JSON.stringify(tool.parameters.properties.explanation), /answer content/);
+		}
+	});
+
+	it("preserves legitimate ordinal reasoning and ambiguous prose rather than guessing meaning", async () => {
+		for (const explanation of [
+			"First compute the two pairs, then add them to get four.",
+			"Newton's first law concerns inertia.",
+			"The first question asks about addition; the second asks about subtraction.",
+			auditedPositionalExplanation, // Ambiguous without context: guidance/evaluation, not a keyword ban.
+			"This gives the learner an option a calculator cannot explain.",
+		]) {
+			const input = { ...validQuiz, explanation };
+			assert.equal((await boundaryParse(probeQuizTool, input)).success, true, explanation);
+			assert.equal(parseQuizInput(input)?.explanation, explanation);
+		}
+	});
+
+	it("returns explicit option references for repair before posing or displaying the question", async () => {
+		const chatId = newChat("Content-based explanations");
+		chatStore.saveTree(chatId, { nodes: [{ id: "arith", title: "Arithmetic" }], edges: [], version: 1 });
+		for (const tool of [probeQuizTool, teachQuizToolFor({ chatId, chatStore })]) {
+			for (const explanation of ["Option A is correct.", "The first option is correct.", "Choose option 2.", "The SECOND option follows.", "Options A and B follow.", "The 2nd option follows.", "The last option follows."]) {
+				const input = { ...validQuiz, explanation };
+				const result = await boundaryParse(tool, input);
+				assert.equal(result.success, false, `${tool.name}: ${explanation}`);
+				assert.equal(result.error?.isError, true);
+				assert.match(problemLines(result.error).join("\n"), /explanation.*content.*shuffled/);
+				assert.equal(parseQuizInput(input), undefined, "invalid authored feedback never arms a question");
+				assert.equal(input.explanation, explanation, "do not silently rewrite authored text");
+			}
+			const repaired = { ...validQuiz, explanation: "Adding two pairs gives four, so 4 is correct." };
+			assert.equal((await boundaryParse(tool, repaired)).success, true);
+			assert.equal(parseQuizInput(repaired)?.explanation, repaired.explanation);
+		}
+	});
+});
 
 describe("teachQuizToolFor: the dynamic plan-nodeId validation (position signal)", () => {
 	it("accepts a nodeId that matches a node of the session's tree", async () => {

@@ -155,6 +155,7 @@ function quizDescription(delta: { name: "quiz" | "probe"; nodeId: boolean; types
 		"field lets the learner attach his reasoning to ANY answer; it reaches you only when non-empty. " +
 		"No free-text answers — for non-graded questions use ask_user_question instead. " +
 		optionLetterDescription + " " +
+		"Options are shuffled before display. The explanation must identify answer content, never authored/displayed letters or positions. " +
 		(delta.types
 			? "Every call declares `type` — the question's role in the teaching cycle; the field's own description says when each kind fires. "
 			: "") +

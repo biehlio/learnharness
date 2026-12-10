@@ -109,14 +109,23 @@ export function askOptionProblems(options: Array<{ label: string; value?: string
 	return optionProblems(options).problems;
 }
 
-/** The full quiz authoring contract: option sanity + correctAnswer must be
- *  gradeable. Empty result = a quiz the dock can arm and grade faithfully. */
+/** The full quiz authoring contract: option sanity, gradeable correctAnswer,
+ *  and no explicit option-position references in the explanation. */
 export function quizInputProblems(input: {
 	options: Array<{ label: string; value?: string }>;
 	correctAnswer: string | string[];
 	multiSelect?: boolean;
+	explanation?: string;
 }): string[] {
 	const { problems, keys } = optionProblems(input.options);
+
+	// Only explicit option references: ordinary ordinal reasoning and ambiguous
+	// prose such as "the first question" require authoring judgment, not a ban.
+	const explanation = input.explanation ?? "";
+	if (/\b[Oo][Pp][Tt][Ii][Oo][Nn][Ss]?\s+(?:[A-Z]|\d+)\b/.test(explanation)
+		|| /\b(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|\d+(?:st|nd|rd|th))\s+options?\b/i.test(explanation)) {
+		problems.push("explanation must identify answers by content, not option letters or positions — options are shuffled. Rewrite the explanation using the intended answer's content.");
+	}
 
 	// Preserve exact option keys before trying copy-syntax cleanup — the
 	// same option-aware coercion runs at the display and grading seams.
@@ -177,7 +186,8 @@ export const quizInputBase = Type.Object({
 	explanation: Type.String({
 		description:
 			"REQUIRED. Explanation revealed AFTER the learner answers (shown whether they got it right or wrong). " +
-			"Use it to reinforce why the correct answer is correct. It is written BEFORE correctAnswer by design: " +
+			"Use it to reinforce why the correct answer is correct. Identify answer content, never option letters or positions: options are shuffled before display. " +
+			"It is written BEFORE correctAnswer by design: " +
 			"reason it out first, then commit the answer the reasoning supports.",
 	}),
 	correctAnswer: Type.Union([Type.String(), Type.Array(Type.String())], {
