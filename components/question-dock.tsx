@@ -46,6 +46,7 @@ import {
 } from "@/src/core";
 import type { PrepareBuiltinSubmission } from "./plugin-submission-adapters";
 import { CONFIDENCE_COLORS } from "@/components/confidence-rail";
+import { MobileConfidenceSubmit } from "./confidence-submit";
 import {
 	ANSWER_COLUMN_FRAME,
 	ANSWER_OPTIONS_PAD,
@@ -473,6 +474,13 @@ function QuestionDockForm({
 	// deliberate (the same number, the same meaning). The dock unmounts
 	// between questions, so each question starts fresh at 50.
 	const [confIdx, setConfIdx] = useState<number>(initialDraft?.confidenceIndex ?? DEFAULT_CONFIDENCE_INDEX);
+	const mobileConfidence = phoneViewport && kind === "quiz";
+	const [confidenceOpen, setConfidenceOpen] = useState(false);
+	const confidencePopupRef = useRef<HTMLDivElement>(null);
+	// An answer edit or viewport change requires a fresh confirmation, while
+	// preserving the chosen confidence. A new question remounts this form.
+	useEffect(() => { setConfidenceOpen(false); }, [sel, mobileConfidence]);
+	const closeConfidence = useCallback(() => setConfidenceOpen(false), []);
 	const selectMode: SelectMode = qd.mode === "multi-select" ? "multi-select" : "single-select";
 
 	// The PRIMARY dictation input (owner, STT round 1): while a question
@@ -531,8 +539,12 @@ function QuestionDockForm({
 	useLayoutEffect(() => { viewReader?.changed?.(); }, [viewReader, sel, other, text, thinking, confIdx, viewPresentationKey]);
 	const submit = () => {
 		if (!canSubmit || compactionRunning || preparing) return;
+		if (mobileConfidence && !sel.dontKnow && !confidenceOpen) {
+			setConfidenceOpen(true);
+			return;
+		}
 		if (onPrepareSubmission) {
-			onPrepareSubmission({ question: qd, isCurrent: () => mounted.current && currentQuestion.current === qd && isInteractionScopeEligible(rootRef.current, controller), capture: captureRequest });
+			onPrepareSubmission({ question: qd, isCurrent: () => mounted.current && currentQuestion.current === qd && (isInteractionScopeEligible(rootRef.current, controller) || isInteractionScopeEligible(confidencePopupRef.current, controller)), capture: captureRequest });
 			return;
 		}
 		/* FINISH DICTATION FIRST (owner, 2026-10-01): Enter may arrive while
@@ -784,7 +796,7 @@ function QuestionDockForm({
 		}, { onStop: () => { holdingPosition.current = false; } });
 	}, [arrangement, qd.id]);
 
-	const confidenceControl = kind === "quiz" ? (
+	const confidenceControl = kind === "quiz" && !mobileConfidence ? (
 		<div ref={confidenceRef} role="group" aria-label="Answer confidence"
 			title="Confidence — the probability your selected answer is correct. Adjust with ←/→."
 			className="flex shrink-0 items-center text-sm">
@@ -1118,14 +1130,15 @@ function QuestionDockForm({
 						<span aria-hidden={!compactionRunning} className={cn("pl-1.5 text-xs text-muted-foreground", phoneViewport && !compactionRunning && "sr-only")} data-keyboard-hint={!compactionRunning || undefined}>
 								{compactionRunning ? "compacting session…" : "↵ submits · ⇧↵ newline"}
 						</span>
-						<Button
+						{mobileConfidence ? <MobileConfidenceSubmit open={confidenceOpen && !sel.dontKnow} index={confIdx} onChange={setConfIdx}
+							disabled={!canSubmit || compactionRunning || !!preparing} onSubmit={submit} onClose={closeConfidence} popupRef={confidencePopupRef} /> : <Button
 							type="submit"
 							aria-label="Submit answer"
 							disabled={!canSubmit || compactionRunning || preparing}
 							className="ml-auto size-11 shrink-0 rounded-lg p-0"
 						>
 							<ArrowUpIcon aria-hidden className="size-4" />
-						</Button>
+						</Button>}
 					</div>
 				</div>
 			</form>
