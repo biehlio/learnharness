@@ -27,6 +27,7 @@ import {
 	type TeacherToolContext,
 } from "../src/agent/tools.ts";
 import { TOGGLEABLE_TOOLS } from "../src/core/pending.ts";
+import { composeInstructions } from "../src/agent/teacher-agent.ts";
 import { parseQuizInput } from "../src/core/tool-parts.ts";
 import { auditedPositionalExplanation } from "./fixtures/question-explanation.ts";
 import { jobStore } from "../src/store/jobs.ts";
@@ -90,6 +91,52 @@ async function boundaryParse(
 }
 const problemLines = (r?: AgentToolResult<{ tool: string; problems: string[] }>): string[] =>
 	r?.details.problems ?? [];
+
+// These composition checks prove the source guidance reaches the model, not
+// generated-question quality. See docs/validation/mobile-answering-57.md for
+// representative material, judgments, and the configured-app audit limitation.
+describe("question quality guidance in composed instructions", () => {
+	it("gives the Teacher an application check beyond a scenario with copied wording", () => {
+		const instructions = composeInstructions("teacher");
+		assert.match(instructions, /phrase matching/i);
+		assert.match(instructions, /new scenario alone is not application/i);
+		assert.match(instructions, /decision or consequence/i);
+		assert.match(instructions, /predict → teach → check/);
+		assert.match(instructions, /honest recall check is fine/);
+	});
+
+	it("gives both question authors a plausible-misconception alternative to the road-control distractor", () => {
+		for (const agent of ["teacher", "prober"] as const) {
+			const instructions = composeInstructions(agent);
+			assert.match(instructions, /responsible for keeping the road open/);
+			assert.match(instructions, /confusing responsibility for reasonable action with guaranteeing its outcome/);
+			assert.match(instructions, /what reasoning would make him choose each distractor/i);
+			assert.match(instructions, /answer content, never option position/);
+		}
+	});
+
+	it("distinguishes an unknown answer from agreement and uses reasoning and confidence to repair", () => {
+		for (const agent of ["teacher", "prober"] as const) {
+			const instructions = composeInstructions(agent);
+			assert.match(instructions, /did not submit an answer to confirm/);
+			assert.match(instructions, /Do not open with [^\n]*Yes[^\n]*Correct/);
+			assert.match(instructions, /acknowledge the gap[^\n]*teach the missing distinction/i);
+			assert.match(instructions, /correct pick with uncertain or mistaken reasoning/);
+			assert.match(instructions, /thinkingWhileReading/);
+			assert.match(instructions, /carries no confidence/);
+		}
+	});
+
+	it("keeps teaching repairs out of the Prober's measurement phase", () => {
+		for (const agent of ["teacher", "prober"] as const) {
+			const instructions = composeInstructions(agent);
+			assert.match(instructions, /In probing, record the gap[^\n]*without teaching it away/);
+			assert.match(instructions, /In teaching, a correct pick[^\n]*needs clarification/);
+			assert.match(instructions, /In probing, use this evidence to locate the edge/);
+		}
+		assert.match(composeInstructions("prober"), /don't teach the terrain during the probe/);
+	});
+});
 
 describe("quiz explanations independent of answer order", () => {
 	it("tells both agents to explain answer content independently of shuffled order", async () => {
