@@ -63,7 +63,6 @@ import {
 	DISCLOSURE_KINDS,
 	DISCLOSURES,
 	type ChatInput,
-	type ChatSettings,
 	type LhMessage,
 	type ModelSlotName,
 } from "@/src/core";
@@ -91,7 +90,7 @@ import { revealCitationSource } from "@/components/citation-source";
 import { createSideQuestionActions, MobileSideThread, SideThreadBody, SideThreadPanel, SideThreadPopover } from "@/components/side-thread";
 import { useBrowserPhoneViewport } from "@/components/mobile-viewport";
 import { MobileSessionContext, useMobileSession } from "./mobile-session";
-import { jumpToLatestReadingPosition, MobileReadingPosition } from "./mobile-reading-position";
+import { isFollowingReadingPosition, jumpToLatestReadingPosition, MobileReadingPosition, revealQuestionReadingPosition } from "./mobile-reading-position";
 import { useSideThread, type SideThreadOpenArgs } from "@/components/use-side-thread";
 import { useRouter } from "next/navigation";
 import { PracticeDock } from "@/components/practice-dock";
@@ -136,7 +135,7 @@ import { toggleAllDisclosures } from "@/components/disclosure-store";
 
 /**
  * Width tokens (wave-5 reskin, owner decision): the teaching PROSE spans the
- * full session width with a thin px-6 margin; the composer/question DOCK is
+ * full session width with the same px-4 margin as the dock; the composer/question DOCK is
  * deliberately narrower (~46rem centered) per the reference. Same ELEMENT,
  * same place — width polish only.
  *
@@ -144,7 +143,7 @@ import { toggleAllDisclosures } from "@/components/disclosure-store";
  * on the whole transcript, centered (globals.css .lh-transcript-column).
  * Full (unset) is exactly the full-bleed column above.
  */
-const COLUMN = "lh-transcript-column mx-auto w-full px-6";
+const COLUMN = "lh-transcript-column mx-auto w-full px-4";
 const DOCK = "mx-auto w-full max-w-[46rem] px-4";
 // The DOCK container's fixed width (46rem, questionCardGeometry at the
 // root font size — with its horizontal chrome, px-4 + the shell's 1px
@@ -1835,7 +1834,7 @@ export function Chat({
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
 				<div ref={sessionFindScopeRef} className="relative flex min-h-0 flex-1">
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
-					<MobileReadingPosition enabled={phoneViewport} busy={busy} activePartId={activeMarkdownPartId} transcript={messages} />
+					<MobileReadingPosition enabled busy={busy} activePartId={activeMarkdownPartId} transcript={messages} />
 					<SessionMessageNavigation />
 					<TranscriptElementReporter onElement={setTranscriptElement} />
 					<ConversationContent className="min-h-full gap-0 p-0">
@@ -2096,7 +2095,7 @@ export function Chat({
 						    the overlay — the flow-space replacement for the old
 						    sticky dock. Zero only pre-measurement (the first layout
 						    effect reports before paint). */}
-						<div aria-hidden data-testid="dock-spacer" style={{ height: dockReserve, minHeight: phoneViewport ? "var(--lh-reading-tail,0px)" : undefined }} />
+						<div aria-hidden data-testid="dock-spacer" style={{ height: dockReserve, minHeight: "var(--lh-reading-tail,0px)" }} />
 				</ConversationContent>
 				{/* The dock: an overlay sibling of the scroller (the
 				    use-stick-to-bottom pattern). The scroll-down button lives
@@ -2596,6 +2595,7 @@ export function DockOverlay({
 	// measures the bar, the reserve keeps the composer's height, and the
 	// only motion is the teaching text itself.
 	const prevPendingIdRef = useRef(pendingId);
+	const autoRevealArrival = useRef(false);
 	if (pendingId !== prevPendingIdRef.current) {
 		const wasQuestion = prevPendingIdRef.current !== null;
 		prevPendingIdRef.current = pendingId;
@@ -2604,9 +2604,11 @@ export function DockOverlay({
 			setExpanded(arrival.expanded);
 			setRevealed(arrival.revealed);
 		} else if (pendingId) {
-			// Probe arrival (flicker round): open iff following at the bottom.
-			// Painted in THIS render — no stale-open frame, no after-paint flip.
-			setExpanded(probeArrivalExpanded(atBottomRef.current));
+			// Reading an anchored response is following, even though the bottom
+			// lock was deliberately stopped. Snapshot intent before portal growth.
+			const following = (scrollRef.current && isFollowingReadingPosition(scrollRef.current)) ?? atBottomRef.current;
+			autoRevealArrival.current = following;
+			setExpanded(probeArrivalExpanded(following));
 		}
 	}
 
@@ -2620,7 +2622,7 @@ export function DockOverlay({
 	// starts in its initial state — no scroll, no morph.
 	useEffect(() => {
 		if (!pendingId || pendingId === initialPendingRef.current) return;
-		if (!phoneViewport && !requiresReveal && atBottomRef.current) void suppressFoldDuringReveal();
+		if (!requiresReveal && autoRevealArrival.current) expandAndRevealRef.current();
 		// fire only when a NEW question lands
 	}, [pendingId]);
 
@@ -2848,13 +2850,23 @@ export function DockOverlay({
 			expandIntentRef.current = false;
 		});
 	};
+	const [revealRequest, setRevealRequest] = useState(0);
+	useIsoLayoutEffect(() => {
+		if (!revealRequest || !expanded) return;
+		const scroll = scrollRef.current;
+		if (scroll && mobile?.questionHost) {
+			stopScroll();
+			revealQuestionReadingPosition(scroll, mobile.questionHost);
+		} else if (viewportRef.current) {
+			viewportRef.current.scrollTop = 0;
+			for (const area of viewportRef.current.querySelectorAll<HTMLElement>("[data-dock-scroll-area]")) area.scrollTop = 0;
+		}
+	}, [revealRequest, expanded, mobile?.questionHost, scrollRef, stopScroll]);
 	const expandAndReveal = () => {
 		setRevealed(true); // the teach-check invitation was accepted (W5)
 		setExpanded(true);
-		if (mobile?.questionHost) {
-			stopScroll();
-			requestAnimationFrame(() => mobile.questionHost?.scrollIntoView({ block: "start", behavior: "instant" }));
-		} else void suppressFoldDuringReveal();
+		setRevealRequest(request => request + 1);
+		if (!mobile?.questionHost) void suppressFoldDuringReveal();
 	};
 	const expandAndRevealRef = useRef(expandAndReveal);
 	expandAndRevealRef.current = expandAndReveal;
@@ -2968,10 +2980,12 @@ export function DockOverlay({
 		if (el) widthMorphRef.current?.layout(el, adaptedW ?? DOCK_W, measureBlock);
 	});
 
-	const footerControls = <StatsBar portalHostRef={statsPortalHostRef} turns={turns} contextTokens={contextTokens}
-		cliContextWindow={cliContextWindow} pricing={pricing} dictationSlot={dictationSlot} chatId={chatId} onModelChange={onModelChange} />;
+	const renderFooterControls = (confidenceSlot?: React.ReactNode) => <StatsBar portalHostRef={statsPortalHostRef} turns={turns} contextTokens={contextTokens}
+		cliContextWindow={cliContextWindow} pricing={pricing} confidenceSlot={confidenceSlot}
+		dictationSlot={!phoneViewport && pending && expanded && !revealPending ? undefined : dictationSlot} chatId={chatId} onModelChange={onModelChange} />;
+	const footerControls = renderFooterControls();
 	return (
-		<MobileSessionContext.Provider value={mobile ? { ...mobile, controls: footerControls } : null}>
+		<MobileSessionContext.Provider value={mobile ? { ...mobile, controls: footerControls, questionControls: renderFooterControls } : null}>
 		<div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
 			{!phoneViewport && <div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />}
 			<div ref={blockRef} className={phoneViewport ? "relative bg-background pb-[max(12px,env(safe-area-inset-bottom))]" : "relative bg-background pb-5"}>
@@ -3044,6 +3058,7 @@ export function DockOverlay({
 									workingRef={workingRef}
 									onEscape={dictationCancel}
 									dictationClaim={!revealPending}
+									dictationSlot={dictationSlot}
 									compactionRunning={compactionRunning}
 									layoutRequest={layoutRequest}
 									onLayout={setQuestionLayout}
@@ -3087,7 +3102,7 @@ export function DockOverlay({
 					    context still reaches it — DockOverlay is a Conversation
 					    child. */}
 					<ConversationScrollButton
-						{...(phoneViewport ? { onClick: () => { stopScroll(); if (scrollRef.current) jumpToLatestReadingPosition(scrollRef.current); } } : {})}
+						onClick={() => { stopScroll(); if (scrollRef.current) jumpToLatestReadingPosition(scrollRef.current); }}
 						className="pointer-events-auto bottom-full mb-2" />
 				</div>
 				{/* The plan marginalia (owner, plan-placement round): the bare

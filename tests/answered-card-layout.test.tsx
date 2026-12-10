@@ -120,7 +120,7 @@ test("answered card: a remount reuses its solved layout; adaptation off keeps to
 	} finally { await act(async () => off.root.unmount()); off.host.remove(); }
 });
 
-test("the question card stand-in mirrors the pending card: options, I don't know, confidence", () => {
+test("the question card stand-in mirrors the pending question area: first-line marks, no confidence row", () => {
 	const live = (html: string) => { const el = document.createElement("div"); el.innerHTML = html; return el; };
 	const quiz = questionCardStandIn(document as unknown as Document, {
 		label: "Prediction", kind: "quiz", multiSelect: false,
@@ -131,10 +131,10 @@ test("the question card stand-in mirrors the pending card: options, I don't know
 	assert.equal(rows.length, 3, "two options + I don't know");
 	assert.match(rows[2]!.className, /border-dashed/);
 	for (const row of rows) {
-		assert.match(row.className, /items-center/);
-		assert.doesNotMatch(row.firstElementChild!.className, /mt-0\.5/);
+		assert.match(row.className, /items-start/);
+		assert.match(row.firstElementChild!.className, /mt-1/);
 	}
-	assert.ok(quiz.confidence?.textContent?.includes("Confidence"));
+	assert.equal(quiz.confidence, null, "confidence is now in the thinking toolbar, outside measured question content");
 
 	const ask = questionCardStandIn(document as unknown as Document, {
 		label: "Question", kind: "ask", multiSelect: true,

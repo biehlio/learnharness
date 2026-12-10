@@ -510,12 +510,13 @@ test("unrevealed check finishes reading speech before reveal, then shows disable
 });
 
 
-for (const check of [false, true]) test(`healthy ${check ? "teach" : "probe"} thinking uses the native framed field without Dismiss`, async () => {
+for (const check of [false, true]) test(`healthy ${check ? "teach" : "probe"} thinking matches the native field without an extra inner border or Dismiss`, async () => {
 	const f = await fixture({ thinking: true, check });
 	if (check) { f.state.reveal = false; f.state.expanded = true; await f.render(); }
 	const frame = document.querySelector<HTMLElement>('[data-testid="thinking-field"]')!;
 	assert.ok(frame);
-	for (const token of ["rounded-[10px]", "border", "border-border/70", "bg-background/60", "focus-within:border-primary/50"]) assert.ok(frame.classList.contains(token), token);
+	for (const token of ["rounded-[10px]", "bg-background/60"]) assert.ok(frame.classList.contains(token), token);
+	assert.equal(frame.classList.contains("border"), false, "the outer dock shell owns the border");
 	assert.equal(frame.parentElement?.tagName, "FORM");
 	for (const token of ["border-t", "border-border/60", "p-1.5"]) assert.ok(frame.parentElement?.classList.contains(token), token);
 	const label = frame.firstElementChild!;

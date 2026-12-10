@@ -198,12 +198,11 @@ body {
 
 /* Transcript width (Appearance → Transcript width; session pages). The
    setting X (rem, on <html> as --lh-transcript-max) is a DOCK-container
-   width: at X the transcript's text column lines up with the edges of a
-   bottom-region card X wide (its px-4 + borders), so the column box is
-   X - 2rem of content plus its own px-6 (3rem). Unset = Full: the calc is
-   invalid at computed-value time and max-width falls back to none. */
+   width: transcript and dock share px-4 side padding, so their card edges
+   line up at the same container width. Unset = Full: max-width falls back
+   to none, preserving the configured full-width transcript. */
 .lh-transcript-column {
-	max-width: calc(var(--lh-transcript-max) + 1rem);
+	max-width: var(--lh-transcript-max, none);
 }
 
 /* Keep the portaled stats panel centered above its trigger where it fits.
