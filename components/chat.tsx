@@ -63,7 +63,6 @@ import {
 	DISCLOSURE_KINDS,
 	DISCLOSURES,
 	type ChatInput,
-	type ChatSettings,
 	type LhMessage,
 	type ModelSlotName,
 } from "@/src/core";
@@ -91,7 +90,7 @@ import { revealCitationSource } from "@/components/citation-source";
 import { createSideQuestionActions, MobileSideThread, SideThreadBody, SideThreadPanel, SideThreadPopover } from "@/components/side-thread";
 import { useBrowserPhoneViewport } from "@/components/mobile-viewport";
 import { MobileSessionContext, useMobileSession } from "./mobile-session";
-import { jumpToLatestReadingPosition, MobileReadingPosition, revealQuestionReadingPosition } from "./mobile-reading-position";
+import { isFollowingReadingPosition, jumpToLatestReadingPosition, MobileReadingPosition, revealQuestionReadingPosition } from "./mobile-reading-position";
 import { useSideThread, type SideThreadOpenArgs } from "@/components/use-side-thread";
 import { useRouter } from "next/navigation";
 import { PracticeDock } from "@/components/practice-dock";
@@ -136,7 +135,7 @@ import { toggleAllDisclosures } from "@/components/disclosure-store";
 
 /**
  * Width tokens (wave-5 reskin, owner decision): the teaching PROSE spans the
- * full session width with a thin px-6 margin; the composer/question DOCK is
+ * full session width with the same px-4 margin as the dock; the composer/question DOCK is
  * deliberately narrower (~46rem centered) per the reference. Same ELEMENT,
  * same place — width polish only.
  *
@@ -144,7 +143,7 @@ import { toggleAllDisclosures } from "@/components/disclosure-store";
  * on the whole transcript, centered (globals.css .lh-transcript-column).
  * Full (unset) is exactly the full-bleed column above.
  */
-const COLUMN = "lh-transcript-column mx-auto w-full px-6";
+const COLUMN = "lh-transcript-column mx-auto w-full px-4";
 const DOCK = "mx-auto w-full max-w-[46rem] px-4";
 // The DOCK container's fixed width (46rem, questionCardGeometry at the
 // root font size — with its horizontal chrome, px-4 + the shell's 1px
@@ -2596,6 +2595,7 @@ export function DockOverlay({
 	// measures the bar, the reserve keeps the composer's height, and the
 	// only motion is the teaching text itself.
 	const prevPendingIdRef = useRef(pendingId);
+	const autoRevealArrival = useRef(false);
 	if (pendingId !== prevPendingIdRef.current) {
 		const wasQuestion = prevPendingIdRef.current !== null;
 		prevPendingIdRef.current = pendingId;
@@ -2604,9 +2604,11 @@ export function DockOverlay({
 			setExpanded(arrival.expanded);
 			setRevealed(arrival.revealed);
 		} else if (pendingId) {
-			// Probe arrival (flicker round): open iff following at the bottom.
-			// Painted in THIS render — no stale-open frame, no after-paint flip.
-			setExpanded(probeArrivalExpanded(atBottomRef.current));
+			// Reading an anchored response is following, even though the bottom
+			// lock was deliberately stopped. Snapshot intent before portal growth.
+			const following = (scrollRef.current && isFollowingReadingPosition(scrollRef.current)) ?? atBottomRef.current;
+			autoRevealArrival.current = following;
+			setExpanded(probeArrivalExpanded(following));
 		}
 	}
 
@@ -2620,7 +2622,7 @@ export function DockOverlay({
 	// starts in its initial state — no scroll, no morph.
 	useEffect(() => {
 		if (!pendingId || pendingId === initialPendingRef.current) return;
-		if (!phoneViewport && !requiresReveal && atBottomRef.current) void suppressFoldDuringReveal();
+		if (!requiresReveal && autoRevealArrival.current) expandAndRevealRef.current();
 		// fire only when a NEW question lands
 	}, [pendingId]);
 

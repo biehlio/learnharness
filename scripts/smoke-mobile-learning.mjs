@@ -33,6 +33,8 @@ const quiz = { type: "check", nodeId: "judgment", question: "Which choice distin
 const messages = [assistant("intro", [{ type: "text", text: prose }, call("probe-end", "probe_done", { assessment: { strands: [{ strand: "Judgment", assessment: "Ready." }] } })]), { id: "probe-result", role: "toolResult", toolCallId: "probe-end", toolName: "probe_done", content: [{ type: "text", text: "Done" }], details: { ok: true }, isError: false, timestamp: 2 }, assistant("check", [call("q1", "quiz", quiz)])];
 fs.writeFileSync(path.join(data, "chats/mobile_learning.json"), JSON.stringify({ version: 2, id: "mobile_learning", title: "Mobile learning regression", settings: slot, messages, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" }));
 const streamHistory = messages.slice(0, 2);
+const probeHistory = [assistant('probe-intro', [{ type: 'text', text: prose }])];
+fs.writeFileSync(path.join(data, 'chats/probe_arrival.json'), JSON.stringify({ version: 2, id: 'probe_arrival', title: 'First probe arrival regression', settings: slot, messages: probeHistory, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }));
 fs.writeFileSync(path.join(data, 'chats/mobile_stream.json'), JSON.stringify({ version: 2, id: 'mobile_stream', title: 'Streaming reading regression', settings: slot, messages: streamHistory, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }));
 const require = createRequire(import.meta.url);
 const { getFontAxes } = require("next/dist/compiled/@next/font/dist/google/get-font-axes.js");
@@ -60,9 +62,9 @@ try {
 	browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
 	page = await browser.newPage(); page.setDefaultTimeout(30000); page.on("pageerror", error => errors.push(error.message));
 	await page.setViewport({ width: 360, height: 760, isMobile: true, hasTouch: true });
-	await page.evaluateOnNewDocument(({ history, settings, quiz }) => {
+	await page.evaluateOnNewDocument(({ history, probeHistory, settings, quiz }) => {
 		const original = window.fetch.bind(window);
-		const fx = window.mobileFixture = { messages: history, controller: null, live: null, inputs: [] };
+		const fx = window.mobileFixture = { messages: location.pathname.endsWith('/probe_arrival') ? probeHistory : history, controller: null, live: null, inputs: [], reads: 0 };
 		fx.emit = event => fx.controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
 		fx.text = text => {
 			const first = !fx.live;
@@ -71,32 +73,36 @@ try {
 			fx.emit({ type: 'message_update', message: fx.live, assistantMessageEvent: { type: 'text_delta', contentIndex: 0, delta: text } });
 		};
 		fx.nextResponse = text => {
-		fx.emit({ type: 'message_end', message: fx.live });
-		fx.messages.push({ ...fx.live, id: `response-${fx.messages.length}`, stopReason: 'stop' });
-		fx.live = null;
-		fx.text(text);
-	};
-	fx.question = () => {
-			fx.live.content.push({ type: 'toolCall', id: 'stream-q', name: 'quiz', arguments: quiz });
+			fx.emit({ type: 'message_end', message: fx.live });
+			fx.messages.push({ ...fx.live, id: `response-${fx.messages.length}`, stopReason: 'stop' });
+			fx.live = null;
+			fx.text(text);
+		};
+		fx.question = (toolName = 'quiz') => {
+			if (!fx.live) {
+				fx.live = { role: 'assistant', provider: 'openai', model: 'gpt-5.4', api: 'openai-responses', content: [], usage: { input: 0, output: 0, totalTokens: 0, cacheRead: 0, cacheWrite: 0 }, timestamp: 3 };
+				fx.emit({ type: 'message_start', message: fx.live });
+			}
+			fx.live.content.push({ type: 'toolCall', id: 'stream-q', name: toolName, arguments: quiz });
 			fx.emit({ type: 'message_update', message: fx.live });
 			fx.emit({ type: 'message_end', message: fx.live });
-			fx.emit({ type: 'tool_execution_end', toolCallId: 'stream-q', toolName: 'quiz', isError: false, result: { content: [{ type: 'text', text: 'Question posed' }], details: null } });
+			fx.emit({ type: 'tool_execution_end', toolCallId: 'stream-q', toolName, isError: false, result: { content: [{ type: 'text', text: 'Question posed' }], details: null } });
 			fx.messages.push({ ...fx.live, id: 'stream-response', stopReason: 'toolUse' });
 			fx.controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n')); fx.controller.close(); fx.controller = null;
 		};
 		window.fetch = async (input, init) => {
 			const url = new URL(String(input), location.href);
-			if (url.pathname === '/api/chat' && JSON.parse(init.body).chatId === 'mobile_stream') {
+			if (url.pathname === '/api/chat' && ['mobile_stream', 'probe_arrival'].includes(JSON.parse(init.body).chatId)) {
 				const event = JSON.parse(init.body).input; fx.inputs.push(event);
 				if (event.type !== 'text') return Response.json({ error: 'Offline fixture: answer captured without a provider call' }, { status: 503 });
 				fx.messages.push({ id: 'stream-user', role: 'user', content: event.text, timestamp: 2 });
 				return Response.json({ ok: true });
 			}
-			if (url.pathname === '/api/chats/mobile_stream') return Response.json({ messages: fx.messages, settings, turns: [] });
-			if (url.pathname === '/api/chats/mobile_stream/stream') return new Response(new ReadableStream({ start(controller) { fx.controller = controller; fx.emit({ type: 'agent_start' }); fx.emit({ type: 'turn_start' }); } }));
+			if (['/api/chats/mobile_stream', '/api/chats/probe_arrival'].includes(url.pathname)) { fx.reads++; return Response.json({ messages: fx.messages, settings, turns: [] }); }
+			if (['/api/chats/mobile_stream/stream', '/api/chats/probe_arrival/stream'].includes(url.pathname)) return new Response(new ReadableStream({ start(controller) { fx.controller = controller; fx.emit({ type: 'agent_start' }); fx.emit({ type: 'turn_start' }); } }));
 			return original(input, init);
 		};
-	}, { history: streamHistory, settings: slot, quiz });
+	}, { history: streamHistory, probeHistory, settings: slot, quiz });
 	await page.setRequestInterception(true);
 	page.on("request", request => {
 		const url = new URL(request.url());
@@ -105,6 +111,51 @@ try {
 		if (url.pathname === "/api/chat") { inputs.push(JSON.parse(request.postData()).input); return void request.respond({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Offline fixture: request captured" }) }); }
 		void request.continue();
 	});
+	if (process.argv.includes('--probe-arrival')) {
+		for (const scenario of [
+			{ width: 360, intro: true, history: false },
+			{ width: 360, intro: false, history: false },
+			{ width: 360, intro: true, history: true },
+			{ width: 1280, intro: true, history: false },
+			{ width: 1280, intro: true, history: true },
+		]) {
+			await page.setViewport({ width: scenario.width, height: 760, isMobile: true, hasTouch: true });
+			await page.goto(origin + '/chat/probe_arrival', { waitUntil: 'domcontentloaded', timeout: 120000 });
+			await page.waitForSelector('[data-testid="composer"] [data-file-path-input]');
+			await page.waitForFunction(() => window.mobileFixture.reads > 0);
+			await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+			await page.type('[data-testid="composer"] [data-file-path-input]', 'Start the first probe');
+			await page.locator('[data-testid="composer"] button[aria-label="Send"]').click();
+			await page.waitForFunction(() => !!window.mobileFixture.controller);
+			if (scenario.intro) {
+				await page.evaluate(() => window.mobileFixture.text('FIRST PROBE INTRO.\n\n' + Array.from({ length: 12 }, (_, i) => `Opening paragraph ${i}. Consider the judgment and chosen response, not only the feeling.`).join('\n\n')));
+				await page.waitForFunction(() => document.body.textContent.includes('Opening paragraph 11.'));
+			}
+			await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+			let historyTop;
+			if (scenario.history) {
+				await page.mouse.move(scenario.width / 2, 200);
+				await page.mouse.wheel({ deltaY: -20000 });
+				await page.waitForFunction(() => document.querySelector('.lh-source-passage').getBoundingClientRect().top > 59);
+				await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+				historyTop = await page.$eval('.lh-source-passage', node => node.getBoundingClientRect().top);
+			}
+			await page.evaluate(() => window.mobileFixture.question('probe'));
+			if (scenario.history) {
+				await page.waitForSelector('[data-testid="question-dock-bar"]', { visible: true });
+				await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+				assert.ok(Math.abs(await page.$eval('.lh-source-passage', node => node.getBoundingClientRect().top) - historyTop) < 3, 'probe arrival must preserve older history');
+			} else {
+				await page.waitForSelector('[data-question-part]', { visible: true });
+				await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 500)));
+				const probeTop = await page.$eval('[data-question-part]', node => node.getBoundingClientRect().top);
+				assert.ok(probeTop >= 59 && probeTop < (scenario.width < 768 ? 110 : 650), `first probe must automatically start in view (${probeTop}): ${JSON.stringify(scenario)}`);
+			}
+			await page.screenshot({ path: path.join(evidence, `probe-${scenario.width}-${scenario.intro}-${scenario.history}.png`) });
+		}
+		assert.deepEqual(errors, []);
+		console.log(`PASS: automatic first probe, tool-only probe, and history preservation on mobile/desktop. Evidence: ${evidence}`);
+	} else {
 	const hydrated = page.waitForResponse(response => new URL(response.url()).pathname === "/api/chats/mobile_learning" && response.ok()).catch(error => error);
 	await page.goto(origin + "/chat/mobile_learning", { waitUntil: "domcontentloaded", timeout: 120000 });
 	const hydrationResult = await hydrated;
@@ -134,6 +185,16 @@ try {
 				return { label: node.getAttribute('aria-label'), top: rect.top, inside: rect.left >= box.left && rect.right <= box.right };
 			});
 		});
+		const edges = await page.evaluate(() => {
+			const field = document.querySelector('[data-testid="thinking-field"]');
+			const shell = document.querySelector('[data-attachment-composer]').getBoundingClientRect();
+			const card = document.querySelector('[data-mobile-question-host]')?.firstElementChild?.getBoundingClientRect();
+			const column = getComputedStyle(document.querySelector('.lh-transcript-column'));
+			return { border: getComputedStyle(field).borderTopWidth, padding: column.paddingLeft, matches: !card || Math.abs(card.left - shell.left) < 1 && Math.abs(card.right - shell.right) < 1 };
+		});
+		assert.equal(edges.border, '0px', 'thinking has no extra inner border');
+		assert.equal(edges.padding, '16px', 'cards share the dock side padding');
+		assert.ok(edges.matches, `${width}px probe and thinking shell share outer edges`);
 		assert.ok(controls.every(control => control.inside), `${width}px controls must fit: ${JSON.stringify(controls)}`);
 		assert.ok(Math.max(...controls.map(control => control.top)) - Math.min(...controls.map(control => control.top)) < 10, `${width}px controls share a row`);
 		await page.screenshot({ path: path.join(evidence, `confidence-${width}.png`) });
@@ -361,6 +422,7 @@ try {
 		assert.equal(caret.status, 0, 'shared placeholder caret regression');
 	}
 	console.log(`PASS: mobile carousel/touch scrolling, colored confidence + microphone at 320/360/1024/1440px, current-session settings APIs, question reveal, desktop/mobile response-start anchoring, history preservation, IDK + draft retention across viewport changes, and captured answer channels. Physical-phone keyboard not checked. Evidence: ${evidence}`);
+	}
 } catch (error) {
 	await page?.screenshot({ path: path.join(evidence, "failure.png") }).catch(() => {});
 	console.error(logs);

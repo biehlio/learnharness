@@ -87,6 +87,7 @@ test("confidence uses colored bounded steps inside thinking beside dictation, wi
 	const { host, root } = await mount(null, []);
 	try {
 		const thinking = host.querySelector('[data-testid="thinking-field"]')!;
+		assert.equal(thinking.classList.contains('border'), false, 'the outer dock shell owns the only thinking border');
 		const value = thinking.querySelector<HTMLElement>('[data-testid="confidence-value"]');
 		assert.ok(value, "confidence belongs inside the thinking field");
 		assert.equal(host.querySelector('input[type="range"]'), null);

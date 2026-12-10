@@ -4,7 +4,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import type { LhViewMessage } from "@/src/core";
 
-const readingControllers = new WeakMap<HTMLElement, { capture: () => void; reveal: (target: HTMLElement) => void }>();
+const readingControllers = new WeakMap<HTMLElement, {
+	capture: () => void;
+	reveal: (target: HTMLElement) => void;
+	following: () => boolean;
+}>();
+
+/** Anchoring a response deliberately stops bottom-following. That is not the
+ * same as the learner leaving for history; question arrival needs this intent. */
+export function isFollowingReadingPosition(scroll: HTMLElement): boolean | null {
+	return readingControllers.get(scroll)?.following() ?? null;
+}
 
 /** Move AND acknowledge the new anchor before queued resize/chunk callbacks. */
 export function jumpToLatestReadingPosition(scroll: HTMLElement) {
@@ -107,7 +117,7 @@ export function MobileReadingPosition({ enabled, busy, activePartId, transcript 
 				: scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 70;
 		};
 		scroll.addEventListener("scroll", onScroll, { passive: true });
-		const controller = { capture: () => { following.current = true; captureReading(); }, reveal };
+		const controller = { capture: () => { following.current = true; captureReading(); }, reveal, following: () => following.current };
 		readingControllers.set(scroll, controller);
 		return () => {
 			observer.disconnect();
