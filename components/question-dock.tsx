@@ -477,7 +477,7 @@ function QuestionDockForm({
 	const mobileConfidence = phoneViewport && kind === "quiz";
 	const [confidenceOpen, setConfidenceOpen] = useState(false);
 	const confidencePopupRef = useRef<HTMLDivElement>(null);
-	// An answer edit or viewport change requires a fresh confirmation, while
+	// An answer edit or viewport change closes adjustment, while
 	// preserving the chosen confidence. A new question remounts this form.
 	useEffect(() => { setConfidenceOpen(false); }, [sel, mobileConfidence]);
 	const closeConfidence = useCallback(() => setConfidenceOpen(false), []);
@@ -539,10 +539,6 @@ function QuestionDockForm({
 	useLayoutEffect(() => { viewReader?.changed?.(); }, [viewReader, sel, other, text, thinking, confIdx, viewPresentationKey]);
 	const submit = () => {
 		if (!canSubmit || compactionRunning || preparing) return;
-		if (mobileConfidence && !sel.dontKnow && !confidenceOpen) {
-			setConfidenceOpen(true);
-			return;
-		}
 		if (onPrepareSubmission) {
 			onPrepareSubmission({ question: qd, isCurrent: () => mounted.current && currentQuestion.current === qd && (isInteractionScopeEligible(rootRef.current, controller) || isInteractionScopeEligible(confidencePopupRef.current, controller)), capture: captureRequest });
 			return;
@@ -1131,7 +1127,8 @@ function QuestionDockForm({
 								{compactionRunning ? "compacting session…" : "↵ submits · ⇧↵ newline"}
 						</span>
 						{mobileConfidence ? <MobileConfidenceSubmit open={confidenceOpen && !sel.dontKnow} index={confIdx} onChange={setConfIdx}
-							disabled={!canSubmit || compactionRunning || !!preparing} onSubmit={submit} onClose={closeConfidence} popupRef={confidencePopupRef} /> : <Button
+							onOpen={() => setConfidenceOpen(true)} dontKnow={sel.dontKnow}
+							disabled={compactionRunning || !!preparing} submitDisabled={!canSubmit || compactionRunning || !!preparing} onClose={closeConfidence} popupRef={confidencePopupRef} /> : <Button
 							type="submit"
 							aria-label="Submit answer"
 							disabled={!canSubmit || compactionRunning || preparing}
