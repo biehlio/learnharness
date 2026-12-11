@@ -115,9 +115,9 @@ test at tests/confidence-submit.test.tsx:1:1
 test at tests/confidence-submit.test.tsx:1:14824
 ✖ mobile keeps unknown directly available and a full Selected summary separate from browsing (6.150625ms)
   AssertionError [ERR_ASSERTION]: unknown is not a carousel slide
-  
+
   true !== false
-  
+
       at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-223eceff-2c7b-4e1a-8c6f-b9c6dbd2463e-s0-0/tests/confidence-submit.test.tsx:319:10)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
@@ -193,9 +193,9 @@ test at tests/confidence-submit.test.tsx:1:14824
 test at tests/confidence-submit.test.tsx:1:16094
 ✖ mobile full question stays together and hidden work is retained but cannot submit (5.243042ms)
   AssertionError [ERR_ASSERTION]: question belongs with its thinking and submit, not in the transcript
-  
+
   false !== true
-  
+
       at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-223eceff-2c7b-4e1a-8c6f-b9c6dbd2463e-s0-0/tests/confidence-submit.test.tsx:339:10)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
@@ -355,4 +355,3 @@ Node.js v24.10.0
   "1024px desktop: original controls, no grip/carousel, one-step submission",
   "390px Electron user agent: original controls, no grip/carousel, one-step submission"
 ]
-
