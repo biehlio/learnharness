@@ -480,6 +480,16 @@ function QuestionDockForm({
 	// deliberate (the same number, the same meaning). The dock unmounts
 	// between questions, so each question starts fresh at 50.
 	const [confIdx, setConfIdx] = useState<number>(initialDraft?.confidenceIndex ?? DEFAULT_CONFIDENCE_INDEX);
+	const [browsedIndex, setBrowsedIndex] = useState(initialDraft?.browsedIndex ?? 0);
+	const saveDraftRef = useRef(onSaveDraft); saveDraftRef.current = onSaveDraft;
+	const savedDraftValues = useRef([sel, thinking, other, text, confIdx, browsedIndex]);
+	useLayoutEffect(() => {
+		const values = [sel, thinking, other, text, confIdx, browsedIndex];
+		// Untouched mount/effect replay must not overwrite a recovered draft.
+		if (values.every((value, index) => value === savedDraftValues.current[index])) return;
+		savedDraftValues.current = values;
+		saveDraftRef.current?.({ selection: { ...sel, selected: new Set(sel.selected) }, thinking, other, text, confidenceIndex: confIdx, browsedIndex });
+	}, [sel, thinking, other, text, confIdx, browsedIndex]);
 	const mobileConfidence = phoneViewport && kind === "quiz";
 	const [confidenceOpen, setConfidenceOpen] = useState(false);
 	const confidencePopupRef = useRef<HTMLDivElement>(null);
@@ -578,6 +588,7 @@ function QuestionDockForm({
 			other,
 			text: answerTextRef.current,
 			confidenceIndex: confIdx,
+			browsedIndex,
 		});
 		return req;
 	};
@@ -946,7 +957,7 @@ function QuestionDockForm({
 
 	const optionList = qd.mode === "text" ? null : (
 		<div ref={optionsRef} data-question-options="">
-			<QuestionChoices carousel={phoneViewport && qd.mode === "single-select"} trailing={trailingChoice} currentIndex={kbdIdx ?? -1} className={QC_OPTION_LIST} role={qd.mode === "multi-select" ? "group" : "radiogroup"}>
+			<QuestionChoices carousel={phoneViewport && qd.mode === "single-select"} initialPosition={initialDraft?.browsedIndex} onPositionChange={setBrowsedIndex} trailing={trailingChoice} currentIndex={kbdIdx ?? -1} className={QC_OPTION_LIST} role={qd.mode === "multi-select" ? "group" : "radiogroup"}>
 				{qd.options.map((opt, i) => {
 					const isSel = sel.selected.has(i);
 					const letter = displayedOptionLetter(qd.optionOrder, i + 1);

@@ -45,3 +45,29 @@ test("server-read availability gates practice sends, and active draft identity s
   assert.equal(await model.send(input), false); assert.equal(posts, 1); assert.equal(model.pluginProblemDraft(snapshot), draft);
   assert.equal(draft.thinking, "trace"); assert.deepEqual(draft.submission, { status: "ready", value: "draft code" });
 });
+
+
+test("same-tab structured problem recovery is occurrence-bound and retains failed submission work", async () => {
+  const values = new Map<string, string>();
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+  let posts = 0;
+  const mount = (record = messages) => {
+    const model = new SessionModel({ chatId: "chat", initialMessages: record, fetch: async (_url, init) => {
+      if (init?.method === "POST") { posts++; return new Response("refused", { status: 500 }); }
+      return Response.json({ messages: record, pluginProblemAvailability: { problemId: "p", status: "available" } });
+    } });
+    model.recoverDrafts(storage); return model;
+  };
+  const first = mount(), draft = first.pluginProblemDraft(snapshot);
+  draft.submission = { status: "ready", value: { files: [{ path: "answer.ts", text: "return 42" }], cases: [2, 4] } }; draft.thinking = "trace";
+  const restored = mount(); assert.deepEqual(restored.pluginProblemDraft(snapshot), draft);
+  assert.equal(restored.getState().pluginProblemAvailability, undefined);
+  assert.equal(posts, 0); await restored.reconcile();
+  assert.equal(await restored.send({ type: "plugin-problem-submission", problemId: "p", occurrence, submission: "code" }), false);
+  assert.equal(posts, 1); assert.deepEqual(mount().pluginProblemDraft(snapshot), draft);
+  const replacement = messages.map(message => message.id === "pose" ? { ...message, id: "new-pose" } : message);
+  const next = mount(replacement); assert.deepEqual(next.pluginProblemDraft(snapshot).submission, { status: "empty" });
+  first.pluginProblemDraft(snapshot).thinking = "persist again";
+  first.setMessages([]);
+  assert.deepEqual(mount().pluginProblemDraft(snapshot).submission, { status: "empty" });
+});

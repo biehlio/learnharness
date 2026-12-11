@@ -130,3 +130,27 @@ test("saving a unique live question preserves its mounted form and selection", a
 		assert.ok(host.querySelector('[role="radio"][aria-checked="true"]'));
 	} finally { await act(async () => root.unmount()); host.remove(); }
 });
+
+test("phone answer edits recover before Submit through the session draft contract", async () => {
+	const original = window.matchMedia;
+	window.matchMedia = (() => ({ matches: true, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+	const values = new Map<string, string>();
+	const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+	const record = [{ ...question("saved", "q", "Explain?"), content: [{ type: "toolCall", id: "q", name: "explain", arguments: { question: "Explain?", correctAnswer: "Because" } }] }] as LhMessage[];
+	const host = document.createElement("div"); document.body.append(host);
+	let root = createRoot(host);
+	const mount = async () => {
+		const model = new SessionModel({ chatId: "fixture", initialMessages: record }); model.recoverDrafts(storage);
+		await act(async () => root.render(<QuestionDock toolName="explain" toolCallId="q" input={{ question: "Explain?", correctAnswer: "Because" }}
+			expanded onExpand={() => {}} onSubmit={() => assert.fail("never automatically submits")} dictationClaim={false}
+			initialDraft={model.questionDraft("q")?.form} onSaveDraft={form => model.saveQuestionDraft("q", { form })} />));
+	};
+	try {
+		await mount();
+		const editor = host.querySelector<HTMLElement>('[data-testid="thinking-field"] [data-file-path-input], [data-testid="explain-answer"] [data-file-path-input], [data-file-path-input]')!;
+		await act(async () => { editor.textContent = "Unfinished explanation"; editor.dispatchEvent(new window.Event("input", { bubbles: true })); });
+		await act(async () => root.unmount()); root = createRoot(host);
+		await mount();
+		assert.match(host.textContent!, /Unfinished explanation/);
+	} finally { await act(async () => root.unmount()); host.remove(); window.matchMedia = original; }
+});

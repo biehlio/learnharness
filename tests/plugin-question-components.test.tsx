@@ -52,7 +52,7 @@ async function fixture(options: { phone?: boolean; prepareSubmission?: PreparePl
 	restore = () => { for (const [key, descriptor] of previous) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; };
 	if (options.phone) window.matchMedia = (() => ({ matches: true, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 	Socket.all = [];
-	const draft: PluginQuestionDraft = { answer: { status: "empty" }, thinking: "", readingThinking: "" };
+	let draft: PluginQuestionDraft = { answer: { status: "empty" }, thinking: "", readingThinking: "" };
 	const state = { snapshot: { ...saved, showThinking: options.thinking ?? false, ...(options.check ? { variant: "teach" as const, input: { ...saved.input, type: "check" as const, nodeId: "node" } } : {}) }, expanded: !options.check, reveal: !!options.check, ready: options.ready ?? true, reconciliation: options.reconciliation ?? "ready" as "ready" | "syncing" | "failed", available: options.available ?? true, mic: false, sent: [] as ChatInput[], dismissed: 0, mounts: 0, disposed: 0, updates: [] as boolean[], speech: [] as string[], fallback: [] as string[] };
 	const mount = deferred<PluginQuestionEditorHandle>(); const delivery = deferred<void>();
 	let editorProps!: PluginQuestionEditorProps;
@@ -83,8 +83,23 @@ async function fixture(options: { phone?: boolean; prepareSubmission?: PreparePl
 	cleanup = async () => { await act(async () => { root.unmount(); }); };
 	await render();
 	const commandSubmit = async () => { await act(async () => { capturePluginQuestionKey({ key: "Enter", ctrlKey: true, target: document.getElementById("plugin-editor"), preventDefault() {} } as unknown as KeyboardEvent); }); };
-	return { state, draft, render, delivery, mount, get registration() { return registration; }, replaceRegistration(next: QuestionRendererRegistration | undefined) { registration = next; }, commandSubmit, get editorProps() { return editorProps; }, get dictation() { return dictation; }, get socket() { return Socket.all.at(-1)!; } };
+	return { state, get draft() { return draft; }, replaceDraft(next: PluginQuestionDraft) { draft = next; }, render, delivery, mount, get registration() { return registration; }, replaceRegistration(next: QuestionRendererRegistration | undefined) { registration = next; }, commandSubmit, get editorProps() { return editorProps; }, get dictation() { return dictation; }, get socket() { return Socket.all.at(-1)!; } };
 }
+
+test("changed canonical question input binds editor publications to its replacement draft", async () => {
+	const f = await fixture();
+	const oldProps = f.editorProps, original = f.draft;
+	f.state.snapshot = { ...f.state.snapshot, input: { ...f.state.snapshot.input, question: "Changed canonical question" } };
+	f.replaceDraft({ answer: { status: "empty" }, thinking: "", readingThinking: "" });
+	await f.render();
+	await act(async () => { f.editorProps.onChange({ status: "ready", value: "replacement work" }); });
+	await act(async () => { oldProps.onChange({ status: "ready", value: "late original work" }); });
+	await f.commandSubmit();
+	assert.equal(f.state.sent.length, 1);
+	assert.equal(f.state.sent[0]?.type, "plugin-question-answer");
+	if (f.state.sent[0]?.type === "plugin-question-answer") assert.equal(f.state.sent[0].answer, "replacement work");
+	assert.deepEqual(original.answer, { status: "ready", value: "  code\n" });
+});
 
 test("silent plugin preparation keeps its submit latch and current draft without adding progress controls", async () => {
 	const gate = deferred<void>(); let preparations = 0, captured: ChatInput | undefined;

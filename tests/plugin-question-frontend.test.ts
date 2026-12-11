@@ -176,3 +176,28 @@ describe("bounded plugin question frontend", () => {
 		manager.reconcile([info("two")]); assert.equal(manager.getSnapshot().questionRenderers!.length, 1); manager.dispose();
 	});
 });
+
+
+it("recovers structured question data without restoring availability or bypassing canonical guards", async () => {
+	const values = new Map<string, string>();
+	const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+	let posts = 0;
+	const mount = (messages = record) => {
+		const m = new SessionModel({ chatId: "chat", initialMessages: messages, fetch: async (_url, init) => {
+			if (init?.method === "POST") { posts++; return new Response("refused", { status: 500 }); }
+			return Response.json({ messages, pluginQuestionAvailability: { questionId: "q1", status: "unavailable" } });
+		} });
+		m.recoverDrafts(storage); return m;
+	};
+	const first = mount(), draft = first.pluginQuestionDraft(snapshot);
+	draft.answer = { status: "unready", value: { files: [{ name: "solve.ts", code: "const answer =" }], cases: [2, 4] } };
+	draft.thinking = "invariant"; draft.readingThinking = "while reading";
+	const recovered = mount(); assert.deepEqual(recovered.pluginQuestionDraft(snapshot), draft);
+	assert.equal(recovered.getState().pluginQuestionAvailability, undefined);
+	assert.equal(await recovered.send({ type: "plugin-question-answer", questionId: "q1", occurrence: snapshot.occurrence, answer: "invalid" }), false);
+	assert.equal(posts, 0);
+	await recovered.reconcile(); assert.equal(recovered.getState().pluginQuestionAvailability?.status, "unavailable");
+	assert.deepEqual(recovered.pluginQuestionDraft(snapshot), draft);
+	recovered.adoptRecord([...record, { id: "result", role: "toolResult", toolCallId: "call", toolName: "fixture_question", content: [], isError: false, details: { kind: "plugin-question-cancelled", questionId: "q1", occurrence: snapshot.occurrence, reason: "dismissed" } }] as LhMessage[]);
+	assert.deepEqual(mount().pluginQuestionDraft(snapshot).answer, { status: "empty" }, "resolved canonical occurrence removes persisted work");
+});

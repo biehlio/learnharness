@@ -14,7 +14,8 @@
  * | streaming | error.
  */
 
-import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
+import { useBrowserPhoneViewport } from "./mobile-viewport";
 import type { ChatInput, LhMessage, QuestionAnswerData } from "@/src/core";
 import { SessionModel, type SessionState } from "@/components/session-core";
 
@@ -43,6 +44,15 @@ export function useChatSession({ chatId, initialMessages, initialError, initiall
 	// never saw a single model update — no optimistic bubble, no stream, no
 	// error banner. The empty-session bug, 2026-09-26.)
 	const [version, bump] = useReducer((n: number) => n + 1, 0);
+	const [draftRecoveryVersion, recovered] = useReducer((n: number) => n + 1, 0);
+	const phone = useBrowserPhoneViewport();
+	const storageConnected = useRef(false);
+	useLayoutEffect(() => {
+		if (storageConnected.current || navigator.userAgent.includes("Electron") || !window.matchMedia?.("(width < 768px)").matches) return;
+		storageConnected.current = true;
+		try { if (model.recoverDrafts(window.sessionStorage)) recovered(); } catch { /* Storage can be disabled; the in-memory session remains usable. */ }
+		bump();
+	}, [model, phone]);
 	useEffect(() => {
 		model.onChange = bump;
 		return () => {
@@ -124,6 +134,7 @@ export function useChatSession({ chatId, initialMessages, initialError, initiall
 	const reconcile = useCallback(() => model.reconcile(), [model]);
 	const readRecord = useCallback((options?: Parameters<SessionModel["readRecord"]>[0]) => model.readRecord(options), [model]);
 	const readStats = useCallback((signal?: AbortSignal) => model.readStats(signal), [model]);
+	const practiceDraft = useCallback(() => model.practiceDraft(), [model]);
 	const pluginProblemDraft = useCallback((snapshot: Parameters<SessionModel["pluginProblemDraft"]>[0]) => model.pluginProblemDraft(snapshot), [model]);
 	const pluginQuestionDraft = useCallback((snapshot: Parameters<SessionModel["pluginQuestionDraft"]>[0]) => model.pluginQuestionDraft(snapshot), [model]);
 	const dismissPluginQuestion = useCallback((occurrence: Parameters<SessionModel["dismissPluginQuestion"]>[0], questionId?: string) => model.dismissPluginQuestion(occurrence, questionId), [model]);
@@ -133,6 +144,8 @@ export function useChatSession({ chatId, initialMessages, initialError, initiall
 	const resumeStream = useCallback(() => void model.resumeStream(), [model]);
 
 	return {
+		draftRecoveryVersion,
+		practiceDraft,
 		messages: state.messages,
 		activeMarkdownPartId: state.activeMarkdownPartId,
 		nativeMessages: state.nativeMessages,

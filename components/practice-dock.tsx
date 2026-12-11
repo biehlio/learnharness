@@ -49,6 +49,8 @@ export interface PracticeDockProps {
 	/** text — POST {type:"thinking"} (one lane; the register is read from the text). */
 	onSubmit: (text: string) => void;
 	onPrepareSubmission?: PrepareThinkingSubmission;
+	/** Session-owned native thinking, including same-tab recovery. */
+	draft?: { thinking: string };
 	/** Host-owned alternative editor. The native statement/thinking/controls stay shared. */
 	customInput?: {
 		editor: ReactNode;
@@ -68,15 +70,23 @@ export interface PracticeDockProps {
 	compactionRunning?: boolean;
 }
 
-export function PracticeDock({ viewReader, problemCallId, input, expanded, onExpand, onHide, onSubmit, onPrepareSubmission, customInput, hasPendingInput = false, preparing = false, onEscape, compactionRunning = false }: PracticeDockProps) {
+export function PracticeDock({ viewReader, problemCallId, input, expanded, onExpand, onHide, onSubmit, onPrepareSubmission, customInput, draft, hasPendingInput = false, preparing = false, onEscape, compactionRunning = false }: PracticeDockProps) {
 	const controller = useOptionalInteractionLayers();
 	const mobile = useMobileSession();
 	const phone = useBrowserPhoneViewport();
 	const rootRef = useRef<HTMLElement>(null);
-	const [nativeThinking, setNativeThinking] = useState("");
+	const [nativeThinking, setNativeThinking] = useState(draft?.thinking ?? "");
+	const [draftOwner, setDraftOwner] = useState(draft);
+	if (draftOwner !== draft) {
+		setDraftOwner(draft);
+		setNativeThinking(draft?.thinking ?? "");
+	}
 	const custom = useRef(customInput); custom.current = customInput;
 	const thinking = customInput ? customInput.thinking : nativeThinking;
-	const setThinking = (value: string) => { if (custom.current) custom.current.onThinkingChange(value); else setNativeThinking(value); };
+	const setThinking = (value: string) => {
+		if (custom.current) custom.current.onThinkingChange(value);
+		else { if (draft) draft.thinking = value; setNativeThinking(value); }
+	};
 	// Ref MIRRORS the field ("nothing gets lost", the question-dock
 	// discipline): a submit resuming after `await finishDictation()` reads
 	// the tail, never a stale closure.

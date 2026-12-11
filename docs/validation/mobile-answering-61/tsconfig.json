@@ -1,0 +1,20 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "typeRoots": ["../../../node_modules/@types"]
+  },
+  "include": [
+    "../../../components/session-draft-storage.ts",
+    "../../../components/session.ts",
+    "../../../tests/session-core.test.ts",
+    "../../../tests/pending-question-form.test.tsx",
+    "../../../tests/plugin-question-frontend.test.ts",
+    "../../../tests/plugin-problem-frontend.test.ts",
+    "../../../tests/plugin-problem-components.test.tsx",
+    "../../../tests/plugin-question-components.test.tsx",
+    "../../../tests/fixtures/mobile-learn-card.tsx",
+    "../../../tests/fixtures/mobile-practice-plugin-card.tsx"
+  ],
+  "exclude": []
+}

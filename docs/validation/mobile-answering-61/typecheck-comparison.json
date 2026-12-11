@@ -1,0 +1,9 @@
+{
+  "base": "b533068c9478c5b78eccbaedd3b6073f05dd7f8f",
+  "baselineDiagnostics": 179,
+  "currentDiagnostics": 179,
+  "newDiagnostics": 0,
+  "changedFileDiagnostics": 0,
+  "normalization": "Whitespace-only in message text; file/code preserved; source offsets omitted for comparison.",
+  "baselinePass": false
+}

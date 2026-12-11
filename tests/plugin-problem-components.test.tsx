@@ -314,3 +314,32 @@ test("phone Practice retains its mounted thinking and prepares the draft after h
   assert.equal(document.querySelector('[data-confidence-trigger]'), null);
   portal.remove();
 });
+
+test("changed canonical problem input binds editor publications to its replacement draft", async () => {
+  const render = await dom();
+  const publications: PluginProblemEditorProps[] = [], sent: unknown[] = [];
+  const registration: ProblemRendererRegistration = { pluginId: "fixture", renderer: { id: "code", supportedContractVersions: [1], mountSubmissionEditor(_container, props) {
+    publications.push(props); props.onChange({ status: "ready", value: "initial code" });
+    return { update() {}, focus() {}, dispose() {} };
+  } } };
+  const original: PluginProblemDraft = { submission: { status: "empty" }, thinking: "" };
+  const replacement: PluginProblemDraft = { submission: { status: "empty" }, thinking: "" };
+  const props = { occurrence, chatId: "chat", expanded: true, ready: true, available: true, reconciliation: "ready" as const, registration, onExpand() {}, send: async (input: unknown) => { sent.push(input); return true; } };
+  await render(<PluginProblemDockContent {...props} snapshot={snapshot} draft={original} />);
+  await render(<PluginProblemDockContent {...props} snapshot={{ ...snapshot, input: { ...snapshot.input, statement: "Changed canonical problem" } }} draft={replacement} />);
+  await act(async () => { publications.at(-1)!.onChange({ status: "ready", value: "replacement work" }); });
+  await act(async () => { publications[0]!.onChange({ status: "ready", value: "late original work" }); });
+  await act(async () => { (document.querySelector('[data-testid="practice-send"]') as HTMLElement).click(); });
+  assert.equal(sent.length, 1);
+  assert.equal((sent[0] as { submission: string }).submission, "replacement work");
+  assert.deepEqual(original.submission, { status: "ready", value: "initial code" });
+});
+
+test("native Practice never carries a recovered draft into a replacement owner with a reused call id", async () => {
+  const render = await dom();
+  const props = { problemCallId: "reused", input: { statement: "First problem" }, expanded: true, onExpand() {}, onSubmit() {} };
+  await render(<PracticeDock {...props} draft={{ thinking: "Recovered for the first problem" }} />);
+  assert.match(document.body.textContent!, /Recovered for the first problem/);
+  await render(<PracticeDock {...props} input={{ statement: "Replacement problem" }} draft={{ thinking: "" }} />);
+  assert.doesNotMatch(document.body.textContent!, /Recovered for the first problem/);
+});
