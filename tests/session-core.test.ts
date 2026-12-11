@@ -2002,6 +2002,60 @@ it("recovers native Practice thinking only for the active canonical problem", ()
 	assert.equal(mount().practiceDraft()?.thinking, "");
 });
 
+it("preserves streamed native Practice work through canonical adoption and reload", () => {
+	for (const adoption of ["append", "replace"] as const) {
+		const values = new Map<string, string>();
+		const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+		const m = model({ initialMessages: [] }); m.recoverDrafts(storage);
+		const [user, pose, ack] = poseRecord();
+		m.setMessages([user!]);
+		const { id: _id, ...wirePose } = pose!;
+		m.applyWireEvent({ type: "message_start", message: wirePose });
+		m.applyWireEvent({ type: "message_end", message: wirePose });
+		assert.equal(m.practiceDraft(), undefined, "a dangling pose is not editable");
+		m.applyWireEvent({ type: "message_end", message: ack! });
+		const liveDraft = m.practiceDraft();
+		assert.ok(liveDraft, "the displayed clean streamed problem already owns its work");
+		liveDraft.thinking = "Base case";
+		m.adoptRecord([user!]);
+		assert.equal(m.practiceDraft()?.thinking, "Base case", "an earlier canonical read cannot erase unadopted live work");
+		const beforeAdoption = model({ initialMessages: poseRecord() }); beforeAdoption.recoverDrafts(storage);
+		assert.equal(beforeAdoption.practiceDraft()?.thinking, "", "live-only data cannot restore as canonical work");
+		if (adoption === "append") m.adoptRecord(poseRecord()); else m.setMessages(poseRecord());
+		assert.equal(m.practiceDraft()?.thinking, "Base case", `${adoption} preserves the live work`);
+		m.practiceDraft()!.thinking += " and inductive step";
+		const reload = model({ initialMessages: poseRecord() }); reload.recoverDrafts(storage);
+		assert.equal(reload.practiceDraft()?.thinking, "Base case and inductive step");
+		const replacement = poseRecord().map(message => message.role === "assistant" ? { ...message, id: "different-pose" } : message);
+		m.setMessages(replacement);
+		assert.equal(m.practiceDraft()?.thinking, "", "a new occurrence with reused tool ID and input cannot inherit work");
+	}
+});
+
+it("does not hand live Practice work to changed, refused, or resolved canonical problems", () => {
+	const record = poseRecord();
+	const pose = record[1]!;
+	assert.ok(pose.role === "assistant");
+	const changedInput = { ...pose, content: [{ type: "toolCall", id: "call-p1", name: "problem", arguments: { statement: "Different invariant" } }] } as LhMessage;
+	const shiftedCall = { ...pose, content: [{ type: "text", text: "Earlier context" }, ...pose.content] } as LhMessage;
+	for (const canonical of [
+		[record[0]!, changedInput, record[2]!],
+		[record[0]!, shiftedCall, record[2]!],
+		[record[0]!, pose, { ...record[2]!, isError: true } as LhMessage],
+		[...record, { role: "custom", id: "dismissed", customType: "problem-dismissed", details: { problemCallId: "call-p1" } } as LhMessage],
+		[],
+	]) {
+		const m = model({ initialMessages: [] });
+		const { id: _id, ...wirePose } = pose;
+		m.applyWireEvent({ type: "message_start", message: wirePose });
+		m.applyWireEvent({ type: "message_end", message: wirePose });
+		m.applyWireEvent({ type: "turn_end", toolResults: [record[2]!] });
+		m.practiceDraft()!.thinking = "Work for the streamed occurrence";
+		m.setMessages(canonical);
+		assert.notEqual(m.practiceDraft()?.thinking, "Work for the streamed occurrence");
+	}
+});
+
 it("current native Practice edits win when tab storage attaches after desktop editing", () => {
 	const values = new Map<string, string>();
 	const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };

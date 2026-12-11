@@ -17,7 +17,7 @@ const bundle = await build({ entryPoints: ["tests/fixtures/mobile-learn-card.tsx
 fs.writeFileSync(path.join(output, "browser.js"), bundle.outputFiles[0].text);
 const compiler = await compile(fs.readFileSync("app/globals.css", "utf8"), { base: path.resolve("app"), onDependency() {} });
 const candidates = new Set();
-for (const file of ["components/chat.tsx", "components/question-dock.tsx", "components/question-choices.tsx", "components/confidence-submit.tsx", "components/ui/button.tsx", "components/ai-elements/conversation.tsx", "components/stats-bar.tsx", "components/path-input.tsx"]) {
+for (const file of ["components/chat.tsx", "components/question-dock.tsx", "components/mobile-session.tsx", "components/question-choices.tsx", "components/confidence-submit.tsx", "components/ui/button.tsx", "components/ai-elements/conversation.tsx", "components/stats-bar.tsx", "components/path-input.tsx"]) {
 	for (const word of fs.readFileSync(file, "utf8").split(/[\s"'`]+/)) candidates.add(word);
 }
 fs.writeFileSync(path.join(output, "browser.html"), `<!doctype html><html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${compiler.build([...candidates])}</style></head><body><div id="root"></div><script src="browser.js"></script></body></html>`);

@@ -9,9 +9,9 @@ import { useBrowserPhoneViewport } from "../../components/mobile-viewport";
 import { createPluginWindowOwner, PluginsProvider } from "../../components/plugins";
 import { ServerEventsProvider } from "../../components/server-events";
 import { PluginSubmissionRunner } from "../../components/plugin-submission-runner";
-import { finishDictation } from "../../components/dictation";
+import { appendToPrimaryInput, finishDictation } from "../../components/dictation";
 import { useChatSession } from "../../components/session";
-import { newProblemDismissedMarker, type LhMessage, type ChatInput, type PluginInfo, type PluginProblemSnapshot, type PluginQuestionSnapshot, type PluginSubmissionTarget, type PluginSurfaceTarget } from "../../src/core";
+import { activeProblemOf, newProblemDismissedMarker, type LhMessage, type ChatInput, type PluginInfo, type PluginProblemSnapshot, type PluginQuestionSnapshot, type PluginSubmissionTarget, type PluginSurfaceTarget } from "../../src/core";
 
 // Only external transports are substituted. Real registrations, mounted editors,
 // host docks and the shared reservation/finalization runner execute unchanged.
@@ -30,6 +30,13 @@ window.fetch = async (input, init) => {
 	if (url === "/api/plugins") return Response.json({ plugins: [info], directory: "/isolated/plugins" });
 	if (url === "/api/models") return Response.json({ providers: [], models: [], slots: {} });
 	if (url === "/api/settings") return Response.json({ settings: {} });
+	if (url.endsWith("/stream") && new URLSearchParams(location.search).has("handover")) {
+		const { id: _id, ...pose } = canonical[0]!;
+		const events = [{ type: "message_start", message: pose }, { type: "message_end", message: pose }, { type: "turn_end", toolResults: [canonical[1]!] }];
+		return new Response(new ReadableStream({ start(controller) {
+			controller.enqueue(new TextEncoder().encode(events.map(event => `data: ${JSON.stringify(event)}\n\n`).join("")));
+		} }), { headers: { "Content-Type": "text/event-stream" } });
+	}
 	if (url.startsWith("/api/chats/")) return Response.json({ messages: canonical, turnInFlight: false,
 		pluginQuestionAvailability: { questionId: "q-card", status: new URLSearchParams(location.search).has("unavailable") ? "unavailable" : "available" },
 		pluginProblemAvailability: { problemId: "p-card", status: new URLSearchParams(location.search).has("unavailable") ? "unavailable" : "available" } });
@@ -37,9 +44,9 @@ window.fetch = async (input, init) => {
 };
 declare global { interface Window {
 	practiceCard: { posts: number; attempts: ChatInput[]; inputs: unknown[]; errors: string[]; mounts: number; active: boolean; setAvailable(value: boolean): void; nextOccurrence(): void;
-		hold: boolean; refuse: boolean; release(): void; cancel(): void; };
+		hold: boolean; refuse: boolean; release(): void; cancel(): void; adopt(): void; dictate(text: string): boolean; };
 } }
-window.practiceCard = { posts: 0, attempts: [], inputs: [], errors: [], mounts: 0, active: false, setAvailable: noop, nextOccurrence: noop, hold: false, refuse: false, release: noop, cancel: noop };
+window.practiceCard = { posts: 0, attempts: [], inputs: [], errors: [], mounts: 0, active: false, setAvailable: noop, nextOccurrence: noop, hold: false, refuse: false, release: noop, cancel: noop, adopt: noop, dictate: appendToPrimaryInput };
 window.__lhPluginWindow = createPluginWindowOwner({ fetch: window.fetch, pathname: () => "/chat/isolated-mobile-card", navigate: noop,
 	async importModule() { return { activate(context) {
 		function mount(container: HTMLElement, props: { answer?: { status: string; value?: unknown }; submission?: { status: string; value?: unknown }; active: boolean; onChange(value: { status: "empty" } | { status: "ready"; value: { code: string; cases: number[] } }): void }, channel: string) {
@@ -87,9 +94,11 @@ function Fixture() {
 			details: { kind: "plugin-question-cancelled", questionId: question.questionId, occurrence, reason: "dismissed" } } as unknown as LhMessage);
 		else canonical.push(newProblemDismissedMarker(occurrence.toolCallId));
 	}
-	const session = useChatSession({ chatId: query.has("session") ? "other-session" : fixtureSessionId, initialMessages: canonical });
+	const [streamOnMount] = useState(() => query.has("handover") && sessionStorage.getItem("practice-handover-adopted") !== "yes");
+	const session = useChatSession({ chatId: query.has("session") ? "other-session" : fixtureSessionId, initialMessages: streamOnMount ? [] : canonical, initiallyInFlight: streamOnMount });
+	window.practiceCard.adopt = () => { sessionStorage.setItem("practice-handover-adopted", "yes"); session.adoptRecord(canonical); };
 	const questionDraft = session.pluginQuestionDraft(question), problemDraft = session.pluginProblemDraft(problem);
-	useEffect(() => { if (query.has("recovery")) void session.reconcile(); }, []);
+	useEffect(() => { if (query.has("recovery") && !streamOnMount) void session.reconcile(); }, []);
 	useLayoutEffect(() => { setReading(questionDraft.readingThinking); }, [session.draftRecoveryVersion]);
 	const authority = useRef({ available, generation }); authority.current = { available, generation };
 	const base = { sessionId: "isolated-mobile-card", sessionKind: flow === "question" ? "teaching" as const : "practice" as const, surfaceTarget: {} as PluginSurfaceTarget };
@@ -121,7 +130,8 @@ function Fixture() {
 		} catch (error) { window.practiceCard.errors.push(String(error)); return false; }
 		finally { attempt.refused(); }
 	};
-	const practice = flow === "question" || query.has("resolved") ? null : { toolCallId: occurrence.toolCallId, input: { statement } };
+	const practice = query.has("handover") ? activeProblemOf(session.nativeMessages)
+		: flow === "question" || query.has("resolved") ? null : { toolCallId: occurrence.toolCallId, input: { statement } };
 	return <MobileSessionContext.Provider value={phone ? { questionHost: null } : null}>
 		<div style={{ height: "100dvh", position: "relative", display: "flex", flexDirection: "column" }}>
 			<Conversation initial="instant" resize="instant" style={{ minHeight: 0, height: "100%" }}>

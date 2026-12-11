@@ -321,7 +321,7 @@ export class SessionModel {
 	private questionDrafts = new Map<string, QuestionDraft>();
 	private questionDraftOwners = new Map<string, NonNullable<ReturnType<typeof pendingQuestionOf>>>();
 	private draftStorage?: SessionDraftStorage;
-	private practiceDraftValue?: { identity: string; draft: { thinking: string } };
+	private practiceDraftValue?: { identity: string; handoverIdentity: string; toolCallId: string; live: boolean; draft: { thinking: string } };
 	private pluginQuestionDrafts = new Map<string, PluginQuestionDraft>();
 	private pluginProblemDrafts = new Map<string, PluginProblemDraft>();
 	private pluginProblemAvailability?: PluginProblemAvailability;
@@ -582,15 +582,29 @@ export class SessionModel {
 	}
 
 	practiceDraft(): { thinking: string } | undefined {
-		const identity = this.practiceDraftIdentity();
-		if (!identity) return;
-		if (this.practiceDraftValue?.identity !== identity) this.practiceDraftValue = { identity, draft: this.watchDraft({ thinking: "" }) };
+		let owner = this.practiceDraftOwner(this.nativeHistory());
+		if (!owner) return;
+		const canonical = this.practiceDraftOwner(this.base);
+		// An adopted record can coexist with its live assistant slot until full
+		// sync. Both views must keep the same draft after the canonical handover.
+		if (owner.live && owner.handoverIdentity === canonical?.handoverIdentity) owner = canonical;
+		if (this.practiceDraftValue?.identity !== owner.identity) this.practiceDraftValue = { ...owner, draft: this.watchDraft({ thinking: "" }) };
 		return this.practiceDraftValue.draft;
 	}
 
+	private practiceDraftOwner(messages: readonly LhMessage[]) {
+		const problem = activeProblemOf(messages), occurrence = activeProblemOccurrenceOf(messages);
+		if (!problem || problem.pluginProblem || !occurrence) return;
+		return {
+			identity: draftIdentity(["practice", occurrence, problem.input]),
+			handoverIdentity: draftIdentity(["practice", { ...occurrence, messageId: "" }, problem.input]),
+			toolCallId: occurrence.toolCallId,
+			live: occurrence.messageId.startsWith("c_"),
+		};
+	}
+
 	private practiceDraftIdentity(): string | undefined {
-		const problem = activeProblemOf(this.base);
-		return problem && !problem.pluginProblem ? draftIdentity(["practice", activeProblemOccurrenceOf(this.base), problem.input]) : undefined;
+		return this.practiceDraftOwner(this.base)?.identity;
 	}
 
 	pluginProblemDraft(snapshot: PluginProblemSnapshot): PluginProblemDraft {
@@ -1272,7 +1286,7 @@ export class SessionModel {
 		const practiceKey = this.practiceDraftIdentity();
 		const practice = practiceKey && saved.get(practiceKey);
 		if (practiceKey && practice && typeof practice === "object" && "thinking" in practice && typeof practice.thinking === "string" && !draftWasEdited(this.practiceDraftValue?.draft)) {
-			this.practiceDraftValue = { identity: practiceKey, draft: this.watchDraft({ thinking: practice.thinking }) }; restored = true;
+			this.practiceDraftValue = { ...this.practiceDraftOwner(this.base)!, draft: this.watchDraft({ thinking: practice.thinking }) }; restored = true;
 		}
 		this.persistDrafts();
 		this.onChange?.();
@@ -1333,7 +1347,7 @@ export class SessionModel {
 		this.persistDrafts();
 	}
 
-	private forgetResolvedDrafts(record: readonly LhMessage[]): void {
+	private forgetResolvedDrafts(record: readonly LhMessage[], preserveUnadoptedPractice = false): void {
 		const pending = pendingQuestionOf(record);
 		const pendingKey = pending?.key;
 		for (const key of this.questionDrafts.keys()) {
@@ -1349,7 +1363,11 @@ export class SessionModel {
 		const problem = activeProblemOf(record)?.pluginProblem;
 		const problemKey = problem && this.pluginProblemDraftIdentity(problem);
 		for (const key of this.pluginProblemDrafts.keys()) if (key !== problemKey) this.pluginProblemDrafts.delete(key);
-		if (this.practiceDraftValue?.identity !== this.practiceDraftIdentity()) this.practiceDraftValue = undefined;
+		const practiceOwner = this.practiceDraftOwner(record);
+		const unadoptedPractice = preserveUnadoptedPractice && this.practiceDraftValue?.live && !pendingCallTool(record, this.practiceDraftValue.toolCallId);
+		if (practiceOwner && this.practiceDraftValue?.live && this.practiceDraftValue.handoverIdentity === practiceOwner.handoverIdentity) {
+			this.practiceDraftValue = { ...practiceOwner, draft: this.practiceDraftValue.draft };
+		} else if (this.practiceDraftValue?.identity !== practiceOwner?.identity && !unadoptedPractice) this.practiceDraftValue = undefined;
 		this.persistDrafts();
 		for (const [id, key] of this.unconfirmedAnswers) {
 			if (key !== pendingKey) this.unconfirmedAnswers.delete(id);
@@ -1402,7 +1420,7 @@ export class SessionModel {
 		this.mutate(() => {
 			this.base = record;
 			if (updateAvailability) { this.pluginQuestionAvailability = availability; this.pluginProblemAvailability = problemAvailability; }
-			this.forgetResolvedDrafts(record);
+			this.forgetResolvedDrafts(record, true);
 			this.tail = this.tail.filter((m) => !(typeof m.id === "string" && recordIds.has(m.id)) && !absorbed(m, record));
 		});
 		return true;

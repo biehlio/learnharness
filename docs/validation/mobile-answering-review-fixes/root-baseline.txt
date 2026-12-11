@@ -1,0 +1,185 @@
+
+> learnharness@0.8.0 typecheck
+> node scripts/local-validation.mjs typecheck
+
+plugins/coding-questions/src/backend.ts(1,43): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/coding-questions/src/backend.ts(8,17): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/coding-questions/src/backend.ts(21,23): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/coding-questions/src/contract.ts(1,80): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/coding-questions/src/diagnostics.ts(1,49): error TS2307: Cannot find module '@codemirror/language' or its corresponding type declarations.
+plugins/coding-questions/src/diagnostics.ts(2,41): error TS2307: Cannot find module '@codemirror/lint' or its corresponding type declarations.
+plugins/coding-questions/src/diagnostics.ts(3,45): error TS2307: Cannot find module '@codemirror/state' or its corresponding type declarations.
+plugins/coding-questions/src/diagnostics.ts(23,11): error TS7006: Parameter 'node' implicitly has an 'any' type.
+plugins/coding-questions/src/diagnostics.ts(35,17): error TS7006: Parameter 'view' implicitly has an 'any' type.
+plugins/coding-questions/src/diagnostics.ts(37,19): error TS7006: Parameter 'update' implicitly has an 'any' type.
+plugins/coding-questions/src/editor.ts(1,42): error TS2307: Cannot find module '@codemirror/state' or its corresponding type declarations.
+plugins/coding-questions/src/editor.ts(2,64): error TS2307: Cannot find module '@codemirror/view' or its corresponding type declarations.
+plugins/coding-questions/src/editor.ts(3,92): error TS2307: Cannot find module '@codemirror/commands' or its corresponding type declarations.
+plugins/coding-questions/src/editor.ts(4,86): error TS2307: Cannot find module '@codemirror/language' or its corresponding type declarations.
+plugins/coding-questions/src/editor.ts(5,27): error TS2307: Cannot find module '@codemirror/language-data' or its corresponding type declarations.
+plugins/coding-questions/src/editor.ts(6,39): error TS2307: Cannot find module '@codemirror/theme-one-dark' or its corresponding type declarations.
+plugins/coding-questions/src/editor.ts(7,156): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/coding-questions/src/editor.ts(57,38): error TS7006: Parameter 'update' implicitly has an 'any' type.
+plugins/coding-questions/src/editor.ts(68,42): error TS7006: Parameter 'support' implicitly has an 'any' type.
+plugins/coding-questions/src/editor.ts(134,12): error TS7006: Parameter 'next' implicitly has an 'any' type.
+plugins/coding-questions/src/editor.ts(140,19): error TS7006: Parameter 'key' implicitly has an 'any' type.
+plugins/coding-questions/src/editor.ts(162,12): error TS7006: Parameter 'next' implicitly has an 'any' type.
+plugins/coding-questions/src/main.ts(1,91): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/coding-questions/src/main.ts(23,19): error TS7006: Parameter 'container' implicitly has an 'any' type.
+plugins/coding-questions/src/main.ts(23,30): error TS7006: Parameter 'props' implicitly has an 'any' type.
+plugins/coding-questions/src/main.ts(49,20): error TS7006: Parameter 'container' implicitly has an 'any' type.
+plugins/coding-questions/src/main.ts(49,31): error TS7006: Parameter 'props' implicitly has an 'any' type.
+plugins/coding-questions/src/question-view.ts(1,44): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/coding-questions/src/result-view.ts(1,44): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/coding-questions/src/solution-view.ts(1,44): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/coding-questions/tests/backend-grading.test.ts(6,114): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/coding-questions/tests/backend-practice.test.ts(6,115): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/coding-questions/tests/contract.test.ts(4,73): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/coding-questions/tests/contract.test.ts(17,26): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/coding-questions/tests/contract.test.ts(18,25): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/coding-questions/tests/contract.test.ts(19,26): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/coding-questions/tests/contract.test.ts(109,38): error TS2307: Cannot find module '@codemirror/language-data' or its corresponding type declarations.
+plugins/coding-questions/tests/diagnostics.test.ts(3,29): error TS2307: Cannot find module '@codemirror/state' or its corresponding type declarations.
+plugins/coding-questions/tests/diagnostics.test.ts(4,37): error TS2307: Cannot find module '@codemirror/language' or its corresponding type declarations.
+plugins/drawing-pad/src/backend.ts(4,43): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/src/backend.ts(22,49): error TS7006: Parameter 'input' implicitly has an 'any' type.
+plugins/drawing-pad/src/backend.ts(46,43): error TS7006: Parameter 'input' implicitly has an 'any' type.
+plugins/drawing-pad/src/backend.ts(47,47): error TS7006: Parameter 'input' implicitly has an 'any' type.
+plugins/drawing-pad/src/capture.ts(1,23): error TS2307: Cannot find module 'html-to-image' or its corresponding type declarations.
+plugins/drawing-pad/src/main.ts(1,141): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/src/main.ts(64,17): error TS7006: Parameter 'container' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(64,28): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(94,9): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(105,15): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(106,9): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(111,15): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(112,9): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(117,15): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(118,9): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(131,20): error TS7006: Parameter 'imageScale' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(190,36): error TS7006: Parameter 'event' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(193,32): error TS7006: Parameter 'event' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(217,23): error TS7006: Parameter 'target' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(224,23): error TS7006: Parameter 'input' implicitly has an 'any' type.
+plugins/drawing-pad/src/main.ts(224,30): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/drawing-pad/src/poses.ts(1,49): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/src/reference.ts(1,68): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/src/reference.ts(21,67): error TS7006: Parameter 'option' implicitly has an 'any' type.
+plugins/drawing-pad/src/sheet.ts(1,107): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/src/sheet.ts(99,21): error TS2345: Argument of type '{ disabled: boolean; }' is not assignable to parameter of type 'Pick<PluginButtonProps, "variant" | "disabled">'.
+  Property 'variant' is missing in type '{ disabled: boolean; }' but required in type 'Pick<PluginButtonProps, "variant" | "disabled">'.
+plugins/drawing-pad/src/sheet.ts(100,22): error TS2345: Argument of type '{ disabled: boolean; }' is not assignable to parameter of type 'Pick<PluginButtonProps, "variant" | "disabled">'.
+  Property 'variant' is missing in type '{ disabled: boolean; }' but required in type 'Pick<PluginButtonProps, "variant" | "disabled">'.
+plugins/drawing-pad/src/submission.ts(1,39): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/src/theme.ts(1,44): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/tests/backend.test.ts(6,43): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/tests/frontend.test.ts(3,141): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/tests/frontend.test.ts(48,43): error TS7006: Parameter 'row' implicitly has an 'any' type.
+plugins/drawing-pad/tests/frontend.test.ts(61,55): error TS7006: Parameter 'row' implicitly has an 'any' type.
+plugins/drawing-pad/tests/frontend.test.ts(69,43): error TS7006: Parameter 'row' implicitly has an 'any' type.
+plugins/drawing-pad/tests/frontend.test.ts(72,43): error TS7006: Parameter 'row' implicitly has an 'any' type.
+plugins/drawing-pad/tests/frontend.test.ts(164,13): error TS18046: 'interceptor' is of type 'unknown'.
+plugins/drawing-pad/tests/reference.test.ts(3,45): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/tests/submission.test.ts(3,39): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/tests/theme-races.test.ts(6,100): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/drawing-pad/tests/theme-races.test.ts(99,28): error TS18046: 'interceptor' is of type 'unknown'.
+plugins/rich-code-blocks/src/backend.ts(4,43): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/rich-code-blocks/src/backend.ts(41,51): error TS7006: Parameter 'input' implicitly has an 'any' type.
+plugins/rich-code-blocks/src/main.ts(1,86): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/rich-code-blocks/src/main.ts(29,46): error TS7006: Parameter 'container' implicitly has an 'any' type.
+plugins/rich-code-blocks/src/main.ts(29,57): error TS7006: Parameter 'block' implicitly has an 'any' type.
+plugins/rich-code-blocks/src/main.ts(55,41): error TS7006: Parameter 'event' implicitly has an 'any' type.
+plugins/rich-code-blocks/src/render.ts(1,43): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/rich-code-blocks/tests/backend.test.ts(6,43): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/rich-code-blocks/tests/frontend.test.ts(3,111): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/rich-code-blocks/tests/frontend.test.ts(32,80): error TS7006: Parameter 'row' implicitly has an 'any' type.
+plugins/rich-code-blocks/tests/frontend.test.ts(50,42): error TS7006: Parameter 'row' implicitly has an 'any' type.
+plugins/rich-code-blocks/tests/frontend.test.ts(53,39): error TS7006: Parameter 'row' implicitly has an 'any' type.
+plugins/ui-showcase/src/dom.ts(1,70): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/ui-showcase/src/gallery.ts(5,8): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/ui-showcase/src/gallery.ts(31,30): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(39,40): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(48,34): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(64,16): error TS7006: Parameter 'next' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(78,20): error TS7006: Parameter 'text' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(102,18): error TS7006: Parameter 'next' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(106,39): error TS7006: Parameter 'next' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(107,52): error TS7006: Parameter 'next' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(108,33): error TS7006: Parameter 'text' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(162,130): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(163,135): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(163,238): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(164,244): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(165,158): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(165,240): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(166,161): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/gallery.ts(166,244): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/main.ts(1,75): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/ui-showcase/src/main.ts(22,76): error TS7006: Parameter 'root' implicitly has an 'any' type.
+plugins/ui-showcase/src/main.ts(22,82): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+plugins/ui-showcase/src/main.ts(27,9): error TS7006: Parameter 'context' implicitly has an 'any' type.
+plugins/ui-showcase/src/surfaces.ts(1,92): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/ui-showcase/src/surfaces.ts(46,13): error TS7006: Parameter 'container' implicitly has an 'any' type.
+plugins/ui-showcase/src/surfaces.ts(46,24): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+plugins/ui-showcase/src/surfaces.ts(86,21): error TS7006: Parameter 'next' implicitly has an 'any' type.
+plugins/ui-showcase/src/surfaces.ts(111,13): error TS7006: Parameter 'container' implicitly has an 'any' type.
+plugins/ui-showcase/src/surfaces.ts(111,24): error TS7006: Parameter 'contentSignal' implicitly has an 'any' type.
+plugins/ui-showcase/src/surfaces.ts(138,21): error TS7006: Parameter 'childContainer' implicitly has an 'any' type.
+plugins/ui-showcase/src/surfaces.ts(138,37): error TS7006: Parameter 'childSignal' implicitly has an 'any' type.
+plugins/ui-showcase/src/tree.ts(1,100): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/ui-showcase/src/tree.ts(24,42): error TS7006: Parameter 'container' implicitly has an 'any' type.
+plugins/ui-showcase/src/tree.ts(24,53): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+plugins/ui-showcase/src/tree.ts(43,63): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/src/tree.ts(48,9): error TS2741: Property 'selection' is missing in type '{}' but required in type 'Pick<PluginTreeRow, "selection">'.
+plugins/ui-showcase/src/tree.ts(52,80): error TS7006: Parameter 'value' implicitly has an 'any' type.
+plugins/ui-showcase/tests/activation.test.ts(3,103): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/ui-showcase/tests/api.types.ts(6,8): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/ui-showcase/tests/api.types.ts(15,50): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(16,43): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(17,57): error TS2344: Type 'boolean' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(21,62): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(22,53): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(23,50): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(25,53): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(28,54): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(29,47): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(31,52): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(32,47): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(34,43): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(35,51): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(36,54): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(37,55): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(38,45): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(39,53): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(40,51): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(41,50): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(43,57): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(44,59): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(46,47): error TS2344: Type 'false' does not satisfy the constraint 'true'.
+plugins/ui-showcase/tests/api.types.ts(53,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(55,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(57,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(59,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(61,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(63,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(65,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(67,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(69,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(97,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(99,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(101,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(103,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(105,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(107,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(109,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(111,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(122,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(124,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(126,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(128,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(130,3): error TS2578: Unused '@ts-expect-error' directive.
+plugins/ui-showcase/tests/api.types.ts(143,47): error TS7006: Parameter 'container' implicitly has an 'any' type.
+plugins/ui-showcase/tests/api.types.ts(143,58): error TS7006: Parameter 'signal' implicitly has an 'any' type.
+plugins/ui-showcase/tests/fixture.ts(9,86): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.
+plugins/ui-showcase/tests/fixture.ts(57,41): error TS7006: Parameter 'next' implicitly has an 'any' type.
+plugins/ui-showcase/tests/tree.test.ts(4,36): error TS2307: Cannot find module 'learnharness-plugin-api' or its corresponding type declarations.

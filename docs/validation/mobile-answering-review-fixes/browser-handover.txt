@@ -1,0 +1,6 @@
+{
+  "results": [
+    "native Practice: streamed clean acknowledgment → typed edit → dictation → canonical adoption → dictation → same-tab reload preserves all work without submission"
+  ],
+  "pageErrors": []
+}

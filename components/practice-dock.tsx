@@ -81,11 +81,12 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 		setDraftOwner(draft);
 		setNativeThinking(draft?.thinking ?? "");
 	}
+	const currentDraft = useRef(draft); currentDraft.current = draft;
 	const custom = useRef(customInput); custom.current = customInput;
 	const thinking = customInput ? customInput.thinking : nativeThinking;
 	const setThinking = (value: string) => {
 		if (custom.current) custom.current.onThinkingChange(value);
-		else { if (draft) draft.thinking = value; setNativeThinking(value); }
+		else { if (currentDraft.current) currentDraft.current.thinking = value; setNativeThinking(value); }
 	};
 	// Ref MIRRORS the field ("nothing gets lost", the question-dock
 	// discipline): a submit resuming after `await finishDictation()` reads
