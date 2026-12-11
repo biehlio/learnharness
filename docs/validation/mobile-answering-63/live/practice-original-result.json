@@ -1,0 +1,8 @@
+{
+  "result": "passed",
+  "output": [
+    "Session controls\nLesson phase\nPractice",
+    "Give me one short algebra practice problem solving a linear equation,…\nYOU\nGive me one short algebra practice problem solving a linear equation, suitable for writing my steps and submitting them.\nPROBLEM\n\nSolve for x. Show each algebraic step.\n\n3(x−2)=x+8\nYOUR THINKING\n3x - 6 = x + 8. Subtract x: 2x - 6 = 8. Add 6: 2x = 14. Divide by 2: x = 7. Check: 3(7 - 2) = 15 and 7 + 8 = 15.\nCONCLUDED\nSOLVED\n\nCorrect. You distributed the 3, kept both sides equal while isolating x, and verified that x=7 makes both sides equal to 15.\n\nMODEL SOLUTION\n\nDistribute on the left: 3x−6=x+8.\n\nSubtract x from both sides: 2x−6=8.\n\nAdd 6 to both sides: 2x=14.\n\nDivide both sides by 2: x=7.\n\nCheck: 3(7−2)=15 and 7+8=15.\n\nMETADATA\n\nCorrect: x=7. Every step preserves equality, and your substitution checks the answer in the original equation.\n\nNEXT PROBLEM",
+    "Live native Practice recovery/controls/hide/reopen/single-submit passed"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "results": [
+    "practice 390x844: long structured/native input, exact grip/lesson thresholds, internal scroll safety, complete hiding, retained draft/editor/scroll, pinned Submit, 70% cap, simulated keyboard bounds, no overflow, one prepared submission",
+    "practice 320x844: long structured/native input, exact grip/lesson thresholds, internal scroll safety, complete hiding, retained draft/editor/scroll, pinned Submit, 70% cap, simulated keyboard bounds, no overflow, one prepared submission",
+    "practice 767x844: long structured/native input, exact grip/lesson thresholds, internal scroll safety, complete hiding, retained draft/editor/scroll, pinned Submit, 70% cap, simulated keyboard bounds, no overflow, one prepared submission",
+    "question 390x844: long structured/native input, exact grip/lesson thresholds, internal scroll safety, complete hiding, retained draft/editor/scroll, pinned Submit, 70% cap, simulated keyboard bounds, no overflow, one prepared submission",
+    "question 320x844: long structured/native input, exact grip/lesson thresholds, internal scroll safety, complete hiding, retained draft/editor/scroll, pinned Submit, 70% cap, simulated keyboard bounds, no overflow, one prepared submission",
+    "question 767x844: long structured/native input, exact grip/lesson thresholds, internal scroll safety, complete hiding, retained draft/editor/scroll, pinned Submit, 70% cap, simulated keyboard bounds, no overflow, one prepared submission",
+    "problem 390x844: long structured/native input, exact grip/lesson thresholds, internal scroll safety, complete hiding, retained draft/editor/scroll, pinned Submit, 70% cap, simulated keyboard bounds, no overflow, one prepared submission",
+    "problem 320x844: long structured/native input, exact grip/lesson thresholds, internal scroll safety, complete hiding, retained draft/editor/scroll, pinned Submit, 70% cap, simulated keyboard bounds, no overflow, one prepared submission",
+    "problem 767x844: long structured/native input, exact grip/lesson thresholds, internal scroll safety, complete hiding, retained draft/editor/scroll, pinned Submit, 70% cap, simulated keyboard bounds, no overflow, one prepared submission",
+    "practice: refuse during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "practice: cancel during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "practice: stale during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "practice: unavailable during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "practice: hide during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "question: refuse during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "question: cancel during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "question: stale during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "question: unavailable during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "question: hide during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "problem: refuse during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "problem: cancel during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "problem: stale during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "problem: unavailable during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "problem: hide during finalization refuses delivery, retains same-occurrence thinking and permits explicit retry",
+    "Plugin check reveal retains separate reading/answer thinking channels",
+    "practice 768px desktop: existing inputs/submission, no floating-card grip",
+    "practice 1024px desktop: existing inputs/submission, no floating-card grip",
+    "practice 390px Electron user agent: existing inputs/submission, no floating-card grip",
+    "question 768px desktop: existing inputs/submission, no floating-card grip",
+    "question 1024px desktop: existing inputs/submission, no floating-card grip",
+    "question 390px Electron user agent: existing inputs/submission, no floating-card grip",
+    "problem 768px desktop: existing inputs/submission, no floating-card grip",
+    "problem 1024px desktop: existing inputs/submission, no floating-card grip",
+    "problem 390px Electron user agent: existing inputs/submission, no floating-card grip"
+  ],
+  "errors": [],
+  "limits": [
+    "Real registered plugin editors/DockOverlay/shared runner, isolated external transports; not full app canonical server transport",
+    "Simulated VisualViewport and Electron user agent, not physical keyboard/IME or Electron runtime"
+  ]
+}
