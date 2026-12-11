@@ -1,0 +1,7 @@
+{
+  "result": "passed",
+  "output": [
+    "{\"storageKeys\":[\"lh:pending-drafts:1:chat_mxj8qdzo_a3e793f9\"],\"draftValues\":[[\"lh:pending-drafts:1:chat_mxj8qdzo_a3e793f9\",\"[]\"]],\"pendingCards\":0,\"overflow\":false}",
+    "Resolved input does not revive after reload"
+  ]
+}

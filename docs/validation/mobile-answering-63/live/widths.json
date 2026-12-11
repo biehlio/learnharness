@@ -1,0 +1,32 @@
+[
+  {
+    "width": 320,
+    "overflow": false,
+    "sessionControls": true,
+    "pending": 0
+  },
+  {
+    "width": 390,
+    "overflow": false,
+    "sessionControls": true,
+    "pending": 0
+  },
+  {
+    "width": 767,
+    "overflow": false,
+    "sessionControls": true,
+    "pending": 0
+  },
+  {
+    "width": 768,
+    "overflow": false,
+    "sessionControls": false,
+    "pending": 0
+  },
+  {
+    "width": 1024,
+    "overflow": false,
+    "sessionControls": false,
+    "pending": 0
+  }
+]

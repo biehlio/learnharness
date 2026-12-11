@@ -1,0 +1,60 @@
+{
+  "role": "dialog",
+  "backendNodeId": 21,
+  "loaderId": "CA6B0ADDD0C46053D0815AB517E41E63",
+  "name": "Session controls",
+  "modal": true,
+  "children": [
+    {
+      "role": "heading",
+      "backendNodeId": 33,
+      "loaderId": "CA6B0ADDD0C46053D0815AB517E41E63",
+      "name": "Session controls",
+      "focused": true,
+      "level": 2
+    },
+    {
+      "role": "button",
+      "backendNodeId": 285,
+      "loaderId": "CA6B0ADDD0C46053D0815AB517E41E63",
+      "name": "Close session controls"
+    },
+    {
+      "role": "button",
+      "backendNodeId": 291,
+      "loaderId": "CA6B0ADDD0C46053D0815AB517E41E63",
+      "name": "Plan"
+    },
+    {
+      "role": "StaticText",
+      "backendNodeId": 295,
+      "loaderId": "CA6B0ADDD0C46053D0815AB517E41E63",
+      "name": "Lesson phase"
+    },
+    {
+      "role": "StaticText",
+      "backendNodeId": 297,
+      "loaderId": "CA6B0ADDD0C46053D0815AB517E41E63",
+      "name": "PROBING"
+    },
+    {
+      "role": "button",
+      "backendNodeId": 299,
+      "loaderId": "CA6B0ADDD0C46053D0815AB517E41E63",
+      "name": "Inspect pending draft"
+    },
+    {
+      "role": "button",
+      "backendNodeId": 304,
+      "loaderId": "CA6B0ADDD0C46053D0815AB517E41E63",
+      "name": "Unavailable action",
+      "disabled": true
+    },
+    {
+      "role": "button",
+      "backendNodeId": 309,
+      "loaderId": "CA6B0ADDD0C46053D0815AB517E41E63",
+      "name": "Extraction coverage"
+    }
+  ]
+}

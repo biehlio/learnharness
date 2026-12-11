@@ -1,0 +1,7 @@
+
+> learnharness@0.8.0 plugins:build-authoring
+> node scripts/build-plugin-authoring.mjs
+
+[plugin-types] declarations ready: /private/var/folders/7g/zxgzrjpn70j3_lw4jz1t9mhc0000gn/T/lh-authoring-BXvTBQ/types
+[plugin-api-reference] 22 Markdown pages ready
+[plugin-authoring] complete skill ready: /Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-234ad1a3-be1e-4805-97f0-0c44097d70c9-s0-0/public/plugin-authoring/learnharness-plugins.zip

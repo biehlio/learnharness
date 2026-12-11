@@ -1,0 +1,18 @@
+{
+  "results": [
+    "390x844: one named header control; visible/hidden answer coordination; retained selection, thinking, 70% confidence and last browsing position; Plan/coverage detail+Back in one modal; plugin captured current draft, disabled/unplaced guards; actual forward/backward focus cycling, wrapping, hidden/disabled/inert exclusions, keyboard detail/back, escape/return; bounds/overflow; responsive pending draft",
+    "320x844: one named header control; visible/hidden answer coordination; retained selection, thinking, 70% confidence and last browsing position; Plan/coverage detail+Back in one modal; plugin captured current draft, disabled/unplaced guards; actual forward/backward focus cycling, wrapping, hidden/disabled/inert exclusions, keyboard detail/back, escape/return; bounds/overflow; responsive pending draft",
+    "767x844: one named header control; visible/hidden answer coordination; retained selection, thinking, 70% confidence and last browsing position; Plan/coverage detail+Back in one modal; plugin captured current draft, disabled/unplaced guards; actual forward/backward focus cycling, wrapping, hidden/disabled/inert exclusions, keyboard detail/back, escape/return; bounds/overflow; responsive pending draft",
+    "?no-plan: existing applicability retained",
+    "?graph-off: existing applicability retained",
+    "?practice: existing applicability retained",
+    "768px desktop: original header and standalone plan popup/escape retained",
+    "1024px desktop: original header and standalone plan popup/escape retained",
+    "390px Electron UA: original header and standalone plan popup/escape retained"
+  ],
+  "errors": [],
+  "limits": [
+    "Real Chat/HostDialog with synthetic transports and plugin, file:// not a full-app or physical-device check",
+    "No application server, real environment secrets or saved learner data used"
+  ]
+}
