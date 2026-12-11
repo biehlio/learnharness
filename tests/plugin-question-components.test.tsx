@@ -38,7 +38,7 @@ let cleanup: (() => Promise<void>) | undefined;
 let restore: (() => void) | undefined;
 afterEach(async () => { await cleanup?.(); restore?.(); cleanup = undefined; restore = undefined; });
 
-async function fixture(options: { prepareSubmission?: PreparePluginQuestionSubmission; keyboard?: boolean; thinking?: boolean; check?: boolean; missing?: boolean; available?: boolean; append?: boolean; asyncMount?: boolean; deferPublication?: boolean; ready?: boolean; reconciliation?: "ready" | "syncing" | "failed"; editorFails?: boolean; handleKeyDown?: PluginQuestionEditorHandle["handleKeyDown"]; question?: PluginQuestionRenderer["mountQuestion"] } = {}) {
+async function fixture(options: { phone?: boolean; prepareSubmission?: PreparePluginQuestionSubmission; keyboard?: boolean; thinking?: boolean; check?: boolean; missing?: boolean; available?: boolean; append?: boolean; asyncMount?: boolean; deferPublication?: boolean; ready?: boolean; reconciliation?: "ready" | "syncing" | "failed"; editorFails?: boolean; handleKeyDown?: PluginQuestionEditorHandle["handleKeyDown"]; question?: PluginQuestionRenderer["mountQuestion"] } = {}) {
 	const dom = parseHTML("<html><body><div id='root'></div></body></html>");
 	let active: Element = dom.document.body;
 	Object.defineProperty(dom.document, "activeElement", { get: () => active });
@@ -50,6 +50,7 @@ async function fixture(options: { prepareSubmission?: PreparePluginQuestionSubmi
 		fetch: async (url: string) => { if (url === "/api/stt/token") return Response.json({ token: "fake" }); assert.equal(url, "/api/settings"); return Response.json({ settings: { version: 1, dictation: { engine: "deepgram", language: "en" } } }); },
 	})) { previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key)); Object.defineProperty(globalThis, key, { configurable: true, writable: true, value }); }
 	restore = () => { for (const [key, descriptor] of previous) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; };
+	if (options.phone) window.matchMedia = (() => ({ matches: true, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
 	Socket.all = [];
 	const draft: PluginQuestionDraft = { answer: { status: "empty" }, thinking: "", readingThinking: "" };
 	const state = { snapshot: { ...saved, showThinking: options.thinking ?? false, ...(options.check ? { variant: "teach" as const, input: { ...saved.input, type: "check" as const, nodeId: "node" } } : {}) }, expanded: !options.check, reveal: !!options.check, ready: options.ready ?? true, reconciliation: options.reconciliation ?? "ready" as "ready" | "syncing" | "failed", available: options.available ?? true, mic: false, sent: [] as ChatInput[], dismissed: 0, mounts: 0, disposed: 0, updates: [] as boolean[], speech: [] as string[], fallback: [] as string[] };
@@ -72,7 +73,7 @@ async function fixture(options: { prepareSubmission?: PreparePluginQuestionSubmi
 		return <>
 			{options.check && <ReadingThinkingField inputRef={reading} value={draft.readingThinking} revision={0} onChange={value => { draft.readingThinking = value; }} claim={state.reveal} />}
 			<PluginQuestionDockContent snapshot={state.snapshot} chatId="chat" draft={draft} expanded={state.expanded} reveal={state.reveal} ready={state.ready} reconciliation={state.reconciliation} available={state.available} registration={registration} readingRef={reading} onMicAvailable={setMic}
-				prepareSubmission={options.prepareSubmission} onExpand={() => { state.reveal = false; state.expanded = true; }} send={async input => { state.sent.push(input); return true; }} dismiss={async () => { state.dismissed++; }} />
+				prepareSubmission={options.prepareSubmission} onExpand={() => { state.reveal = false; state.expanded = true; }} onHide={() => { state.expanded = false; }} send={async input => { state.sent.push(input); return true; }} dismiss={async () => { state.dismissed++; }} />
 			<DictationBar dictation={dictation} disabled={!mic} />
 			{options.keyboard && <AppRouterContext.Provider value={{ bfcacheId: "plugin-question-fixture", back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} }}><KeyboardShortcuts /></AppRouterContext.Provider>}
 		</>;
@@ -609,4 +610,27 @@ test("renderer replacement cancels an old capture rather than delivering it to t
 	f.replaceRegistration({ ...f.registration!, renderer: { ...f.registration!.renderer, mountAnswerEditor(_container, props) { props.onChange({ status: "ready", value: "new" }); return { update() {}, focus() {}, dispose() {}, appendTranscript(text) { replacementSpeech.push(text); } }; } } });
 	await f.render();
 	assert.equal(f.dictation.active, false); assert.deepEqual(replacementSpeech, []); assert.deepEqual(f.state.speech, []); assert.deepEqual(f.state.fallback, []);
+});
+
+
+test("phone plugin question hides without replacing its editor, retains position and refuses hidden preparation", async () => {
+ const f = await fixture({ phone: true, thinking: true });
+ const editor = document.querySelector<HTMLTextAreaElement>("#plugin-editor")!;
+ editor.scrollTop = 123;
+ await act(async () => { f.editorProps.onChange({ status: "ready", value: { code: "kept code", tests: [1, 2] } }); });
+ f.draft.thinking = "retained reasoning"; await f.render();
+ const grip = document.querySelector<HTMLButtonElement>('[aria-label="Hide answer card"]');
+ assert.ok(grip, "plugin questions offer the same accessible hide gesture");
+ await act(async () => { grip.dispatchEvent(Object.assign(new window.Event("click", { bubbles: true }), { detail: 0 })); }); await f.render();
+ assert.equal(f.state.updates.at(-1), false);
+ assert.equal(document.querySelector('[data-testid="question-dock-bar"]'), null);
+ await f.commandSubmit(); assert.equal(f.state.sent.length, 0);
+ f.state.expanded = true; await f.render();
+ assert.equal(document.querySelector("#plugin-editor") === editor, true);
+ assert.equal(editor.scrollTop, 123);
+ assert.equal(f.state.mounts, 1);
+ await f.commandSubmit();
+ assert.equal(f.state.sent.length, 1);
+ assert.deepEqual(f.state.sent[0], { type: "plugin-question-answer", questionId: "q1", occurrence: saved.occurrence, answer: { code: "kept code", tests: [1, 2] }, thinking: "retained reasoning" });
+ assert.equal(document.querySelector('[data-confidence-trigger]'), null);
 });

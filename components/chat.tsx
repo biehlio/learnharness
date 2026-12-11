@@ -2557,7 +2557,6 @@ export function DockOverlay({
 	const { isAtBottom, scrollToBottom, scrollRef, stopScroll } = useStickToBottomContext();
 	const phoneViewport = useBrowserPhoneViewport();
 	const mobile = useMobileSession();
-	const mobileBuiltin = phoneViewport && !!pending && !pluginQuestion && !unreadablePlugin;
 	// Render-fresh bottom state (flicker round): the arrival block below reads
 	// it DURING RENDER — the same value the after-paint effect used to read a
 	// frame too late. Assigned per render like the other refs below.
@@ -2573,9 +2572,11 @@ export function DockOverlay({
 	const [revealed, setRevealed] = useState(false);
 	const revealPending = requiresReveal && !revealed;
 
-	const pendingId = pluginQuestion ? pluginQuestionOccurrenceKey(pluginQuestion.occurrence) : unreadablePlugin ? "unreadable-plugin-question" : pending?.key ?? null;
+	const pendingId = pluginQuestion ? pluginQuestionOccurrenceKey(pluginQuestion.occurrence) : unreadablePlugin ? "unreadable-plugin-question" : pending?.key
+		?? (phoneViewport && pluginPractice ? `problem:${pluginPractice.snapshot.problemId}:${pluginQuestionOccurrenceKey(pluginPractice.occurrence)}` : phoneViewport && practice ? `practice:${practice.toolCallId}` : null);
 	const readingInputRef = useRef<HTMLDivElement>(null);
 	const ownsDock = !!pending || !!pluginQuestion || unreadablePlugin || !!practice;
+	const mobileAnswer = phoneViewport && ownsDock && !unreadablePlugin;
 	const initialPendingRef = useRef(pendingId);
 	// Stable reader objects with `changed` from the start (React's development
 	// server renderer seals useRef objects, so assigning `changed` onto refs
@@ -2609,7 +2610,7 @@ export function DockOverlay({
 			// lock was deliberately stopped. Snapshot intent before portal growth.
 			const following = (scrollRef.current && isFollowingReadingPosition(scrollRef.current)) ?? atBottomRef.current;
 			autoRevealArrival.current = following;
-			setExpanded(mobileBuiltin || probeArrivalExpanded(following));
+			setExpanded(mobileAnswer || probeArrivalExpanded(following));
 		}
 	}
 
@@ -2653,7 +2654,7 @@ export function DockOverlay({
 	useIsoLayoutEffect(() => {
 		const overlay = overlayRef.current;
 		const block = blockRef.current;
-		if (!overlay || !block || !mobileBuiltin) return;
+		if (!overlay || !block || !mobileAnswer) return;
 		const viewport = window.visualViewport;
 		const fitAboveKeyboard = () => {
 			const column = overlay.parentElement?.getBoundingClientRect();
@@ -2678,7 +2679,7 @@ export function DockOverlay({
 			overlay.style.removeProperty("bottom");
 			overlay.style.removeProperty("--mobile-answer-available");
 		};
-	}, [mobileBuiltin]);
+	}, [mobileAnswer]);
 
 	const mode = pluginQuestion ? `plugin-question:${pendingId}` : unreadablePlugin ? "unreadable-plugin-question" : pending
 		? `question:${pending.key}`
@@ -2787,13 +2788,13 @@ export function DockOverlay({
 	const reserveRef = useRef(0);
 	const offer = useCallback((blockH: number) => {
 		const next = blockH + (phoneViewport ? 16 : GRADIENT_H);
-		if ((!phoneViewport || mobileBuiltin) && next <= reserveRef.current + 0.5 && pendingRef.current) return;
+		if ((!phoneViewport || mobileAnswer) && next <= reserveRef.current + 0.5 && pendingRef.current) return;
 		// Stamp growth at the source, including child-only field resizes, so
 		// stick-to-bottom's catch-up is not mistaken for the learner leaving.
 		if (shouldStampGeometryMute(next, reserveRef.current, pendingRef.current)) geometryAtRef.current = Date.now();
 		reserveRef.current = next;
 		onReserve(next);
-	}, [onReserve, phoneViewport, mobileBuiltin]);
+	}, [onReserve, phoneViewport, mobileAnswer]);
 
 	// The overlay must not paint over the scroller's scrollbar (owner, scroll
 	// round 2): the scroller reserves symmetric gutters (scrollbar-gutter:
@@ -2818,7 +2819,7 @@ export function DockOverlay({
 		scrollRef, blockRef, viewportRef, bodyRef, shellRef, contentRef,
 		// The two-column row replaces the question scroll area as the
 		// height-variable region: reconnect the observers when it swaps.
-		expanded, enabled: ownsDock && (!phoneViewport || !!pluginQuestion || !!pluginPractice || unreadablePlugin), mode: `${mode}:${questionLayout?.kind ?? "default"}`, onScrollbarInset: setSbInset, onHeight: offerSettled,
+		expanded, enabled: ownsDock && (!phoneViewport || unreadablePlugin), mode: `${mode}:${questionLayout?.kind ?? "default"}`, onScrollbarInset: setSbInset, onHeight: offerSettled,
 		onLayout: retargetOpening,
 	});
 
@@ -2855,11 +2856,11 @@ export function DockOverlay({
 	useEffect(() => {
 		const root = blockRef.current;
 		const el = scrollRef.current;
-		if (!root || !el || mobileBuiltin) return;
+		if (!root || !el || mobileAnswer) return;
 		const onWheel = (e: WheelEvent) => forwardDockWheel(e, root, el);
 		root.addEventListener("wheel", onWheel, { passive: false });
 		return () => root.removeEventListener("wheel", onWheel);
-	}, [scrollRef, mobileBuiltin]);
+	}, [scrollRef, mobileAnswer]);
 
 	// Explicit expand (bar click): the smooth scroll to the bottom takes
 	// hundreds of ms, during which the position is still legitimately inside
@@ -2887,7 +2888,7 @@ export function DockOverlay({
 	useIsoLayoutEffect(() => {
 		if (!revealRequest || !expanded) return;
 		const scroll = scrollRef.current;
-		if (mobileBuiltin) {
+		if (mobileAnswer) {
 			stopScroll();
 			if (scroll) jumpToLatestReadingPosition(scroll);
 		} else if (scroll && mobile?.questionHost) {
@@ -2897,12 +2898,12 @@ export function DockOverlay({
 			viewportRef.current.scrollTop = 0;
 			for (const area of viewportRef.current.querySelectorAll<HTMLElement>("[data-dock-scroll-area]")) area.scrollTop = 0;
 		}
-	}, [revealRequest, expanded, mobile?.questionHost, mobileBuiltin, scrollRef, stopScroll]);
+	}, [revealRequest, expanded, mobile?.questionHost, mobileAnswer, scrollRef, stopScroll]);
 	const expandAndReveal = () => {
 		setRevealed(true); // the teach-check invitation was accepted (W5)
 		setExpanded(true);
 		setRevealRequest(request => request + 1);
-		if (!mobile?.questionHost && !mobileBuiltin) void suppressFoldDuringReveal();
+		if (!mobile?.questionHost && !mobileAnswer) void suppressFoldDuringReveal();
 	};
 	const expandAndRevealRef = useRef(expandAndReveal);
 	expandAndRevealRef.current = expandAndReveal;
@@ -2946,7 +2947,7 @@ export function DockOverlay({
 			const movedUp = el.scrollTop < previousTop;
 			previousTop = el.scrollTop;
 			if (!pendingRef.current) return;
-			if (mobileBuiltin) {
+			if (mobileAnswer) {
 				const distance = Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop);
 				if (distance > 0) leftMobileBottom.current = true;
 				// Reserve growth is not the learner scrolling away from the lesson bottom.
@@ -2984,7 +2985,7 @@ export function DockOverlay({
 		};
 		el.addEventListener("scroll", onScroll, { passive: true });
 		return () => el.removeEventListener("scroll", onScroll);
-	}, [scrollRef, scrollToBottom, phoneViewport, mobileBuiltin]);
+	}, [scrollRef, scrollToBottom, phoneViewport, mobileAnswer]);
 
 	// The settled block height (gradient excluded), offered to the spacer.
 	// Only ever called with NATURAL heights — never the animated mid-morph
@@ -3008,12 +3009,12 @@ export function DockOverlay({
 	useIsoLayoutEffect(() => {
 		if (prevExpandedForFadeRef.current === expanded) return;
 		prevExpandedForFadeRef.current = expanded;
-		if (mobileBuiltin) return;
+		if (mobileAnswer) return;
 		contentRef.current?.animate(
 			[{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
 			{ duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
 		);
-	}, [expanded, mobileBuiltin]);
+	}, [expanded, mobileAnswer]);
 	// The height-morph key (components/dock-state-key.ts): the expanded
 	// term (the fold) belongs to EVERY docked variant — question AND
 	// practice (owner fix, 2026-10-06). Typing growth keeps the key and
@@ -3024,7 +3025,7 @@ export function DockOverlay({
 		// The private controller owns only this shell's height animation. Late
 		// child layout can retarget an opening over its remaining original time;
 		// closing and ordinary typing retain their existing behavior.
-		if (mobileBuiltin) { heightMorphRef.current?.dispose(); measureBlock(); }
+		if (mobileAnswer) { heightMorphRef.current?.dispose(); measureBlock(); }
 		else heightMorphRef.current?.layout(el, stateKey, ownsDock && expanded, measureBlock);
 	});
 	// The width morph (adaptive question layout): AFTER the height morph has
@@ -3034,6 +3035,7 @@ export function DockOverlay({
 		if (el) widthMorphRef.current?.layout(el, adaptedW ?? DOCK_W, measureBlock);
 	});
 
+	const hideMobileAnswer = () => { leftMobileBottom.current = false; setExpanded(false); };
 	const renderFooterControls = (confidenceSlot?: React.ReactNode) => <StatsBar portalHostRef={statsPortalHostRef} turns={turns} contextTokens={contextTokens}
 		cliContextWindow={cliContextWindow} pricing={pricing} confidenceSlot={confidenceSlot}
 		dictationSlot={!phoneViewport && pending && expanded && !revealPending ? undefined : dictationSlot} chatId={chatId} onModelChange={onModelChange} />;
@@ -3042,7 +3044,7 @@ export function DockOverlay({
 		<MobileSessionContext.Provider value={mobile ? { ...mobile, controls: footerControls, questionControls: renderFooterControls } : null}>
 		<div ref={overlayRef} className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
 			{!phoneViewport && <div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />}
-			<div ref={blockRef} hidden={mobileBuiltin && !expanded && !revealPending} inert={mobileBuiltin && !expanded && !revealPending ? true : undefined} className={phoneViewport ? "relative bg-background pb-[max(12px,env(safe-area-inset-bottom))]" : "relative bg-background pb-5"}>
+			<div ref={blockRef} hidden={mobileAnswer && !expanded && !revealPending} inert={mobileAnswer && !expanded && !revealPending ? true : undefined} className={phoneViewport ? "relative bg-background pb-[max(12px,env(safe-area-inset-bottom))]" : "relative bg-background pb-5"}>
 				<div ref={dockRef} data-dock-width={adaptedW ?? undefined} className={DOCK} style={adaptedW ? { maxWidth: adaptedW } : undefined}>
 					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">
 					<div ref={bodyRef}>
@@ -3087,7 +3089,7 @@ export function DockOverlay({
 							className={mode === initialModeRef.current ? "flow-root" : "flow-root dock-variant"}
 						>
 							{pluginQuestion && pluginDraft ? (
-								<PluginQuestionDock viewReader={customViewReader} snapshot={pluginQuestion} chatId={chatId} draft={pluginDraft} expanded={expanded} reveal={revealPending} onExpand={expandAndReveal} ready={pluginReady} available={pluginAvailable} reconciliation={reconciliation} readingRef={readingInputRef} onMicAvailable={onPluginMicAvailable} send={onPluginSend} dismiss={onPluginDismiss} prepareSubmission={onPreparePluginQuestion} />
+								<PluginQuestionDock viewReader={customViewReader} snapshot={pluginQuestion} chatId={chatId} draft={pluginDraft} expanded={expanded} reveal={revealPending} onExpand={expandAndReveal} onHide={hideMobileAnswer} ready={pluginReady} available={pluginAvailable} reconciliation={reconciliation} readingRef={readingInputRef} onMicAvailable={onPluginMicAvailable} send={onPluginSend} dismiss={onPluginDismiss} prepareSubmission={onPreparePluginQuestion} />
 							) : unreadablePlugin ? (
 								<div className="px-4 py-3">
 									{reconciliation === "syncing" && <p role="status" className="text-sm text-muted-foreground">Preparing question…</p>}
@@ -3103,7 +3105,7 @@ export function DockOverlay({
 									reveal={revealPending}
 									phase={phase}
 									onExpand={expandAndReveal}
-									onHide={() => { leftMobileBottom.current = false; setExpanded(false); }}
+									onHide={hideMobileAnswer}
 									onSubmit={onSubmitAnswer}
 									onPrepareSubmission={onPrepareBuiltin}
 									hasPendingInput={onBuiltinPendingInput}
@@ -3119,10 +3121,11 @@ export function DockOverlay({
 									onLayout={setQuestionLayout}
 								/>
 							) : pluginPractice ? (
-								<PluginProblemDock {...pluginPractice} viewReader={customViewReader} expanded={expanded} onExpand={expandAndReveal} />
+								<PluginProblemDock {...pluginPractice} viewReader={customViewReader} expanded={expanded} onExpand={expandAndReveal} onHide={hideMobileAnswer} />
 							) : practice ? (
 								<PracticeDock
 									viewReader={practiceViewReader}
+									onHide={hideMobileAnswer}
 									problemCallId={practice.toolCallId}
 									input={practice.input as { statement: string }}
 									expanded={expanded}
