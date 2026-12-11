@@ -7,29 +7,32 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 /** Presentation only: browsing never changes the form's answer or confidence.
  * Trailing controls stay directly available outside the carousel.
  */
-export function QuestionChoices({ carousel, currentIndex, children, trailing, className, role }: {
+export function QuestionChoices({ carousel, currentIndex, initialPosition, onPositionChange, children, trailing, className, role }: {
 	carousel: boolean;
 	currentIndex: number;
+	initialPosition?: number;
+	onPositionChange?: (position: number) => void;
 	children: ReactNode;
 	trailing?: ReactNode;
 	className: string;
 	role: "group" | "radiogroup";
 }) {
-	return carousel ? <><LoopingQuizChoices currentIndex={currentIndex}>{children}</LoopingQuizChoices><div className={className}>{trailing}</div></>
+	return carousel ? <><LoopingQuizChoices currentIndex={currentIndex} initialPosition={initialPosition} onPositionChange={onPositionChange}>{children}</LoopingQuizChoices><div className={className}>{trailing}</div></>
 		: <div className={className} role={role}>{children}{trailing}</div>;
 }
 
-function LoopingQuizChoices({ currentIndex, children }: { currentIndex: number; children: ReactNode }) {
+function LoopingQuizChoices({ currentIndex, initialPosition = 0, onPositionChange, children }: { currentIndex: number; initialPosition?: number; onPositionChange?: (position: number) => void; children: ReactNode }) {
 	const choices = Children.toArray(children);
-	const [viewport, api] = useEmblaCarousel({ loop: true });
-	const [position, setPosition] = useState(0);
+	const startIndex = Math.min(initialPosition, Math.max(0, choices.length - 1));
+	const [viewport, api] = useEmblaCarousel({ loop: true, startIndex });
+	const [position, setPosition] = useState(startIndex);
 	useEffect(() => {
 		if (!api) return;
-		const update = () => setPosition(api.selectedScrollSnap());
+		const update = () => { const index = api.selectedScrollSnap(); setPosition(index); onPositionChange?.(index); };
 		update();
 		api.on("select", update).on("reInit", update);
 		return () => { api.off("select", update).off("reInit", update); };
-	}, [api]);
+	}, [api, onPositionChange]);
 	useEffect(() => { if (currentIndex >= 0) api?.scrollTo(currentIndex); }, [api, currentIndex]);
 	return <div>
 		<div ref={viewport} className="overflow-hidden" role="radiogroup" aria-label="Answer choices" onFocusCapture={event => {

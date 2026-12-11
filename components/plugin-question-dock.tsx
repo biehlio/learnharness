@@ -14,6 +14,7 @@ import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { useEnterSubmits } from "./enter-submits";
 import { ownPluginQuestionKeys, composingQuestionKey, pluginQuestionKeySuppressed } from "./plugin-question-keys";
 import { createQuestionEditorLease, type QuestionEditorLease } from "./plugin-question-editor";
+import { markDraftEdited, trackDraftEditorEdits } from "./session-draft-storage";
 import { PluginQuestionPresentation, questionMountContext } from "./plugin-question-slots";
 import type { PreparePluginQuestionSubmission } from "./plugin-submission-adapters";
 import { Button } from "./ui/button";
@@ -72,9 +73,10 @@ export function PluginQuestionDockContent({ viewReader, snapshot, chatId, draft,
 		if (!mountRegistration || !editor.current) return;
 		const container = editor.current.ownerDocument.createElement("div");
 		editor.current.append(container);
+		const recordEditorEdit = trackDraftEditorEdits(container, draft);
 		const generation = createQuestionEditorLease({
 			props: { ...questionMountContext(snapshot, chatId, new AbortController().signal), answer: draft.answer, active: expanded && canonicalReady && ready && !reveal, onChange() {} },
-			publish: answer => { const now = current.current; if (now.registration === registration && keyOf(now.snapshot) === key && now.available) draft.answer = answer; }, changed: render, failed: () => setFailed(true),
+			publish: answer => { const now = current.current; if (now.draft === draft && now.registration === registration && keyOf(now.snapshot) === key && now.available) { recordEditorEdit(); draft.answer = answer; } }, changed: render, failed: () => setFailed(true),
 		});
 		lease.current = generation;
 		leaseRegistration.current = registration;
@@ -82,7 +84,7 @@ export function PluginQuestionDockContent({ viewReader, snapshot, chatId, draft,
 		try { Promise.resolve(mountRegistration.renderer.mountAnswerEditor(container, generation.props)).then(handle => generation.adopt(handle), () => generation.fail()); }
 		catch { generation.fail(); }
 		return () => { if (lease.current === generation) lease.current = null; generation.dispose(); container.remove(); };
-	}, [key, chatId, mountRegistration]);
+	}, [key, chatId, mountRegistration, draft]);
 	useLayoutEffect(() => {
 		if (lease.current && (leaseRegistration.current !== registration || leaseKey.current !== key || !mountRegistration)) { lease.current.dispose(); lease.current = null; }
 		lease.current?.update(draft.answer, expanded && canonicalReady && ready && !reveal && !failed);
@@ -142,7 +144,7 @@ export function PluginQuestionDockContent({ viewReader, snapshot, chatId, draft,
 		// Host thinking is a draft channel, not plugin execution authority:
 		// an already-captured final must survive reconciliation or compaction.
 		if (snapshot.showThinking) { draft.thinking = joinDictation(draft.thinking, text); render(); }
-		else if (!failed && speechLease === lease.current && now.registration && leaseRegistration.current === now.registration && now.available) await speechLease?.append(text);
+		else if (!failed && speechLease === lease.current && now.registration && leaseRegistration.current === now.registration && now.available) { markDraftEdited(draft); await speechLease?.append(text); }
 	}, [key, snapshot.showThinking, speechLease, reveal, failed, draft]);
 	usePluginQuestionDictationTarget(append, !reveal);
 	const micAvailable = reveal || snapshot.showThinking || (!!registration && leaseRegistration.current === registration && !!lease.current?.speech && available && !failed);

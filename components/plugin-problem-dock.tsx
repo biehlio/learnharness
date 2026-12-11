@@ -7,6 +7,7 @@ import { PracticeDock } from "./practice-dock";
 import type { PluginProblemDraft } from "./session-core";
 import type { ProblemRendererRegistration } from "./plugin-manager";
 import { createProblemEditorLease, type ProblemEditorLease } from "./plugin-question-editor";
+import { trackDraftEditorEdits } from "./session-draft-storage";
 import { ownPluginQuestionKeys } from "./plugin-question-keys";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
@@ -56,17 +57,18 @@ export function PluginProblemDockContent(props: PluginProblemDockProps & { regis
     setFailed(false);
     if (!mountRegistration || !editor.current) return;
     const container = editor.current.ownerDocument.createElement("div"); editor.current.append(container);
+    const recordEditorEdit = trackDraftEditorEdits(container, draft);
     const generation = createProblemEditorLease({
       props: { ...problemMountContext(snapshot, chatId, new AbortController().signal), submission: draft.submission,
         active: expanded && ready && reconciliation === "ready", onChange() {} },
-      publish(value) { const now = current.current; if (now.key === key && now.registration === mountRegistration && now.available) draft.submission = value; },
+      publish(value) { const now = current.current; if (now.draft === draft && now.key === key && now.registration === mountRegistration && now.available) { recordEditorEdit(); draft.submission = value; } },
       changed: render, failed: () => setFailed(true),
     });
     lease.current = generation; owner.current = mountRegistration; ownerKey.current = key;
     try { Promise.resolve(mountRegistration.renderer.mountSubmissionEditor(container, generation.props)).then(handle => generation.adopt(handle), () => generation.fail()); }
     catch { generation.fail(); }
     return () => { if (lease.current === generation) lease.current = null; generation.dispose(); container.remove(); };
-  }, [key, chatId, mountRegistration]);
+  }, [key, chatId, mountRegistration, draft]);
   useLayoutEffect(() => {
     if (lease.current && (owner.current !== registration || ownerKey.current !== key || !mountRegistration)) { lease.current.dispose(); lease.current = null; }
     lease.current?.update(draft.submission, expanded && ready && reconciliation === "ready" && available && !failed);
