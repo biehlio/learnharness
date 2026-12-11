@@ -8,7 +8,7 @@ import { finishDictation, joinDictation, useDictationTarget } from "@/components
 import { useEnterSubmits } from "@/components/enter-submits";
 import { QuestionChoices } from "./question-choices";
 import { useBrowserPhoneViewport } from "./mobile-viewport";
-import { MobileQuestionBody, useMobileSession } from "./mobile-session";
+import { useMobileSession } from "./mobile-session";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { PathInput, pathInputClassName } from "@/components/path-input";
@@ -153,10 +153,9 @@ export function questionCardStandIn(doc: Document, c: QuestionCardContent): { qu
  * "Other…" option is an editable option ROW — circle + inline input,
  * styled like its siblings — so picking Other never displaces thinking.
  *
- * Collapse behavior (scroll-up → slim bar) is owned by the DockOverlay in the
- * chat view, which also owns the persistent shell and its height morph. This
- * component is content only. The expanded form stays MOUNTED while collapsed
- * (hidden, not unmounted) so a half-made selection survives scrolling.
+ * Collapse behavior is owned by DockOverlay: desktop retains its slim bar,
+ * while the phone card disappears completely after dismissal. The expanded
+ * form stays MOUNTED while hidden so selection, thinking and browsing survive.
  */
 
 export interface QuestionDockProps {
@@ -175,6 +174,8 @@ export interface QuestionDockProps {
 	 */
 	reveal?: boolean;
 	onExpand: () => void;
+	/** Phone card dismissal; the overlay retains the mounted draft. */
+	onHide?: () => void;
 	onSubmit: (output: QuestionAnswerData) => void;
 	onPrepareSubmission?: PrepareBuiltinSubmission;
 	hasPendingInput?: (question: QuestionData) => boolean;
@@ -220,6 +221,7 @@ export function QuestionDock({
 	expanded,
 	reveal = false,
 	onExpand,
+	onHide,
 	onSubmit,
 	onPrepareSubmission,
 	hasPendingInput,
@@ -239,6 +241,7 @@ export function QuestionDock({
 	// teach twins for every dock concern — parse dispatch, labels, kinds:
 	// the probe quiz ("probe") is quiz-shaped, the probe free-recall
 	// ("recall") is explain-shaped. Old records keep the teach names.
+	const phoneViewport = useBrowserPhoneViewport();
 	const canonical =
 		toolName === "probe" ? "quiz" : toolName === "recall" ? "explain" : toolName;
 	// The chip's display name carries the tool's OWN name (owner
@@ -258,7 +261,7 @@ export function QuestionDock({
 	}
 	return (
 		<>
-			{!expanded && (
+			{!expanded && (!phoneViewport || reveal) && (
 				<QuestionDockBar
 					toolName={canonical}
 					question={parsed.question}
@@ -273,7 +276,7 @@ export function QuestionDock({
 					}
 				/>
 			)}
-			<div className={expanded ? "dock-variant" : "invisible h-0 overflow-hidden"}>
+			<div hidden={phoneViewport && !expanded} inert={phoneViewport && !expanded ? true : undefined} className={expanded ? "dock-variant" : "invisible h-0 overflow-hidden"}>
 				<QuestionDockForm
 					viewReader={viewReader}
 					toolName={toolName}
@@ -281,6 +284,7 @@ export function QuestionDock({
 					input={parsed}
 					phase={phase}
 					active={expanded}
+					onHide={onHide}
 					onSubmit={onSubmit}
 					onPrepareSubmission={onPrepareSubmission}
 					hasPendingInput={hasPendingInput}
@@ -377,6 +381,7 @@ function QuestionDockForm({
 	input,
 	phase = "probe",
 	active,
+	onHide,
 	onSubmit,
 	onPrepareSubmission,
 	hasPendingInput,
@@ -396,6 +401,7 @@ function QuestionDockForm({
 	const mobile = useMobileSession();
 	const controller = useOptionalInteractionLayers();
 	const rootRef = useRef<HTMLDivElement>(null);
+	const gripStart = useRef<number | null>(null);
 	const questionPartRef = useRef<HTMLDivElement>(null);
 	const optionsRef = useRef<HTMLDivElement>(null);
 	const confidenceRef = useRef<HTMLDivElement>(null);
@@ -479,7 +485,7 @@ function QuestionDockForm({
 	const confidencePopupRef = useRef<HTMLDivElement>(null);
 	// An answer edit or viewport change closes adjustment, while
 	// preserving the chosen confidence. A new question remounts this form.
-	useEffect(() => { setConfidenceOpen(false); }, [sel, mobileConfidence]);
+	useEffect(() => { setConfidenceOpen(false); }, [sel, mobileConfidence, active]);
 	const closeConfidence = useCallback(() => setConfidenceOpen(false), []);
 	const selectMode: SelectMode = qd.mode === "multi-select" ? "multi-select" : "single-select";
 
@@ -520,6 +526,7 @@ function QuestionDockForm({
 
 	const canSubmit = nativeCanSubmit || hasPendingInput?.(qd) === true;
 	const currentQuestion = useRef(qd); currentQuestion.current = qd;
+	const activeRef = useRef(active); activeRef.current = active;
 	const mounted = useRef(true);
 	useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 	const formValues = useRef({ sel, other, confIdx }); formValues.current = { sel, other, confIdx };
@@ -538,9 +545,9 @@ function QuestionDockForm({
 	const viewPresentationKey = JSON.stringify({ ...toClientQuestion(qd), questionType: qd.questionType });
 	useLayoutEffect(() => { viewReader?.changed?.(); }, [viewReader, sel, other, text, thinking, confIdx, viewPresentationKey]);
 	const submit = () => {
-		if (!canSubmit || compactionRunning || preparing) return;
+		if (!activeRef.current || !canSubmit || compactionRunning || preparing) return;
 		if (onPrepareSubmission) {
-			onPrepareSubmission({ question: qd, isCurrent: () => mounted.current && currentQuestion.current === qd && (isInteractionScopeEligible(rootRef.current, controller) || isInteractionScopeEligible(confidencePopupRef.current, controller)), capture: captureRequest });
+			onPrepareSubmission({ question: qd, isCurrent: () => activeRef.current === true && mounted.current && currentQuestion.current === qd && (isInteractionScopeEligible(rootRef.current, controller) || isInteractionScopeEligible(confidencePopupRef.current, controller)), capture: captureRequest });
 			return;
 		}
 		/* FINISH DICTATION FIRST (owner, 2026-10-01): Enter may arrive while
@@ -575,7 +582,7 @@ function QuestionDockForm({
 		return req;
 	};
 	const doSubmit = () => {
-		if (!canSubmit) return;
+		if (!activeRef.current || !canSubmit || !isInteractionScopeEligible(rootRef.current, controller)) return;
 		onSubmit(buildAnswer(qd, captureRequest(), toolName));
 	};
 
@@ -663,6 +670,7 @@ function QuestionDockForm({
 			const modded = e.altKey || e.metaKey || e.ctrlKey;
 			// Confidence buttons keep native Space/Enter activation, even when
 			// an answer row was previously walked with the keyboard.
+			if (t?.closest('[aria-label="Hide answer card"]')) return;
 			if (t?.closest('[aria-label="Answer confidence"]') && (e.key === " " || e.key === "Enter")) return;
 			// Plain Tab toggles focus: rows → thinking. Confidence also keeps
 			// the global ←/→ shortcut, while its buttons activate natively.
@@ -831,9 +839,114 @@ function QuestionDockForm({
 			)}
 		</div>
 	);
+	const trailingChoice = (
+		<>
+			{kind === "quiz" && (
+				<button
+					type="button"
+					onClick={() =>
+						setSel((prev) => ({ ...prev, selected: new Set(), otherSelected: false, dontKnow: !prev.dontKnow }))
+					}
+					data-kbdrow={optionCount}
+					aria-pressed={sel.dontKnow}
+					className={cn(
+						// Option-row layout + radio circle (owner); the dashed
+						// outline stays — this is the deliberate non-answer.
+						QC_OPTION_ROW, "border-dashed",
+						sel.dontKnow ? "border-primary text-foreground" : "text-muted-foreground",
+						kbdIdx === optionCount && !sel.dontKnow && "ring-1 ring-border bg-accent/40",
+					)}
+				>
+					<span
+						className={cn(
+							QC_OPTION_MARK, "rounded-full",
+							sel.dontKnow
+								? "border-primary bg-primary text-primary-foreground"
+								: "border-muted-foreground/40",
+						)}
+					>
+						{sel.dontKnow && <span className="size-1.5 rounded-full bg-current" />}
+					</span>
+					<span>I don't know</span>
+				</button>
+			)}
+			{kind === "ask" && (
+				<div
+					role={qd.mode === "multi-select" ? "checkbox" : "radio"}
+					aria-checked={sel.otherSelected}
+					data-testid="other-option"
+					data-kbdrow={optionCount}
+					onClick={selectOther}
+					className={cn(
+						QC_OPTION_ROW,
+						sel.otherSelected ? "border-primary bg-accent" : "border-dashed hover:bg-accent/50",
+						kbdIdx === optionCount && !sel.otherSelected && "ring-1 ring-border bg-accent/40",
+					)}
+				>
+					<span
+						className={cn(
+							QC_OPTION_MARK,
+							qd.mode === "multi-select" ? "rounded-sm" : "rounded-full",
+							sel.otherSelected
+								? "border-primary bg-primary text-primary-foreground"
+								: "border-muted-foreground/40",
+						)}
+					>
+						{sel.otherSelected && (
+							<span className={cn(qd.mode === "multi-select" ? "text-base leading-none" : "size-1.5 rounded-full bg-current")}>
+								{qd.mode === "multi-select" ? "✓" : ""}
+							</span>
+						)}
+					</span>
+					<PathInput
+						ref={otherInputRef}
+						singleLine
+						value={other}
+						onValueChange={(value) => {
+							setOther(value);
+							// Typing selects the row — displacing in
+							// single-select, alongside the siblings in multi.
+							setSel((prev) => (prev.otherSelected ? prev : toggleOther(selectMode, prev)));
+						}}
+						onKeyDown={(e) => {
+							if (!isInteractionScopeEligible(e.currentTarget, controller)) return;
+							// Esc escapes the typing (owner refinement round,
+							// 2026-09-24): focus leaves the input, the row STAYS
+							// selected — deselection is the next Space's job, acting
+							// on the row — and the arrow walk resumes from this
+							// row (kbdIdx pins it). stopPropagation keeps the
+							// window chain from reading this Esc as abort-turn.
+							if (e.key === "Escape") {
+								controller?.claimEscape(e);
+								e.preventDefault();
+								e.stopPropagation();
+								e.currentTarget.blur();
+								setKbdIdx(optionCount);
+							}
+								// Enter submits directly (owner, keyboard round 2026-10-06):
+								// the custom answer is a single-line input — no newline
+								// to protect, and typing has already selected the row, so
+								// the payload is ready. Every Enter (shift or not — nothing
+								// else could ever happen in a one-line field) rides the
+								// same submit seam as the button, dictation finish-first
+								// included.
+								if (e.key === "Enter") {
+									e.preventDefault();
+									submit();
+								}
+						}}
+						placeholder={OTHER_PLACEHOLDER}
+						className={QC_OTHER_INPUT}
+						onClick={(e) => e.stopPropagation()}
+					/>
+				</div>
+			)}
+		</>
+	);
+
 	const optionList = qd.mode === "text" ? null : (
 		<div ref={optionsRef} data-question-options="">
-			<QuestionChoices carousel={phoneViewport && kind === "quiz" && qd.mode === "single-select"} currentIndex={kbdIdx ?? -1} className={QC_OPTION_LIST} role={qd.mode === "multi-select" ? "group" : "radiogroup"}>
+			<QuestionChoices carousel={phoneViewport && qd.mode === "single-select"} trailing={trailingChoice} currentIndex={kbdIdx ?? -1} className={QC_OPTION_LIST} role={qd.mode === "multi-select" ? "group" : "radiogroup"}>
 				{qd.options.map((opt, i) => {
 					const isSel = sel.selected.has(i);
 					const letter = displayedOptionLetter(qd.optionOrder, i + 1);
@@ -887,113 +1000,30 @@ function QuestionDockForm({
 					);
 				})}
 
-				{kind === "quiz" && (
-					<button
-						type="button"
-						onClick={() =>
-							setSel((prev) => ({ ...prev, selected: new Set(), otherSelected: false, dontKnow: !prev.dontKnow }))
-						}
-						data-kbdrow={optionCount}
-						aria-pressed={sel.dontKnow}
-						className={cn(
-							// Option-row layout + radio circle (owner); the dashed
-							// outline stays — this is the deliberate non-answer.
-							QC_OPTION_ROW, "border-dashed",
-							sel.dontKnow ? "border-primary text-foreground" : "text-muted-foreground",
-							kbdIdx === optionCount && !sel.dontKnow && "ring-1 ring-border bg-accent/40",
-						)}
-					>
-						<span
-							className={cn(
-								QC_OPTION_MARK, "rounded-full",
-								sel.dontKnow
-									? "border-primary bg-primary text-primary-foreground"
-									: "border-muted-foreground/40",
-							)}
-						>
-							{sel.dontKnow && <span className="size-1.5 rounded-full bg-current" />}
-						</span>
-						<span>I don't know</span>
-					</button>
-				)}
-
-				{kind === "ask" && (
-					<div
-						role={qd.mode === "multi-select" ? "checkbox" : "radio"}
-						aria-checked={sel.otherSelected}
-						data-testid="other-option"
-						data-kbdrow={optionCount}
-						onClick={selectOther}
-						className={cn(
-							QC_OPTION_ROW,
-							sel.otherSelected ? "border-primary bg-accent" : "border-dashed hover:bg-accent/50",
-							kbdIdx === optionCount && !sel.otherSelected && "ring-1 ring-border bg-accent/40",
-						)}
-					>
-						<span
-							className={cn(
-								QC_OPTION_MARK,
-								qd.mode === "multi-select" ? "rounded-sm" : "rounded-full",
-								sel.otherSelected
-									? "border-primary bg-primary text-primary-foreground"
-									: "border-muted-foreground/40",
-							)}
-						>
-							{sel.otherSelected && (
-								<span className={cn(qd.mode === "multi-select" ? "text-base leading-none" : "size-1.5 rounded-full bg-current")}>
-									{qd.mode === "multi-select" ? "✓" : ""}
-								</span>
-							)}
-						</span>
-						<PathInput
-							ref={otherInputRef}
-							singleLine
-							value={other}
-							onValueChange={(value) => {
-								setOther(value);
-								// Typing selects the row — displacing in
-								// single-select, alongside the siblings in multi.
-								setSel((prev) => (prev.otherSelected ? prev : toggleOther(selectMode, prev)));
-							}}
-							onKeyDown={(e) => {
-								if (!isInteractionScopeEligible(e.currentTarget, controller)) return;
-								// Esc escapes the typing (owner refinement round,
-								// 2026-09-24): focus leaves the input, the row STAYS
-								// selected — deselection is the next Space's job, acting
-								// on the row — and the arrow walk resumes from this
-								// row (kbdIdx pins it). stopPropagation keeps the
-								// window chain from reading this Esc as abort-turn.
-								if (e.key === "Escape") {
-									controller?.claimEscape(e);
-									e.preventDefault();
-									e.stopPropagation();
-									e.currentTarget.blur();
-									setKbdIdx(optionCount);
-								}
-									// Enter submits directly (owner, keyboard round 2026-10-06):
-									// the custom answer is a single-line input — no newline
-									// to protect, and typing has already selected the row, so
-									// the payload is ready. Every Enter (shift or not — nothing
-									// else could ever happen in a one-line field) rides the
-									// same submit seam as the button, dictation finish-first
-									// included.
-									if (e.key === "Enter") {
-										e.preventDefault();
-										submit();
-									}
-							}}
-							placeholder={OTHER_PLACEHOLDER}
-							className={QC_OTHER_INPUT}
-							onClick={(e) => e.stopPropagation()}
-						/>
-					</div>
-				)}
 			</QuestionChoices>
+			{phoneViewport && (sel.dontKnow || sel.selected.size > 0 || sel.otherSelected) && (
+				<div aria-label="Selected answer" className="py-2 text-sm">
+					Selected: {sel.dontKnow ? "I don't know" : <>
+						{[...sel.selected].map(index => <ToolContentResponse key={index}>{qd.options[index]!.label}</ToolContentResponse>)}
+						{sel.otherSelected && other}
+					</>}
+				</div>
+			)}
 		</div>
 	);
 
 	return (
-		<div ref={rootRef} data-testid="question-dock" data-question-layout={columns ? "columns" : "stacked"} className="relative">
+		<div ref={rootRef} data-testid="question-dock" data-question-layout={columns ? "columns" : "stacked"} className={phoneViewport ? "relative flex min-h-0 flex-col" : "relative"}
+			style={phoneViewport ? { maxHeight: "min(calc(70dvh - 2px), var(--mobile-answer-available, 70dvh))" } : undefined}>
+			{phoneViewport && onHide && <button type="button" aria-label="Hide answer card"
+				className="flex h-8 w-full shrink-0 touch-none items-center justify-center rounded-t-2xl focus-visible:ring-2 focus-visible:ring-ring"
+				onClick={event => { if (event.detail === 0) onHide(); }}
+				onPointerDown={event => { gripStart.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }}
+				onPointerUp={event => { const start = gripStart.current; gripStart.current = null; if (start !== null && event.clientY - start >= 72) onHide(); }}
+				onPointerCancel={() => { gripStart.current = null; }}>
+				<span aria-hidden className="h-1 w-10 rounded-full bg-muted-foreground/40" />
+			</button>}
+
 			{/* ONE subtree for both arrangements (identity is what keeps focus,
 			    the Other caret, scroll positions and an active drag across a
 			    layout switch): only classes and attributes change.
@@ -1007,13 +1037,12 @@ function QuestionDockForm({
 			    divider: a shorter answer column centers its content vertically.
 			    The question track is the flexible one, so while the dock's width
 			    morphs the answer column is never clipped. */}
-			<MobileQuestionBody active={active}>
 			<div
 				data-dock-height-region={!mobile && columns ? "" : undefined}
-				data-dock-scroll-area={mobile || columns ? undefined : ""}
+				data-dock-scroll-area={columns ? undefined : ""}
 				data-session-find-root=""
 				data-testid={columns ? "question-columns" : undefined}
-				className={mobile ? cn(STACKED_AREA_PAD, "rounded-2xl border bg-card") : columns ? "grid" : cn("max-h-[var(--dock-max-h,55dvh)] overflow-y-auto", STACKED_AREA_PAD)}
+				className={phoneViewport ? cn(STACKED_AREA_PAD, "min-h-0 overflow-y-auto overscroll-contain") : columns ? "grid" : cn("max-h-[var(--dock-max-h,55dvh)] overflow-y-auto", STACKED_AREA_PAD)}
 				style={columns ? { gridTemplateColumns: `minmax(0, 1fr) ${columns.answer}px` } : undefined}
 			>
 				<div
@@ -1032,14 +1061,13 @@ function QuestionDockForm({
 				</div>
 			</div>
 
-			</MobileQuestionBody>
 			{/* The learner's half of the dock — a composer TWIN: a labeled, bordered
 			    field with Submit docked inside, exactly like the chat composer's
 			    send. Select modes get "Your thinking" (Enter makes a newline — it
 			    is for dumping, soon dictated; the button submits); text mode
 			    keeps "Your answer" with Enter-to-submit. */}
 			<form
-				className="border-t border-border/60 p-1.5"
+				className="shrink-0 border-t border-border/60 p-1.5"
 				onSubmit={(e) => {
 					e.preventDefault();
 					submit();
@@ -1054,6 +1082,7 @@ function QuestionDockForm({
 					</div>
 					{qd.mode === "text" ? (
 						<PathInput
+							aria-label="Your answer"
 							value={text}
 							onValueChange={(value) => {
 								answerTextRef.current = value;
@@ -1084,6 +1113,7 @@ function QuestionDockForm({
 					) : (
 						<PathInput
 							ref={thinkingRef}
+							aria-label="Your thinking"
 							value={thinking}
 							onValueChange={(value) => {
 								thinkingTextRef.current = value;

@@ -1,0 +1,12 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "typeRoots": ["../../../node_modules/@types"]
+  },
+  "include": [
+    "../../../tests/confidence-submit.test.tsx",
+    "../../../tests/fixtures/mobile-learn-card.tsx"
+  ],
+  "exclude": []
+}

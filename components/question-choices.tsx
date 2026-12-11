@@ -5,17 +5,18 @@ import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 /** Presentation only: browsing never changes the form's answer or confidence.
- * All choices (including IDK) keep their real buttons and keyboard semantics.
+ * Trailing controls stay directly available outside the carousel.
  */
-export function QuestionChoices({ carousel, currentIndex, children, className, role }: {
+export function QuestionChoices({ carousel, currentIndex, children, trailing, className, role }: {
 	carousel: boolean;
 	currentIndex: number;
 	children: ReactNode;
+	trailing?: ReactNode;
 	className: string;
 	role: "group" | "radiogroup";
 }) {
-	return carousel ? <LoopingQuizChoices currentIndex={currentIndex}>{children}</LoopingQuizChoices>
-		: <div className={className} role={role}>{children}</div>;
+	return carousel ? <><LoopingQuizChoices currentIndex={currentIndex}>{children}</LoopingQuizChoices><div className={className}>{trailing}</div></>
+		: <div className={className} role={role}>{children}{trailing}</div>;
 }
 
 function LoopingQuizChoices({ currentIndex, children }: { currentIndex: number; children: ReactNode }) {

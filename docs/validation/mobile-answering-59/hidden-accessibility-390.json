@@ -1,0 +1,567 @@
+{
+  "role": "RootWebArea",
+  "backendNodeId": 20,
+  "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+  "name": "",
+  "url": "file:///tmp/issue-59/browser-final/browser.html?long",
+  "children": [
+    {
+      "role": "log",
+      "backendNodeId": 30,
+      "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+      "name": "",
+      "atomic": false,
+      "live": "polite",
+      "relevant": "additions text",
+      "children": [
+        {
+          "role": "heading",
+          "backendNodeId": 31,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Synthetic Learn lesson",
+          "level": 1
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 34,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 35,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "1"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 36,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 38,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 39,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "2"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 40,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 42,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 43,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "3"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 44,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 46,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 47,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "4"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 48,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 50,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 51,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "5"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 52,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 54,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 55,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "6"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 56,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 58,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 59,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "7"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 60,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 62,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 63,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "8"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 64,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 66,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 67,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "9"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 68,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 70,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 71,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "10"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 72,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 74,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 75,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "11"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 76,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 78,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 79,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "12"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 80,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 82,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 83,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "13"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 84,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 86,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 87,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "14"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 88,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 90,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 91,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "15"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 92,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 94,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 95,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "16"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 96,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 98,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 99,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "17"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 100,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 102,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 103,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "18"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 104,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 106,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 107,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "19"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 108,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 110,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 111,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "20"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 112,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 114,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 115,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "21"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 116,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 118,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 119,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "22"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 120,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 122,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 123,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "23"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 124,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 126,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 127,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "24"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 128,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 130,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 131,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "25"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 132,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 134,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 135,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "26"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 136,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 138,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 139,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "27"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 140,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 142,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 143,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "28"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 144,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 146,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 147,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "29"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 148,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 150,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "Lesson passage "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 151,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": "30"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 152,
+          "loaderId": "16A9FB56E4B8BCFB36BA65257D473FEF",
+          "name": ". Earlier teaching stays readable while you consider the next question."
+        }
+      ]
+    }
+  ]
+}

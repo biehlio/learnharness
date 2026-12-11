@@ -1,0 +1,117 @@
+===== Focused question/canonical/order seams =====
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (1.498083ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.194ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (71.565375ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (15.115208ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (15.433792ms)
+✔ Escape and outside pointer close the popup but preserve confidence (23.367959ms)
+✔ answer changes close adjustment while retaining confidence (18.144625ms)
+✔ I don't know bypasses confidence and omits it from the answer (7.375625ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (19.035416ms)
+✔ empty answers and compaction cannot submit mobile answers (17.2415ms)
+✔ mobile ask questions retain one-step submission without confidence (10.765583ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (33.066208ms)
+✔ desktop retains confidence buttons and one-step submission (7.511667ms)
+✔ electron retains confidence buttons and one-step submission (8.863375ms)
+✔ mobile confidence tap applies immediately and release closes without submission (25.02825ms)
+✔ mobile confidence drag applies immediately and release closes without submission (23.004209ms)
+✔ mobile confidence can be adjusted before selecting an answer (13.697417ms)
+✔ a new graded question resets confidence to 50 while a recovered failed draft keeps its value (18.1935ms)
+✔ mobile keeps unknown directly available and a full Selected summary separate from browsing (8.91625ms)
+✔ mobile full question stays together and hidden work is retained but cannot submit (16.636292ms)
+✔ a later assistant question supersedes an unanswered question in the same projected group (4.305583ms)
+✔ the newest assistant's parallel questions retain call order and never revive older questions (1.019708ms)
+✔ the authoritative question still waits for projected input validation (0.223042ms)
+✔ reused ids select the newest native question's input, not an older available part (1.14025ms)
+✔ an older available duplicate never bypasses the authoritative part's input-streaming state (0.209375ms)
+✔ an older available duplicate never bypasses the authoritative part's output-error state (0.170208ms)
+✔ an older available duplicate never bypasses the authoritative part's output-available state (0.229792ms)
+✔ a missing authoritative part cannot fall back to another occurrence (0.204ms)
+✔ older questions never revive across display groups or after a text-only newest assistant (0.305166ms)
+✔ unique question keys survive live-to-persisted message stamps without resetting drafts (0.559375ms)
+✔ only temporary successful question placeholders are excluded from client pending authority (0.661584ms)
+✔ native occurrence checks preserve every question tool and its own live validation gate (1.350334ms)
+✔ question form resets on a newer question (unique call id) (65.284625ms)
+✔ question form resets on a newer question (reused call id) (16.4725ms)
+✔ live question validation → turn_end placeholder → canonical sync keeps the same form and typed reasoning (41.146625ms)
+✔ saving a unique live question preserves its mounted form and selection (16.109417ms)
+✔ priority descending, default zero, plugin ID then interceptor ID; serial replacement composition (2.655417ms)
+✔ registration validation, owner binding, readiness refresh and predicate failures (0.68975ms)
+✔ an attempt captures registrations once; new hooks join only the next attempt and unregister aborts ownership (0.353917ms)
+✔ adaptation off: today's stacked card, nothing measured, no layout reported (53.666125ms)
+✔ confidence uses colored bounded steps inside thinking beside dictation, with no slider (33.116625ms)
+✔ adaptation on: question left, options right, thinking and confidence below; typing never re-measures (34.672208ms)
+✔ a remounted question reuses its solved layout without measuring (13.963375ms)
+✔ content readiness: a rendering diagram, its pending size cap, a loading image or font (1.134125ms)
+✔ a content change after solving (a font finished loading) re-measures; the fresh result is what a remount reuses (40.464875ms)
+✔ crossing the threshold keeps the same nodes both ways: focus, caret, scroll and drags survive (14.493ms)
+✔ an Other draft is never measured: typing, shrinking and growing decide from the empty field (12.512666ms)
+✔ a deferred re-measure still obeys the current budget (15.005417ms)
+✔ fonts that finish loading with nothing new — or fail — still complete a deferred first solve (24.644333ms)
+✔ geometry follows the root font size; text-metric styles are part of the layout key (0.209ms)
+✔ the trigger measures the stacked card's own box model; columns use theirs (0.204667ms)
+ℹ tests 51
+ℹ suites 0
+ℹ pass 51
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9087.425417
+
+===== Submission component/contracts =====
+✔ submitted images use explicit bytes, prose-sized previews, and no extra toolbar (69.733208ms)
+✔ image-only practice thinking, question thinking, reading and answer containers remain visible at full pixel opacity (48.343875ms)
+✔ pending image input makes an empty between-problems composer send rather than Next (5.748375ms)
+✔ builtin pending input enables an initially empty selection and crosses preparation as raw rendered/shuffled input (334.38825ms)
+▶ submission immutable boundary
+  ✔ detaches and recursively freezes hook data without mutating plugin objects (1.092209ms)
+  ✔ rejects unknown identity/grading fields, wrong types, accessors and nonfinite JSON (0.330042ms)
+  ✔ rejects nonempty inapplicable channels but permits explicit empty DTO channels (0.302375ms)
+  ✔ preserves exact plugin JSON/string answers and deep-freezes nested JSON (0.249333ms)
+  ✔ preserves opaque target identity and snapshots host history including undefined fields (0.118125ms)
+✔ submission immutable boundary (2.756625ms)
+▶ browser native image structure (not byte processing)
+  ✔ accepts only supported MIME/native canonical base64 blocks, preserving bytes (0.157875ms)
+  ✔ omits empty image channels, rejects unknown channels, and never interprets paths (0.182459ms)
+✔ browser native image structure (not byte processing) (0.402667ms)
+▶ raw builtin answer validation uses existing grader
+  ✔ regrades transformed stable values against captured display order and normalizes confidence only in buildAnswer (1.00525ms)
+  ✔ rejects duplicate/unknown values, cardinality, incompatible fields and missing selection even with images (0.1535ms)
+  ✔ allows empty inapplicable placeholders and answer-image-only text answers, not thinking substitutes (0.146375ms)
+  ✔ preserves ask multi-select Other combinations but rejects single-select combinations (0.069584ms)
+✔ raw builtin answer validation uses existing grader (1.460667ms)
+▶ interceptor definition capture and deterministic ordering
+  ✔ validates lowercase-hyphen IDs and finite integer priorities (0.157708ms)
+  ✔ orders higher priority first, then plugin ID and interceptor ID (0.091125ms)
+✔ interceptor definition capture and deterministic ordering (0.281208ms)
+ℹ tests 17
+ℹ suites 4
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9320.523209
+
+===== Finalization/runner guards =====
+✔ reserves before dictation finalization, captures final input/history and never duplicates (1.137042ms)
+✔ no hooks skip history access but retain payload validation, detachment, reservation and acknowledgment (0.398125ms)
+✔ no-hook finalization still rejects stale targets and disposal and releases its reservation (0.289041ms)
+✔ real hooks receive one complete detached frozen history before the first hook and share its original timing (0.212708ms)
+✔ target change during finalization never captures or intercepts a replacement (0.108125ms)
+✔ cancel/unregister races ignore hooks that ignore their signal and retain the original input (0.285709ms)
+✔ null cancellation, thrown error, invalid replacement and type changes all fail closed (0.407292ms)
+✔ outputs are detached and deeply frozen before subsequent hooks (0.116583ms)
+✔ acceptance is live best-effort, once, owner-scoped, and refuses late observer registration (0.344792ms)
+✔ HTTP acknowledgment releases the lease before streaming; fresh busy steers may prepare (9.586375ms)
+✔ refusal never acknowledges; prepared steer-to-send fallback calls hooks and acceptance only once (4.933666ms)
+✔ model retry reuses accepted transformed history and never re-intercepts learner content (0.9125ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 626.881542
