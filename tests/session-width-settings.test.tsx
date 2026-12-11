@@ -71,9 +71,9 @@ it("the appearance mapping sets the transcript variable only when capped", () =>
 
 it("the transcript column reads the variable; unset leaves today's full-bleed column", () => {
 	const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-	assert.match(css, /\.lh-transcript-column \{\s*max-width: calc\(var\(--lh-transcript-max\) \+ 1rem\);\s*\}/);
+	assert.match(css, /\.lh-transcript-column \{\s*max-width: var\(--lh-transcript-max, none\);\s*\}/);
 	const chat = readFileSync(new URL("../components/chat.tsx", import.meta.url), "utf8");
-	assert.match(chat, /const COLUMN = "lh-transcript-column mx-auto w-full px-6";/);
+	assert.match(chat, /const COLUMN = "lh-transcript-column mx-auto w-full px-4";/);
 	assert.match(chat, /const DOCK = "mx-auto w-full max-w-\[46rem\] px-4";/);
 });
 
