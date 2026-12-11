@@ -1,0 +1,32 @@
+{
+  "viewport": "390x844",
+  "results": [
+    "learn: untouched desktop→phone transition restores saved work; desktop/Electron do not restore mobile work or erase the tab draft",
+    "learn: current edited work wins desktop→phone and persists on reload",
+    "learn: actual same-tab reload and away/back+reload retain selection, independent browse position, confidence and answer thinking; failed POST retains work; recovery sends nothing",
+    "learn: different session, reused ID/new occurrence, changed canonical input and resolved/dismissed canonical input invalidate old work",
+    "practice: untouched desktop→phone transition restores saved work; desktop/Electron do not restore mobile work or erase the tab draft",
+    "practice: current edited work wins desktop→phone and persists on reload",
+    "practice: actual same-tab reload and away/back+reload retain native Practice thinking; failed POST retains work; recovery sends nothing",
+    "practice: different session, reused ID/new occurrence, changed canonical input and resolved/dismissed canonical input invalidate old work",
+    "question: untouched desktop→phone transition restores saved work; desktop/Electron do not restore mobile work or erase the tab draft",
+    "question: current edited work wins desktop→phone and persists on reload",
+    "question: structured editor-only edits win; default mount publications remain untouched",
+    "question: empty renderer initialization does not suppress valid saved recovery",
+    "question: actual same-tab reload and away/back+reload retain structured code/cases and host thinking; failed POST retains work; recovery sends nothing",
+    "question: different session, reused ID/new occurrence, changed canonical input and resolved/dismissed canonical input invalidate old work",
+    "problem: untouched desktop→phone transition restores saved work; desktop/Electron do not restore mobile work or erase the tab draft",
+    "problem: current edited work wins desktop→phone and persists on reload",
+    "problem: structured editor-only edits win; default mount publications remain untouched",
+    "problem: empty renderer initialization does not suppress valid saved recovery",
+    "problem: actual same-tab reload and away/back+reload retain structured code/cases and host thinking; failed POST retains work; recovery sends nothing",
+    "problem: different session, reused ID/new occurrence, changed canonical input and resolved/dismissed canonical input invalidate old work",
+    "learn: reading and answer thinking recover independently, with check reveal still required",
+    "question: reading and answer thinking recover independently, with check reveal still required",
+    "question: restored data cannot bypass fresh input availability",
+    "problem: restored data cannot bypass fresh input availability",
+    "native Practice: streamed clean acknowledgment → typed edit → dictation → canonical adoption → dictation → same-tab reload preserves all work without submission"
+  ],
+  "pageErrors": [],
+  "limitations": "Real components/session hook, browser tab storage, host registration and guarded capture/preparation; external HTTP canonical responses/refusals are fixtures, not a live saved-session backend or physical-device IME."
+}

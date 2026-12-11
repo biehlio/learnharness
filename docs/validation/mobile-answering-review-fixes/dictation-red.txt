@@ -1,0 +1,31 @@
+✖ native Practice dictation writes through the current recovered draft owner (60.61425ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1880.044417
+
+✖ failing tests:
+
+test at tests/plugin-problem-components.test.tsx:1:21582
+✖ native Practice dictation writes through the current recovered draft owner (60.61425ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'Base case'
+  - 'Base case and inductive step'
+              ^
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-a6373ed7-f4f0-48ab-bde9-60d83a5a6982-s0-0/tests/plugin-problem-components.test.tsx:346:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Base case',
+    expected: 'Base case and inductive step',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

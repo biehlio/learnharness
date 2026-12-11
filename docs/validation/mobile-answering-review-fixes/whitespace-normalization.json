@@ -1,0 +1,16 @@
+[
+  {
+    "file": "docs/validation/mobile-answering-review-fixes/dictation-red.txt",
+    "raw": "/tmp/mobile-answering-review-fixes/dictation-red.txt",
+    "rawSha256": "34bd034f3d601ce256a4a81e92735139be59f5d94c651485190f46e1d07c1a05",
+    "committedSha256": "a5d6070a190b9ab4b618c8a603e58e1e165f53ea595e83ee8071602e82fef67c",
+    "normalization": "trailing whitespace only"
+  },
+  {
+    "file": "docs/validation/mobile-answering-review-fixes/interim-adoption-red.txt",
+    "raw": "/tmp/mobile-answering-review-fixes/interim-adoption-red.txt",
+    "rawSha256": "335fc2ee87f99fc43c4b233ac93f2e5ea1fa3bce762ab69a47299ac7452ae218",
+    "committedSha256": "96e3d9a5707f01a206af5d657b59c8b3758cfa7336aa2eed4b0d8a4dd34ace25",
+    "normalization": "trailing whitespace only"
+  }
+]

@@ -1,0 +1,9 @@
+{
+  "base": "0ac02ed8cb3f90f6e1f6867f402632fd9dc350f9",
+  "prior": 179,
+  "current": 179,
+  "new": 0,
+  "removed": 0,
+  "normalization": "file/code/message, whitespace-only message normalization, source offsets omitted",
+  "rootTypecheck": "FAILED, not passing"
+}

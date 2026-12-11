@@ -8,7 +8,7 @@ import { finishDictation, joinDictation, useDictationTarget } from "@/components
 import { useEnterSubmits } from "@/components/enter-submits";
 import { QuestionChoices } from "./question-choices";
 import { useBrowserPhoneViewport } from "./mobile-viewport";
-import { useMobileSession } from "./mobile-session";
+import { MobileAnswerGrip, useMobileSession } from "./mobile-session";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { PathInput, pathInputClassName } from "@/components/path-input";
@@ -401,7 +401,6 @@ function QuestionDockForm({
 	const mobile = useMobileSession();
 	const controller = useOptionalInteractionLayers();
 	const rootRef = useRef<HTMLDivElement>(null);
-	const gripStart = useRef<number | null>(null);
 	const questionPartRef = useRef<HTMLDivElement>(null);
 	const optionsRef = useRef<HTMLDivElement>(null);
 	const confidenceRef = useRef<HTMLDivElement>(null);
@@ -1026,14 +1025,7 @@ function QuestionDockForm({
 	return (
 		<div ref={rootRef} data-testid="question-dock" data-question-layout={columns ? "columns" : "stacked"} className={phoneViewport ? "relative flex min-h-0 flex-col" : "relative"}
 			style={phoneViewport ? { maxHeight: "min(calc(70dvh - 2px), var(--mobile-answer-available, 70dvh))" } : undefined}>
-			{phoneViewport && onHide && <button type="button" aria-label="Hide answer card"
-				className="flex h-8 w-full shrink-0 touch-none items-center justify-center rounded-t-2xl focus-visible:ring-2 focus-visible:ring-ring"
-				onClick={event => { if (event.detail === 0) onHide(); }}
-				onPointerDown={event => { gripStart.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }}
-				onPointerUp={event => { const start = gripStart.current; gripStart.current = null; if (start !== null && event.clientY - start >= 72) onHide(); }}
-				onPointerCancel={() => { gripStart.current = null; }}>
-				<span aria-hidden className="h-1 w-10 rounded-full bg-muted-foreground/40" />
-			</button>}
+			{phoneViewport && onHide && <MobileAnswerGrip onHide={onHide} />}
 
 			{/* ONE subtree for both arrangements (identity is what keeps focus,
 			    the Other caret, scroll positions and an active drag across a

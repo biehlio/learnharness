@@ -46,7 +46,7 @@ try {
  const setThinking = async (flow, text) => { await page.$eval(thinking(flow), (el, text) => { el.textContent = text; el.dispatchEvent(new Event('input', { bubbles: true })); }, text); await pause(); };
  const clear = async flow => { await page.goto(url(flow)); await ready(flow); await page.evaluate(() => sessionStorage.clear()); await page.reload(); await ready(flow); };
  const roundTrip = async flow => { await page.goto(pathToFileURL(path.join(output, 'away.html')).href); await page.goBack(); await page.reload(); await ready(flow); };
- for (const flow of ['learn', 'practice', 'question', 'problem']) {
+ for (const flow of process.env.DRAFT_HANDOVER_ONLY ? [] : ['learn', 'practice', 'question', 'problem']) {
   await clear(flow);
   if (flow === 'learn') {
    await page.click('[role="radio"]'); await page.click('[aria-label="Next answer"]');
@@ -138,7 +138,7 @@ try {
   results.push(`${flow}: different session, reused ID/new occurrence, changed canonical input and resolved/dismissed canonical input invalidate old work`);
  }
  // Both thinking channels recover while the check still obeys its reveal gate.
- for (const flow of ['learn', 'question']) {
+ for (const flow of process.env.DRAFT_HANDOVER_ONLY ? [] : ['learn', 'question']) {
   await clear(flow); await page.goto(url(flow, '&check')); await pause(500);
   await page.type('[data-testid="reading-thinking-field"] [data-file-path-input]', 'Reading independently');
   await page.click('[data-testid="teach-check-reveal"]'); await pause();
@@ -149,13 +149,30 @@ try {
   assert.equal(await page.$eval(thinking(flow), el => el.textContent), 'Answer independently');
   results.push(`${flow}: reading and answer thinking recover independently, with check reveal still required`);
  }
- for (const flow of ['question', 'problem']) {
+ for (const flow of process.env.DRAFT_HANDOVER_ONLY ? [] : ['question', 'problem']) {
   await clear(flow); await setThinking(flow, 'Unavailable input work');
   await page.goto(url(flow, '&unavailable')); await pause(700);
   assert.equal(await page.$eval(submit(flow), el => el.disabled), true);
   assert.equal(await page.evaluate(() => window.practiceCard.posts), 0);
   results.push(`${flow}: restored data cannot bypass fresh input availability`);
  }
+ // The editable problem first arrives through the live SSE tail, not a
+ // complete canonical seed. Its work must survive adoption and dictation.
+ await page.goto(url('practice', '&handover')); await ready('practice');
+ await page.evaluate(() => sessionStorage.clear());
+ await page.reload(); await ready('practice');
+ await setThinking('practice', 'Base case');
+ assert.equal(await page.evaluate(() => window.practiceCard.dictate('before adoption')), true);
+ await page.waitForFunction(() => document.querySelector('[data-testid="practice-thinking-field"] [data-file-path-input]')?.textContent === 'Base case before adoption');
+ await page.evaluate(() => window.practiceCard.adopt());
+ assert.equal(await page.$eval(thinking('practice'), el => el.textContent), 'Base case before adoption');
+ assert.equal(await page.evaluate(() => window.practiceCard.dictate('and inductive step')), true);
+ await page.waitForFunction(() => document.querySelector('[data-testid="practice-thinking-field"] [data-file-path-input]')?.textContent === 'Base case before adoption and inductive step');
+ await page.reload(); await ready('practice');
+ assert.equal(await page.$eval(thinking('practice'), el => el.textContent), 'Base case before adoption and inductive step', 'streamed edits and post-adoption dictation recover together');
+ assert.equal(await page.evaluate(() => window.practiceCard.posts), 0, 'handover and recovery never submit');
+ await page.screenshot({ path: path.join(output, 'practice-handover-recovered.png') });
+ results.push('native Practice: streamed clean acknowledgment → typed edit → dictation → canonical adoption → dictation → same-tab reload preserves all work without submission');
  assert.deepEqual(errors, []);
  fs.writeFileSync(path.join(output, 'results.json'), JSON.stringify({ viewport: '390x844', results, pageErrors: errors, limitations: 'Real components/session hook, browser tab storage, host registration and guarded capture/preparation; external HTTP canonical responses/refusals are fixtures, not a live saved-session backend or physical-device IME.' }, null, 2));
  console.log(JSON.stringify({ results, pageErrors: errors }, null, 2));

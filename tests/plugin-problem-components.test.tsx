@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { parseHTML } from "linkedom";
 import { PracticeDock } from "../components/practice-dock.tsx";
+import { appendToPrimaryInput } from "../components/dictation.tsx";
 import { MobileSessionContext } from "../components/mobile-session.tsx";
 import { PluginProblemDockContent } from "../components/plugin-problem-dock.tsx";
 import { PluginProblemSubmittedContent } from "../components/plugin-problem-submitted.tsx";
@@ -333,6 +334,19 @@ test("changed canonical problem input binds editor publications to its replaceme
   assert.equal(sent.length, 1);
   assert.equal((sent[0] as { submission: string }).submission, "replacement work");
   assert.deepEqual(original.submission, { status: "ready", value: "initial code" });
+});
+
+test("native Practice dictation writes through the current recovered draft owner", async () => {
+  const render = await dom();
+  const props = { problemCallId: "problem", input: { statement: "Prove the invariant" }, expanded: true, onExpand() {}, onSubmit() {} };
+  await render(<PracticeDock {...props} />);
+  const draft = { thinking: "Base case" };
+  await render(<PracticeDock {...props} draft={draft} />);
+  await act(async () => { assert.equal(appendToPrimaryInput("and inductive step"), true); });
+  assert.equal(draft.thinking, "Base case and inductive step");
+  await render(null);
+  await render(<PracticeDock {...props} draft={draft} />);
+  assert.match(document.body.textContent!, /Base case and inductive step/);
 });
 
 test("native Practice never carries a recovered draft into a replacement owner with a reused call id", async () => {

@@ -1,0 +1,8 @@
+{
+  "viewport": "390x844",
+  "results": [
+    "native Practice: streamed clean acknowledgment → typed edit → dictation → canonical adoption → dictation → same-tab reload preserves all work without submission"
+  ],
+  "pageErrors": [],
+  "limitations": "Real components/session hook, browser tab storage, host registration and guarded capture/preparation; external HTTP canonical responses/refusals are fixtures, not a live saved-session backend or physical-device IME."
+}
