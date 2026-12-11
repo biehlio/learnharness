@@ -70,7 +70,7 @@ import { PlanBlock, PlanPopup, latestTree } from "@/components/plan-block";
 import { PlanMarginalia, planExists } from "@/components/plan-window";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "@/components/session-overlay";
 import { AbortTurnDialog, type AbortMode } from "@/components/abort-turn-dialog";
-import { ArrowRightIcon, DumbbellIcon, InfoIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
+import { ArrowRightIcon, EllipsisIcon, DumbbellIcon, InfoIcon, MessageCircleQuestionIcon, WaypointsIcon } from "lucide-react";
 import type { PlanBlockData } from "@/src/core";
 import { QuestionDock } from "@/components/question-dock";
 import { PluginQuestionDock } from "./plugin-question-dock";
@@ -90,6 +90,7 @@ import { revealCitationSource } from "@/components/citation-source";
 import { createSideQuestionActions, MobileSideThread, SideThreadBody, SideThreadPanel, SideThreadPopover } from "@/components/side-thread";
 import { useBrowserPhoneViewport } from "@/components/mobile-viewport";
 import { MobileSessionContext, useMobileSession } from "./mobile-session";
+import { MobileSessionControls, type MobileControlsPage } from "./mobile-session-controls";
 import { isFollowingReadingPosition, jumpToLatestReadingPosition, MobileReadingPosition, revealQuestionReadingPosition } from "./mobile-reading-position";
 import { useSideThread, type SideThreadOpenArgs } from "@/components/use-side-thread";
 import { useRouter } from "next/navigation";
@@ -1307,6 +1308,13 @@ export function Chat({
 	// The live plan popup (wave 4): opened by any transcript plan block, the
 	// top-bar plan chip, and the dock band's marginalia.
 	const [planOpen, setPlanOpen] = useState(false);
+	const [mobileControlsPage, setMobileControlsPage] = useState<MobileControlsPage | null>(null);
+	const controlsOpen = phoneViewport && mobileControlsPage !== null;
+	const openPlan = () => { if (phoneViewport) setMobileControlsPage("plan"); else setPlanOpen(true); };
+	useEffect(() => {
+		if (phoneViewport) setPlanOpen(false);
+		else setMobileControlsPage(null);
+	}, [phoneViewport]);
 	// Real plan presence — gates the marginalia's clickable flank. A JSX
 	// element is always truthy; gating on the node alone mounted a phantom
 	// (invisible, clickable) button in the bottom-right whenever a question
@@ -1693,7 +1701,7 @@ export function Chat({
 		>
 		<JobsContext.Provider value={jobs}>
 		<CitationActionsContext.Provider value={citationActions}>
-		<MobileSessionContext.Provider value={phoneViewport ? { questionHost: mobileQuestionHost } : null}>
+		<MobileSessionContext.Provider value={phoneViewport ? { questionHost: mobileQuestionHost, controlsOpen } : null}>
 		{/* The session surface: the transcript column (header + scroller) and
 		    the plan-tree panel as full-height SIBLINGS — the panel spans top to
 		    bottom exactly like the left sidebar, and the header (name + phase
@@ -1781,6 +1789,8 @@ export function Chat({
 							<div className="min-w-4 flex-1" aria-hidden="true" />
 					</>
 					)}
+					{phoneViewport ? <button type="button" aria-label="Session controls" aria-haspopup="dialog" aria-expanded={controlsOpen}
+						onClick={() => setMobileControlsPage("controls")} className="lh-no-drag flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"><EllipsisIcon aria-hidden className="size-5" /></button> : <>
 					{/* The plan chip (owner, plan-placement round): session-level
 					    structure beside the phase chip — access to the full-DAG popup
 					    at every width; the marginalia is the wide-screen glance view. */}
@@ -1830,6 +1840,7 @@ export function Chat({
 						<PhaseChip phase={phases.at(-1) ?? "probe"} />
 					)}
 					<PluginSessionTopBarActions readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
+					</>}
 				</TopBar>
 
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
@@ -2027,7 +2038,7 @@ export function Chat({
 															<PlanBlock
 																key={pi}
 																data={part.data as PlanBlockData}
-																onOpen={() => setPlanOpen(true)}
+																onOpen={openPlan}
 															/>
 														);
 													case "tool-quiz":
@@ -2168,7 +2179,7 @@ export function Chat({
 					chatId={chatId}
 					onModelChange={recordSelectedModel}
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
-					onOpenPlan={() => setPlanOpen(true)}
+					onOpenPlan={openPlan}
 					requiresReveal={requiresReveal}
 					readingThinking={readingThinkingSeed.value}
 					readingThinkingRevision={readingThinkingSeed.revision}
@@ -2271,7 +2282,11 @@ export function Chat({
 						onClose={() => setFigureFocus(null)}
 					/>
 				)}
-				{planOpen && <PlanPopup messages={messages} onClose={() => setPlanOpen(false)} />}
+				{!phoneViewport && planOpen && <PlanPopup messages={messages} onClose={() => setPlanOpen(false)} />}
+				{controlsOpen && <MobileSessionControls page={mobileControlsPage!} onPage={setMobileControlsPage} onClose={() => setMobileControlsPage(null)} messages={messages} hasPlan={!!planTree} chatId={chatId} coverageRefresh={coverageTick} practice={kind === "practice"}>
+					<div className="flex min-h-11 items-center justify-between gap-2"><span>Lesson phase</span>{kind === "practice" ? <span>Practice</span> : <PhaseChip phase={phases.at(-1) ?? "probe"} decorative={false} />}</div>
+					<PluginSessionTopBarActions presentation="sheet" readContext={actionContext} captureContext={captureActionContext} refreshRef={refreshPluginActions} />
+				</MobileSessionControls>}
 				<SelectionToolbar viewport={transcriptElement} actions={selectionActions} />
 				{citationEdit && (
 					<CitationCommentPopover
@@ -2561,6 +2576,8 @@ export function DockOverlay({
 	const { isAtBottom, scrollToBottom, scrollRef, stopScroll } = useStickToBottomContext();
 	const phoneViewport = useBrowserPhoneViewport();
 	const mobile = useMobileSession();
+	const controlsOpenRef = useRef(false);
+	controlsOpenRef.current = mobile?.controlsOpen ?? false;
 	// Render-fresh bottom state (flicker round): the arrival block below reads
 	// it DURING RENDER — the same value the after-paint effect used to read a
 	// frame too late. Assigned per render like the other refs below.
@@ -2950,7 +2967,7 @@ export function DockOverlay({
 		const onScroll = () => {
 			const movedUp = el.scrollTop < previousTop;
 			previousTop = el.scrollTop;
-			if (!pendingRef.current) return;
+			if (!pendingRef.current || controlsOpenRef.current) return;
 			if (mobileAnswer) {
 				const distance = Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop);
 				if (distance > 0) leftMobileBottom.current = true;
@@ -3046,7 +3063,7 @@ export function DockOverlay({
 	const footerControls = renderFooterControls();
 	return (
 		<MobileSessionContext.Provider value={mobile ? { ...mobile, controls: footerControls, questionControls: renderFooterControls } : null}>
-		<div ref={overlayRef} className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
+		<div ref={overlayRef} hidden={mobile?.controlsOpen || undefined} inert={mobile?.controlsOpen || undefined} className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
 			{!phoneViewport && <div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />}
 			<div ref={blockRef} hidden={mobileAnswer && !expanded && !revealPending} inert={mobileAnswer && !expanded && !revealPending ? true : undefined} className={phoneViewport ? "relative bg-background pb-[max(12px,env(safe-area-inset-bottom))]" : "relative bg-background pb-5"}>
 				<div ref={dockRef} data-dock-width={adaptedW ?? undefined} className={DOCK} style={adaptedW ? { maxWidth: adaptedW } : undefined}>

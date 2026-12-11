@@ -1,0 +1,103 @@
+--- /tmp/issue-62/red-subtitle.log ---
+✖ clicking the Plan chip toggles the plan popup and aria-expanded state (154.06525ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2026.728666
+
+✖ failing tests:
+
+test at tests/plan-chip-toggle.test.tsx:1:1217
+✖ clicking the Plan chip toggles the plan popup and aria-expanded state (154.06525ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Your place in the lesson/. Input:
+
+  'The planlive — statuses derive from your check outcomesAlpha nodeBeta nodeHamburgefonstiv 0123 漢字Drag to pan · scroll to zoom'
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-364c2aed-e39b-47a2-984a-25712d6538b0-s0-0/tests/plan-chip-toggle.test.tsx:140:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'The planlive — statuses derive from your check outcomesAlpha nodeBeta nodeHamburgefonstiv 0123 漢字Drag to pan · scroll to zoom',
+    expected: /Your place in the lesson/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+--- /tmp/issue-62/red-browser.log ---
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: phone header must have one named overflow button
+    at file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-364c2aed-e39b-47a2-984a-25712d6538b0-s0-0/scripts/check-mobile-session-controls.mjs:40:9 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: null,
+  expected: null,
+  operator: 'notStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.10.0
+
+--- /tmp/issue-62/red-phase-accessibility.log ---
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: lesson phase value is available to assistive technology
+
+false !== true
+
+    at file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-364c2aed-e39b-47a2-984a-25712d6538b0-s0-0/scripts/check-mobile-session-controls.mjs:78:10 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.10.0
+
+--- /tmp/issue-62/recovery/keyboard-red.log ---
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: keyboard focus must reach the named control
++ actual - expected
+
++ 'Session controls'
+- 'Close session controls'
+
+    at assertFocused (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4522e7f7-0c3f-40b7-826f-547ec36a002e-s0-0/scripts/check-mobile-session-controls.mjs:50:45)
+    at async tab (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4522e7f7-0c3f-40b7-826f-547ec36a002e-s0-0/scripts/check-mobile-session-controls.mjs:58:3)
+    at async file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-4522e7f7-0c3f-40b7-826f-547ec36a002e-s0-0/scripts/check-mobile-session-controls.mjs:91:3 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'Session controls',
+  expected: 'Close session controls',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.10.0
+
+--- /tmp/issue-62/recovery/keyboard-final.log ---
+[
+  "390x844: one named header control; visible/hidden answer coordination; retained selection, thinking, 70% confidence and last browsing position; Plan/coverage detail+Back in one modal; plugin captured current draft, disabled/unplaced guards; actual forward/backward focus cycling, wrapping, hidden/disabled/inert exclusions, keyboard detail/back, escape/return; bounds/overflow; responsive pending draft",
+  "320x844: one named header control; visible/hidden answer coordination; retained selection, thinking, 70% confidence and last browsing position; Plan/coverage detail+Back in one modal; plugin captured current draft, disabled/unplaced guards; actual forward/backward focus cycling, wrapping, hidden/disabled/inert exclusions, keyboard detail/back, escape/return; bounds/overflow; responsive pending draft",
+  "767x844: one named header control; visible/hidden answer coordination; retained selection, thinking, 70% confidence and last browsing position; Plan/coverage detail+Back in one modal; plugin captured current draft, disabled/unplaced guards; actual forward/backward focus cycling, wrapping, hidden/disabled/inert exclusions, keyboard detail/back, escape/return; bounds/overflow; responsive pending draft",
+  "?no-plan: existing applicability retained",
+  "?graph-off: existing applicability retained",
+  "?practice: existing applicability retained",
+  "768px desktop: original header and standalone plan popup/escape retained",
+  "1024px desktop: original header and standalone plan popup/escape retained",
+  "390px Electron UA: original header and standalone plan popup/escape retained"
+]

@@ -1,0 +1,12 @@
+{
+  "base": "485f5c8abc75d095c1a420d68f02f07538ed7b64",
+  "priorEvidence": "/tmp/issue-61/current-diagnostics.json; docs/validation/mobile-answering-61/typecheck-comparison.json",
+  "priorDiagnostics": 179,
+  "currentDiagnostics": 179,
+  "newDiagnostics": 0,
+  "removedDiagnostics": 0,
+  "changedFileDiagnostics": 0,
+  "normalization": "File/code/message compared with whitespace-only message normalization; source offsets omitted. No repeated baseline.",
+  "rootTypecheckPass": false,
+  "focusedTypecheckPass": true
+}

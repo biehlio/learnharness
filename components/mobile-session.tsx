@@ -7,6 +7,7 @@ import { createContext, useContext, useRef, type ReactNode } from "react";
  */
 export const MobileSessionContext = createContext<{
 	questionHost: HTMLElement | null;
+	controlsOpen?: boolean;
 	controls?: ReactNode;
 	questionControls?: (confidence: ReactNode) => ReactNode;
 } | null>(null);
