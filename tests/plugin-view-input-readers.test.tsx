@@ -14,11 +14,18 @@ for (const toolName of ["quiz", "ask_user_question"] as const) test(`view reads 
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
   let changes = 0; const reader: ViewReaderRef<NativeQuestionViewState> = { current: null, changed() { changes++; } };
   const input = { question: "Question", details: "Visible **context**", options: [{ label: "Alpha", value: "a", description: "**Detail A**" }, { label: "Beta", value: "b", description: "Detail B" }, { label: "Gamma", value: "c" }], correctAnswer: "a", explanation: "PRIVATE" };
-  const fail = () => assert.fail("A view read must not save or submit");
-  const render = async (expanded: boolean) => { await act(async () => root.render(<QuestionDock toolName={toolName} toolCallId="display-order" input={input} viewReader={reader} expanded={expanded} onExpand={() => {}} onSubmit={fail} onSaveDraft={fail} dictationClaim={false} />)); };
+  let saves = 0;
+  const read = () => {
+    const before = saves;
+    const value = reader.current!();
+    assert.equal(saves, before, "A view read must not save a draft");
+    return value;
+  };
+  const render = async (expanded: boolean) => { await act(async () => root.render(<QuestionDock toolName={toolName} toolCallId="display-order" input={input} viewReader={reader} expanded={expanded} onExpand={() => {}} onSubmit={() => assert.fail("A view read must not submit")} onSaveDraft={() => { saves++; }} dictationClaim={false} />)); };
   try {
     await render(true); assert.ok(reader.current);
-    const first = reader.current!();
+    assert.equal(saves, 0, "Untouched mounting must not overwrite a recovered draft");
+    const first = read();
     const radios = Array.from(host.querySelectorAll('[role="radio"]')).slice(0, first.question.options.length);
     assert.deepEqual(radios.map(button => button.querySelector('[data-option-letter]')?.textContent), ["A", "B", "C"]);
     assert.deepEqual(radios.map(button => button.lastElementChild?.textContent), first.question.options.map(option => option.label + (toolName === "ask_user_question" && option.description ? option.description.replaceAll("*", "") : "")));
@@ -29,10 +36,11 @@ for (const toolName of ["quiz", "ask_user_question"] as const) test(`view reads 
       const editor = host.querySelector<HTMLElement>('[data-testid="thinking-field"] [data-file-path-input]')!;
       editor.textContent = "  untrimmed thinking\n"; editor.dispatchEvent(new window.Event("input", { bubbles: true }));
     });
-    const current = reader.current!(); assert.deepEqual(current.draft.values, [current.question.options[0]!.value]);
+    assert.ok(saves > 0, "Learner edits are saved for same-tab recovery independently of view reads");
+    const current = read(); assert.deepEqual(current.draft.values, [current.question.options[0]!.value]);
     assert.equal(current.draft.thinking, "  untrimmed thinking\n");
     if (toolName === "quiz") assert.equal(current.draft.confidence, 50);
-    await render(false); assert.equal(reader.current!().draft.thinking, "  untrimmed thinking\n");
+    await render(false); assert.equal(read().draft.thinking, "  untrimmed thinking\n");
     assert.ok(changes > 1 && changes < 20, "Owner changes invalidate disabled predicates without a render loop");
   } finally { await act(async () => root.unmount()); host.remove(); }
   assert.equal(reader.current, null);

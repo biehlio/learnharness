@@ -490,6 +490,34 @@ for (const value of ["continue", "await-input", "complete"] as const) test(`unre
 	}
 });
 
+test("plugin Practice action views detach observable submission drafts without saving or submitting", async () => {
+	const fixture = lesson([], "practice");
+	const snapshot: import("../src/core").PluginProblemSnapshot = {
+		protocolVersion: 1, problemId: "view-problem", pluginId: "fixture", typeId: "code", label: "Code problem", contractVersion: 1,
+		input: { statement: "Implement a value.", mode: "composition", modelSolution: "Private solution", payload: {} },
+		problemSchema: { type: "object" }, submissionSchema: { type: "object" }, requiresSubmissionRefinement: false, requiresProcessing: false,
+	};
+	chatStore.saveMessages(fixture.chat.id, [
+		{ ...fauxAssistantMessage([fauxToolCall("code_problem", { ...snapshot.input }, { id: "view-call" })], { stopReason: "toolUse" }), id: "view-pose" },
+		{ id: "view-result", role: "toolResult", toolCallId: "view-call", toolName: "code_problem", content: [], details: JSON.parse(JSON.stringify({ pluginProblem: snapshot })), isError: false, timestamp: 1 },
+	]);
+	const before = structuredClone(chatStore.getChat(fixture.chat.id)!.messages);
+	let captured: import("../src/core").PluginSessionViewContext | undefined;
+	const rendered = await mount(fixture, {}, { activate(context) {
+		context.registerAction({ id: "read", name: "Read problem draft", run(action) { if (action.surface === "session") captured = action.view; } });
+		context.placeAction({ id: "read", actionId: "read", location: "top-bar", sessions: ["practice"] });
+	} });
+	try {
+		await act(async () => { rendered.document.querySelector<HTMLButtonElement>('[data-plugin-action="fixture/read"]')!.click(); });
+		assert.equal(captured?.input.type, "plugin-problem-submission");
+		if (captured?.input.type !== "plugin-problem-submission") assert.fail("Expected the actual problem view");
+		assert.deepEqual(captured.input.draft, { submission: { status: "empty" }, thinking: "" });
+		assert.ok(Object.isFrozen(captured.input.draft));
+		assert.deepEqual(chatStore.getChat(fixture.chat.id)!.messages, before, "view capture never saves or submits");
+		assert.equal(fixture.requests(), 0);
+	} finally { await rendered.close(); }
+});
+
 for (const failedSync of [false, true]) {
 	test(`Continue is absent during work and ${failedSync ? "failed" : "pending"} canonical reconciliation`, async () => {
 		const next = Promise.withResolvers<ReturnType<typeof fauxAssistantMessage>>();

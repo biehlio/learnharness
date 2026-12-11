@@ -1538,8 +1538,11 @@ describe("prompt composition", () => {
 			assert.ok(prompt.includes("TRANSCRIBED SPEECH"), `${name} reads dictated thinking leniently`);
 			assert.ok(prompt.includes("thinkingWhileReading"), `${name} knows the reading channel`);
 		}
-		// the cycle is teach-phase doctrine — it never composes into the prober
-		assert.ok(!prober.includes("predict → teach → check"), "the teaching cycle stays out of the prober");
+		// The role sections stay teacher-only; shared feedback guidance explicitly qualifies repair by phase.
+		assert.ok(!prober.includes('The prediction (`type: "predict"`)'), "the prediction doctrine stays out of the prober");
+		assert.ok(!prober.includes('The check (`type: "check"`)'), "the check doctrine stays out of the prober");
+		assert.ok(prober.includes("In probing, use this evidence to locate the edge and inform handoff, not to drill or teach the gap away."));
+		assert.ok(prober.includes("After a failed teach-phase check, repair the step and check it again before advancing"));
 	});
 
 	it("the sources-v0 prompt lines compose: read/pdf doctrine in the teacher, the read line in the prober", () => {

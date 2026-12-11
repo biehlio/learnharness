@@ -2711,8 +2711,9 @@ export function DockOverlay({
 	useLayoutEffect(() => {
 		if (!viewReader || !viewTargets) return;
 		const read = (): PluginSessionViewInput => {
+			// Session drafts are observable proxies; expose only their data so view capture can detach it.
 			if (pluginQuestion && pluginDraft && viewTargets.pluginQuestion) return { ...viewTargets.pluginQuestion, input: pluginQuestion.input, expanded, revealed: !revealPending,
-				available: customViewReader.current?.().available ?? false, draft: pluginDraft };
+				available: customViewReader.current?.().available ?? false, draft: { answer: pluginDraft.answer, thinking: pluginDraft.thinking, readingThinking: pluginDraft.readingThinking } };
 			if (unreadablePlugin) return { type: "unavailable", ...(unavailableOccurrence ? { occurrence: unavailableOccurrence } : {}), expanded, revealed: !revealPending };
 			if (pending) {
 				const state = nativeViewReader.current?.();
@@ -2721,7 +2722,7 @@ export function DockOverlay({
 					: { type: "unavailable", occurrence: { messageId: pending.messageId, contentIndex: pending.contentIndex, toolCallId: pending.toolCallId, toolName: pending.tool }, expanded, revealed: !revealPending };
 			}
 			if (pluginPractice && viewTargets.pluginProblem) return { ...viewTargets.pluginProblem, input: pluginPractice.snapshot.input, expanded,
-				available: customViewReader.current?.().available ?? false, draft: pluginPractice.draft };
+				available: customViewReader.current?.().available ?? false, draft: { submission: pluginPractice.draft.submission, thinking: pluginPractice.draft.thinking } };
 			if (practice && viewTargets.thinking) return { ...viewTargets.thinking, expanded, draft: { thinking: practiceViewReader.current?.() ?? "" } };
 			return viewTargets.text;
 		};
