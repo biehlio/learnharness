@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { useMobileSession } from "./mobile-session";
 import { ArrowUpIcon } from "lucide-react";
 import { CONFIDENCE_STOPS } from "@/src/core";
 import { CONFIDENCE_COLORS } from "./confidence-rail";
@@ -54,6 +55,8 @@ interface ConfidenceSubmitProps {
 export function MobileConfidenceSubmit(props: ConfidenceSubmitProps) {
 	const anchorRef = useRef<HTMLButtonElement>(null);
 	const id = useId();
+	const controlsOpen = useMobileSession()?.controlsOpen ?? false;
+	useEffect(() => { if (controlsOpen && props.open) props.onClose(); }, [controlsOpen, props.open, props.onClose]);
 	return <div className="ml-auto flex shrink-0 items-center gap-2">
 		<Button ref={anchorRef} type="button" variant="outline" data-confidence-trigger=""
 			aria-label={props.dontKnow ? "Answer confidence unavailable" : `Answer confidence: ${CONFIDENCE_STOPS[props.index]}%`}
@@ -66,7 +69,7 @@ export function MobileConfidenceSubmit(props: ConfidenceSubmitProps) {
 		<Button type="submit" aria-label="Submit answer" disabled={props.submitDisabled} className="size-11 rounded-lg p-0">
 			<ArrowUpIcon aria-hidden className="size-4" />
 		</Button>
-		{props.open && <ConfidencePopup {...props} anchorRef={anchorRef} id={id} />}
+		{props.open && !controlsOpen && <ConfidencePopup {...props} anchorRef={anchorRef} id={id} />}
 	</div>;
 }
 

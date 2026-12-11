@@ -589,7 +589,7 @@ const POPUP_PAD = GLOW_REACH;
  * territory. Surface 80% + blur (owner decision): the transcript ghosts
  * through while the focus owns the session area.
  */
-export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessage[]; onClose: () => void }) {
+export function PlanPopup({ messages, onClose, embedded = false }: { messages: readonly PopupMessage[]; onClose: () => void; embedded?: boolean }) {
 	const tree = useMemo(() => latestTree(messages), [messages]);
 	const statuses = useMemo(
 		() => (tree ? derivePlanStatuses(tree, messages as Parameters<typeof derivePlanStatuses>[1]) : null),
@@ -599,7 +599,7 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 
 	const rootRef = useRef<HTMLDivElement>(null);
 	const layer = useInteractionLayer({
-		kind: "view", enabled: true, rootRef,
+		kind: "view", enabled: !embedded, rootRef,
 		onClose: () => { onClose(); return "closed"; },
 	});
 
@@ -709,27 +709,26 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 
 	const markerId = useId().replace(/[^a-zA-Z0-9-]/g, "");
 
-	return (
-		<InteractionLayerOwner.Provider value={layer.id}>
+	const content = (
 		<div
 			ref={rootRef}
 			data-testid="plan-popup"
 			// SESSION-SCOPED (absolute, not fixed): the chat page mounts this
 			// INSIDE the session-area div — below the drag bar, right of the
 			// sidebar. 80% + blur: the transcript ghosts through.
-			className="pointer-events-auto absolute inset-0 z-40 flex flex-col bg-background/80 p-4 backdrop-blur-sm"
-			// Ranked inside the session's bounded view stack, below app modals.
-			style={{ zIndex: 100 + layer.order }}
+			className={embedded ? "relative flex min-h-0 flex-1 flex-col" : "pointer-events-auto absolute inset-0 z-40 flex flex-col bg-background/80 p-4 backdrop-blur-sm"}
+			// Embedded details inherit the sheet's interaction/focus ownership.
+			style={embedded ? undefined : { zIndex: 100 + layer.order }}
 			role="region"
 			aria-label="The full plan"
 			onClick={(e) => {
-				if (e.target === e.currentTarget) onClose();
+				if (!embedded && e.target === e.currentTarget) onClose();
 			}}
 		>
-			<div className="mb-2 flex items-center gap-2">
-				<span className="text-sm font-medium">The plan</span>
-				<span className="text-xs text-muted-foreground">live — statuses derive from your check outcomes</span>
-				<Hint label="Close" binding="escape" side="left">
+			<div className="mb-2 flex flex-wrap items-center gap-2">
+				{!embedded && <span className="text-sm font-medium">The plan</span>}
+				<span className="text-xs text-muted-foreground">Your place in the lesson</span>
+				{!embedded && <Hint label="Close" binding="escape" side="left">
 <button
 					type="button"
 					onClick={onClose}
@@ -739,7 +738,7 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 				>
 					<XIcon className="size-4" />
 				</button>
-</Hint>
+</Hint>}
 			</div>
 			<div
 				ref={viewportRef}
@@ -826,6 +825,6 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 				)}
 			</div>
 		</div>
-		</InteractionLayerOwner.Provider>
 	);
+	return embedded ? content : <InteractionLayerOwner.Provider value={layer.id}>{content}</InteractionLayerOwner.Provider>;
 }

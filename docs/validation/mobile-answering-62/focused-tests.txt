@@ -1,0 +1,190 @@
+--- /tmp/issue-62/recovery/focused-tests.log ---
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.52325ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.091042ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (43.525209ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (11.510292ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (15.070333ms)
+✔ Escape and outside pointer close the popup but preserve confidence (21.716583ms)
+✔ answer changes close adjustment while retaining confidence (13.928292ms)
+✔ I don't know bypasses confidence and omits it from the answer (6.361208ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (14.314ms)
+✔ empty answers and compaction cannot submit mobile answers (12.105916ms)
+✔ mobile ask questions retain one-step submission without confidence (6.507375ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (14.034417ms)
+✔ desktop retains confidence buttons and one-step submission (4.691542ms)
+✔ electron retains confidence buttons and one-step submission (4.431916ms)
+✔ mobile confidence tap applies immediately and release closes without submission (13.636041ms)
+✔ mobile confidence drag applies immediately and release closes without submission (12.043458ms)
+✔ mobile confidence can be adjusted before selecting an answer (10.49375ms)
+✔ a new graded question resets confidence to 50 while a recovered failed draft keeps its value (16.731542ms)
+✔ mobile keeps unknown directly available and a full Selected summary separate from browsing (8.2645ms)
+✔ mobile full question stays together and hidden work is retained but cannot submit (13.09925ms)
+✔ a later assistant question supersedes an unanswered question in the same projected group (3.663166ms)
+✔ the newest assistant's parallel questions retain call order and never revive older questions (0.953375ms)
+✔ the authoritative question still waits for projected input validation (0.22025ms)
+✔ reused ids select the newest native question's input, not an older available part (0.96775ms)
+✔ an older available duplicate never bypasses the authoritative part's input-streaming state (0.206792ms)
+✔ an older available duplicate never bypasses the authoritative part's output-error state (0.174125ms)
+✔ an older available duplicate never bypasses the authoritative part's output-available state (0.158958ms)
+✔ a missing authoritative part cannot fall back to another occurrence (0.166417ms)
+✔ older questions never revive across display groups or after a text-only newest assistant (0.262458ms)
+✔ unique question keys survive live-to-persisted message stamps without resetting drafts (0.53575ms)
+✔ only temporary successful question placeholders are excluded from client pending authority (0.655041ms)
+✔ native occurrence checks preserve every question tool and its own live validation gate (1.184334ms)
+✔ question form resets on a newer question (unique call id) (39.815167ms)
+✔ question form resets on a newer question (reused call id) (9.180916ms)
+✔ live question validation → turn_end placeholder → canonical sync keeps the same form and typed reasoning (30.674167ms)
+✔ saving a unique live question preserves its mounted form and selection (9.051667ms)
+✔ phone answer edits recover before Submit through the session draft contract (6.100417ms)
+✔ clicking the Plan chip toggles the plan popup and aria-expanded state (278.379334ms)
+▶ explicit plugin chrome
+  ✔ registration/view alone adds no chrome; placement order is stable and dangling actions render nothing (0.693ms)
+  ✔ top-bar sessions/views opt in independently and views cannot target another plugin (0.205916ms)
+  ✔ disabled callbacks get the exact context, booleans work, broken predicates fail closed (0.07375ms)
+  ✔ whole buttons adapt to actual width and reserve overflow; no count threshold (0.067541ms)
+  ✔ missing-provider shells stay safe and core doors remain first (3.532208ms)
+  ✔ graph actions reserve the folder filter row when shown and stay below the closed sidebar toggle (34.294875ms)
+  ✔ real provider renders only placements, counts core doors, shares busy state and overflows adaptively (46.377875ms)
+✔ explicit plugin chrome (85.857708ms)
+✔ submitted images use explicit bytes, prose-sized previews, and no extra toolbar (3.594375ms)
+✔ image-only practice thinking, question thinking, reading and answer containers remain visible at full pixel opacity (14.047708ms)
+✔ pending image input makes an empty between-problems composer send rather than Next (2.360375ms)
+✔ builtin pending input enables an initially empty selection and crosses preparation as raw rendered/shuffled input (53.333833ms)
+▶ submission immutable boundary
+  ✔ detaches and recursively freezes hook data without mutating plugin objects (0.835583ms)
+  ✔ rejects unknown identity/grading fields, wrong types, accessors and nonfinite JSON (0.281334ms)
+  ✔ rejects nonempty inapplicable channels but permits explicit empty DTO channels (0.272917ms)
+  ✔ preserves exact plugin JSON/string answers and deep-freezes nested JSON (0.232084ms)
+  ✔ preserves opaque target identity and snapshots host history including undefined fields (0.113084ms)
+✔ submission immutable boundary (2.136625ms)
+▶ browser native image structure (not byte processing)
+  ✔ accepts only supported MIME/native canonical base64 blocks, preserving bytes (0.166458ms)
+  ✔ omits empty image channels, rejects unknown channels, and never interprets paths (0.182792ms)
+✔ browser native image structure (not byte processing) (0.409084ms)
+▶ raw builtin answer validation uses existing grader
+  ✔ regrades transformed stable values against captured display order and normalizes confidence only in buildAnswer (1.714125ms)
+  ✔ rejects duplicate/unknown values, cardinality, incompatible fields and missing selection even with images (0.180375ms)
+  ✔ allows empty inapplicable placeholders and answer-image-only text answers, not thinking substitutes (0.179167ms)
+  ✔ preserves ask multi-select Other combinations but rejects single-select combinations (0.075416ms)
+✔ raw builtin answer validation uses existing grader (2.244625ms)
+▶ interceptor definition capture and deterministic ordering
+  ✔ validates lowercase-hyphen IDs and finite integer priorities (0.172417ms)
+  ✔ orders higher priority first, then plugin ID and interceptor ID (0.094333ms)
+✔ interceptor definition capture and deterministic ordering (0.301666ms)
+✔ priority descending, default zero, plugin ID then interceptor ID; serial replacement composition (2.018958ms)
+✔ registration validation, owner binding, readiness refresh and predicate failures (0.633958ms)
+✔ an attempt captures registrations once; new hooks join only the next attempt and unregister aborts ownership (0.363125ms)
+✔ adaptation off: today's stacked card, nothing measured, no layout reported (39.258042ms)
+✔ confidence uses colored bounded steps inside thinking beside dictation, with no slider (18.188875ms)
+✔ adaptation on: question left, options right, thinking and confidence below; typing never re-measures (19.426166ms)
+✔ a remounted question reuses its solved layout without measuring (9.80075ms)
+✔ content readiness: a rendering diagram, its pending size cap, a loading image or font (0.763083ms)
+✔ a content change after solving (a font finished loading) re-measures; the fresh result is what a remount reuses (28.093791ms)
+✔ crossing the threshold keeps the same nodes both ways: focus, caret, scroll and drags survive (16.049792ms)
+✔ an Other draft is never measured: typing, shrinking and growing decide from the empty field (10.921125ms)
+✔ a deferred re-measure still obeys the current budget (12.097167ms)
+✔ fonts that finish loading with nothing new — or fail — still complete a deferred first solve (21.806417ms)
+✔ geometry follows the root font size; text-metric styles are part of the layout key (0.178541ms)
+✔ the trigger measures the stacked card's own box model; columns use theirs (0.183125ms)
+ℹ tests 77
+ℹ suites 5
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8239.147292
+
+--- /tmp/issue-62/recovery/coverage-tests.log ---
+▶ fetchGraphRead — one truth with the extraction trigger (2026-10-02)
+  ✔ an absent graph section denominates at the factory 4096 — never a hand-rolled constant, never a missing ring (8.863459ms)
+  ✔ the owner repro shape — graph section present, budget never written — is the factory (0.214833ms)
+  ✔ first boot (settings null) resolves factory — the ring shows, at the true budget (0.146625ms)
+  ✔ a custom budget rides through verbatim (0.138416ms)
+  ✔ fetch failure → null → no ring (0.068125ms)
+✔ fetchGraphRead — one truth with the extraction trigger (2026-10-02) (9.887041ms)
+▶ ringFill (the donut's fold, pure)
+  ✔ fills uncovered/chunk, clamped to [0,1] (0.078459ms)
+  ✔ a non-positive threshold reads zero (never NaN, never a fake full) (0.03425ms)
+✔ ringFill (the donut's fold, pure) (0.169417ms)
+▶ CoverageMenuBody — the context-menu block
+  ✔ renders the uncovered numbers + the Extract affordance (3.251042ms)
+  ✔ fully extracted: the quiet line, Extract disabled (never a fake run) (0.205541ms)
+  ✔ running: the pulse line + 'Running', not the numbers (motion is the state) (0.218417ms)
+  ✔ optimistic (click-pending, server not yet saying running): same running shape (0.136334ms)
+✔ CoverageMenuBody — the context-menu block (3.906292ms)
+▶ CoverageRingGlyph — the donut
+  ✔ half fill: the arc covers half the circumference (0.203792ms)
+  ✔ empty fill renders the bare track (no arc beyond a hairline) (0.120166ms)
+  ✔ running: the whole ring pulses (motion = the working-state signal) (0.105333ms)
+✔ CoverageRingGlyph — the donut (0.467875ms)
+▶ CoverageRingDetail — the popover's exact numbers
+  ✔ carries covered/uncovered tokens, messages, the threshold, the last fold (0.345125ms)
+  ✔ no fold yet renders '—' (never a fake timestamp) (0.269333ms)
+  ✔ running: the extracting… status line (0.302792ms)
+  ✔ surfaces lastError when idle and hides it while running (0.450042ms)
+✔ CoverageRingDetail — the popover's exact numbers (1.412875ms)
+▶ CoverageMenuBody — error visibility
+  ✔ shows server lastError when idle and keeps Extract enabled for retry (0.145083ms)
+  ✔ prefers action error over server lastError and hides both while busy (0.19675ms)
+✔ CoverageMenuBody — error visibility (0.370292ms)
+▶ requestExtract (manual extract HTTP contract)
+  ✔ maps 202, 200 started:false, 409, 503, and transport errors accurately (0.542917ms)
+✔ requestExtract (manual extract HTTP contract) (0.566167ms)
+▶ CoverageMenuBlock — overlapping activity, poll and POST reads
+  ✔ reconciles after a POST and publishes slow reads without poll starvation (45.69925ms)
+✔ CoverageMenuBlock — overlapping activity, poll and POST reads (45.787334ms)
+▶ CoverageMenuBlock — settles the click even without a running observation
+  ✔ fast failure (1.873333ms)
+  ✔ fresh refusal with an older server error (1.344833ms)
+  ✔ nothing uncovered (1.26825ms)
+  ✔ already finished after 409 (1.129208ms)
+  ✔ failed status read after admission (1.338208ms)
+✔ CoverageMenuBlock — settles the click even without a running observation (7.068334ms)
+ℹ tests 27
+ℹ suites 9
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1601.946208
+
+--- /tmp/issue-62/recovery/keyboard-regression-tests.log ---
+✔ closed dialogs and provider SSR do not access browser globals (10.544167ms)
+✔ preserves the visual frame and selects first editable text rather than a button (21.067833ms)
+✔ includes editable number inputs in default focus without changing native types or steppers (9.129458ms)
+✔ uses explicit initial focus, otherwise a programmatically focusable heading (8.941458ms)
+✔ resolves an app-root widget popup's modal ownership from its DOM anchor (9.491ms)
+✔ routes React leaf Escape before modal dismissal and still delivers prevented Tab (9.012875ms)
+✔ reconciles cached replacement after real modal isolation cleanup and keeps rapid batched focus authority (22.137667ms)
+✔ retains qualified backdrop gestures rather than generic outside dismissal (6.666083ms)
+✔ keeps covered parents mounted and painted while isolating the child (15.86025ms)
+▶ interaction layer ordering and close ownership
+  ✔ snapshots Escape without preventing it; one event never reaches an exposed parent (2.326375ms)
+  ✔ leaf claims and ordinary preventDefault win before shared dismissal (0.21775ms)
+  ✔ a refusing owner consumes Escape instead of dismissing or falling through (0.365125ms)
+  ✔ closing the event owner in a leaf cannot promote the parent for the same event (0.13225ms)
+  ✔ prevents native Tab without stopping target propagation (0.230292ms)
+  ✔ popTo walks top-down once, stops on any non-closed result and never queues (0.386333ms)
+  ✔ popTo does not invoke anything below a blocked top and treats void conservatively (0.098917ms)
+  ✔ supports child-first React layout registration without paint/owner inversion (0.128792ms)
+  ✔ visual ancestry is not lifetime ownership: removing a plugin does not destroy Settings (0.111208ms)
+✔ interaction layer ordering and close ownership (4.474042ms)
+▶ DOM ownership, focus and opening authority
+  ✔ resolves DOM anchors across unrelated React ancestry and keeps popup hosts outside visual clipping (0.368042ms)
+  ✔ excludes covered controls while permitting a nonmodal view's sidebar (1.264334ms)
+  ✔ only the top popup's own origin can opt into its thinking shortcut (0.566959ms)
+  ✔ late opening reads are invalidated by intervening surfaces, newer intents, or disposed requests (0.208375ms)
+  ✔ a newer explicit focus choice revokes an old return ticket without needing a new surface (0.094458ms)
+  ✔ return tickets cannot focus detached, disabled, hidden, covered, or superseded openers (0.219167ms)
+✔ DOM ownership, focus and opening authority (2.824083ms)
+✔ clicking the Plan chip toggles the plan popup and aria-expanded state (244.643458ms)
+ℹ tests 25
+ℹ suites 2
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2153.831792
