@@ -132,6 +132,21 @@ for (const stopReason of ["toolUse", "length"]) {
 	});
 }
 
+test("positional explanation returns through the existing model-visible validation/repair loop", async () => {
+	const bad = { ...valid, explanation: "The first option is correct." };
+	const { engine, histories } = scripted([() => assistant(bad), replacement]);
+	const id = configured();
+	await turn(id, { type: "text", text: "offline positional explanation fixture" }, engine);
+	const messages = chatStore.getChat(id)!.messages;
+	assert.equal(histories.length, 2, "only the existing retry, no separate reviewer call");
+	assert.match(JSON.stringify(histories[1]), /explanation must identify answers by content/);
+	const rejected = messages.find(m => m.role === "toolResult" && m.toolCallId === "bad");
+	assert.ok(rejected?.role === "toolResult" && rejected.isError);
+	assert.equal(pendingQuestionOf(messages)?.toolCallId, "replacement");
+	assert.deepEqual(pendingQuestionOf(messages)?.input, valid);
+	assert.equal(malformedQuestionsOf(messages).length, 0);
+});
+
 test("manual recovery preserves history and successful sibling tools, sends errors instead of learner answers", async () => {
 	const bad = assistant();
 	if (bad.role === "assistant") bad.content.push(fauxToolCall("save_note", {}, { id: "note" }));

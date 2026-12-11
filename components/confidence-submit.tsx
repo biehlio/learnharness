@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { useMobileSession } from "./mobile-session";
 import { ArrowUpIcon } from "lucide-react";
 import { CONFIDENCE_STOPS } from "@/src/core";
 import { CONFIDENCE_COLORS } from "./confidence-rail";
@@ -16,7 +17,7 @@ const CX = 112;
 const CY = 104;
 const RADIUS = 84;
 // Concentric with the slider, with 12px beyond its 10px thumb. Continue
-// inward around Submit instead of leaving a rectangular upper-left corner.
+// inward around the anchor instead of leaving a rectangular upper-left corner.
 const BACKGROUND_PATH = "M 124 10 A 106 106 0 0 0 18 116 L 18 140 Q 18 152 30 152 L 140 152 Q 152 152 152 140 L 152 22 Q 152 10 140 10 Z";
 
 /** Confidence runs from the leftmost point to the top of a quarter circle. */
@@ -42,29 +43,37 @@ interface ConfidenceSubmitProps {
 	open: boolean;
 	index: number;
 	disabled: boolean;
+	submitDisabled: boolean;
 	onChange(index: number): void;
-	onSubmit(): void;
+	onOpen(): void;
+	dontKnow: boolean;
 	onClose(): void;
 	popupRef: RefObject<HTMLDivElement | null>;
 }
 
-/** Mobile's submit slot stays in the form; its popup escapes dock clipping.
- * The foreground submit is an explicit action, never a second form submission.
- */
+/** The independent confidence popup escapes dock clipping; Submit stays in the form. */
 export function MobileConfidenceSubmit(props: ConfidenceSubmitProps) {
 	const anchorRef = useRef<HTMLButtonElement>(null);
 	const id = useId();
-	return <>
-		<Button ref={anchorRef} type="submit" aria-label="Submit answer" aria-haspopup="dialog" aria-expanded={props.open}
-			aria-controls={props.open ? id : undefined} aria-hidden={props.open || undefined} tabIndex={props.open ? -1 : undefined}
-			disabled={props.disabled} className="ml-auto size-11 shrink-0 rounded-lg p-0" style={props.open ? { visibility: "hidden" } : undefined}>
+	const controlsOpen = useMobileSession()?.controlsOpen ?? false;
+	useEffect(() => { if (controlsOpen && props.open) props.onClose(); }, [controlsOpen, props.open, props.onClose]);
+	return <div className="ml-auto flex shrink-0 items-center gap-2">
+		<Button ref={anchorRef} type="button" variant="outline" data-confidence-trigger=""
+			aria-label={props.dontKnow ? "Answer confidence unavailable" : `Answer confidence: ${CONFIDENCE_STOPS[props.index]}%`}
+			aria-haspopup="dialog" aria-expanded={props.open} aria-controls={props.open ? id : undefined}
+			disabled={props.dontKnow || props.disabled} className="h-11 min-w-11 rounded-lg px-2"
+			onKeyDown={event => { if (event.key === "Enter" || event.key === " ") event.stopPropagation(); }}
+			onClick={props.onOpen}>
+			{props.dontKnow ? "—" : `${CONFIDENCE_STOPS[props.index]}%`}
+		</Button>
+		<Button type="submit" aria-label="Submit answer" disabled={props.submitDisabled} className="size-11 rounded-lg p-0">
 			<ArrowUpIcon aria-hidden className="size-4" />
 		</Button>
-		{props.open && <ConfidencePopup {...props} anchorRef={anchorRef} id={id} />}
-	</>;
+		{props.open && !controlsOpen && <ConfidencePopup {...props} anchorRef={anchorRef} id={id} />}
+	</div>;
 }
 
-function ConfidencePopup({ anchorRef, id, index, disabled, onChange, onSubmit, onClose, popupRef }: ConfidenceSubmitProps & {
+function ConfidencePopup({ anchorRef, id, index, disabled, onChange, onClose, popupRef }: ConfidenceSubmitProps & {
 	anchorRef: RefObject<HTMLButtonElement | null>; id: string;
 }) {
 	const controller = useInteractionLayers();
@@ -74,7 +83,7 @@ function ConfidencePopup({ anchorRef, id, index, disabled, onChange, onSubmit, o
 	const focused = useRef(false);
 	const close = useCallback((reason: string) => {
 		onClose();
-		if (reason === "escape") requestAnimationFrame(() => {
+		if (reason === "escape" || reason === "adjustment") requestAnimationFrame(() => {
 			if (controller.isElementEligible(anchorRef.current)) anchorRef.current?.focus({ preventScroll: true });
 		});
 	}, [onClose, anchorRef, controller]);
@@ -133,7 +142,7 @@ function ConfidencePopup({ anchorRef, id, index, disabled, onChange, onSubmit, o
 			if (event.key === "Enter" && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && !event.nativeEvent.isComposing) {
 				event.preventDefault();
 				event.stopPropagation();
-				if (!event.repeat && !disabled) onSubmit();
+				if (!event.repeat && !disabled) close("adjustment");
 			}
 		}}>
 		<div ref={surfaceRef} data-testid="confidence-popup-surface" className="pointer-events-auto absolute inset-0 bg-card p-3"
@@ -152,7 +161,12 @@ function ConfidencePopup({ anchorRef, id, index, disabled, onChange, onSubmit, o
 					move(event);
 				}}
 				onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event); }}
-				onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
+				onPointerUp={event => {
+					if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+					move(event);
+					event.currentTarget.releasePointerCapture(event.pointerId);
+					close("adjustment");
+				}}
 				onKeyDown={event => {
 					if (!controller.isElementEligible(popupRef.current)) return;
 					const delta = ["ArrowUp", "ArrowRight"].includes(event.key) ? 1 : ["ArrowDown", "ArrowLeft"].includes(event.key) ? -1 : 0;
@@ -168,9 +182,5 @@ function ConfidencePopup({ anchorRef, id, index, disabled, onChange, onSubmit, o
 				<text x={64} y={110} textAnchor="middle" fill={color} className="font-mono text-xs">{value}%</text>
 			</svg>
 		</div>
-		<Button type="button" aria-label="Submit answer" aria-expanded="true" aria-controls={id} disabled={disabled}
-			className="pointer-events-auto absolute size-11 rounded-lg p-0" style={{ left: placement?.buttonLeft, top: placement?.buttonTop }} onClick={onSubmit}>
-			<ArrowUpIcon aria-hidden className="size-4" />
-		</Button>
 	</div>, portal);
 }

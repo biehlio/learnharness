@@ -1,0 +1,28 @@
+{
+  "session": "chat_mxj9dlyy_964317a0",
+  "verifiedVia": "GET /api/chats/chat_mxj9dlyy_964317a0",
+  "kind": "practice",
+  "turnInFlight": false,
+  "thinkingCount": 1,
+  "problemCallId": "call_ee47582d27524efeae49f9c20a7c9997|fc_0650cc88157e7ac6016b1c3276b69487d0bdba818a5e227962",
+  "concludeCount": 1,
+  "outcome": "solved",
+  "messageCount": 7,
+  "sameTabResolvedReload": {
+    "noStaleEditorOrCard": true,
+    "noAutomaticMutation": true,
+    "apiMutations": [],
+    "unchangedMessageCount": true
+  },
+  "controls": {
+    "phase": "Practice",
+    "noCoverage": true,
+    "escapeClose": true
+  },
+  "overflow": false,
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "priorAction": "action-1797010070488.result confirms draft reload, hide/reopen and explicit submission completed before timeout"
+}

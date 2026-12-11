@@ -1,0 +1,1632 @@
+Original worker RED/GREEN (preserved verbatim):
+\n--- /tmp/issue-61/red-built-in.log ---
+✔ usage-only reads neither adopt a transcript nor supersede a canonical read (8.415917ms)
+▶ postInputEvent (the 409 identity-retry)
+  ✔ the model's default fetch is RECEIVER-SAFE (the browser 'Illegal invocation' pin) (0.242708ms)
+  ✔ passes non-409 responses through untouched (0.196209ms)
+  ✔ plugin answers return a readable busy refusal without polling or automatically invoking grading again (0.152166ms)
+  ✔ waits out the turn, then re-POSTs the SAME event body (identity retry) (23.21475ms)
+  ✔ never reads the record — the event is the only payload (11.436792ms)
+  ✔ loops on repeated 409s, re-POSTing the same event each time (21.651292ms)
+  ✔ gives up after the deadline and surfaces the last 409 (108.269959ms)
+✔ postInputEvent (the 409 identity-retry) (165.464958ms)
+▶ send (one input event, verbatim consumption)
+  ✔ optimistically appends the text, POSTs {chatId, input}, consumes to [DONE] (9.2505ms)
+  ✔ N id-less updates replace the SAME tail slot (the per-chunk divider bug pin) (7.104791ms)
+  ✔ a 503 refusal surfaces the RAW body text (parseModelsRefusal's contract) (0.292583ms)
+  ✔ the optimistic answer result attaches to the pending quiz part at once (2.137416ms)
+  ✔ ignores the question placeholder's clean execution end (fork 2) and keeps errors (3.870292ms)
+  ✔ Wave C: markers injected mid-run (custom role, follow-up delivery) append to the tail by id (0.506125ms)
+  ✔ a provider error rides VERBATIM (owner ruling) — no masking anywhere (0.621916ms)
+✔ send (one input event, verbatim consumption) (24.0035ms)
+▶ provider-error banner (live and saved)
+  ✔ restores an empty failed response on load and full sync without adding a transcript card (0.344167ms)
+  ✔ uses the existing fallback wording when the saved failure has no error text (0.12125ms)
+  ✔ substantive later input/output supersedes the failure, including aborts (0.821708ms)
+  ✔ plan and compaction markers preserve the banner on sync, adoption and reopen (0.646459ms)
+  ✔ a newer live message supersedes the failure before its response finishes (0.145458ms)
+  ✔ does not treat an unfinished assistant's error-shaped partial as a completed failure (0.108583ms)
+  ✔ hides the old failure during the optimistic text wait, then shows a new live failure (1.821ms)
+  ✔ hides the old failure during the optimistic continue wait, then shows a new live failure (1.75275ms)
+  ✔ hides the old failure during the optimistic retry wait, then shows a new live failure (0.565958ms)
+  ✔ hides the old failure immediately on fresh-mount reattach, and restores final-entry truth at idle (0.296833ms)
+  ✔ recovers a failure that settled before the submitter could attach to its stream (0.469625ms)
+  ✔ a newer live provider failure replaces an earlier attachment error immediately (0.442542ms)
+  ✔ an aborted older consume cannot restore the old banner during a replacement reattach (0.567042ms)
+  ✔ keeps loop/request errors transient, with the existing precedence and clearError behavior (0.2635ms)
+✔ provider-error banner (live and saved) (8.582041ms)
+▶ truncated stream recovery
+  ✔ reattaches once after EOF without DONE and replaces the incomplete replay (0.598ms)
+  ✔ surfaces an error after a second truncation without retrying the input (0.406416ms)
+  ✔ reports the approved connection error when the recovery record read fails (0.295916ms)
+  ✔ accepts turn-settled when the original turn finished during the disconnection (0.379625ms)
+  ✔ also recovers a rejected body read but does not relabel event-application bugs (0.660333ms)
+  ✔ recovers an AbortError body rejection unless the view was actually cancelled (0.3995ms)
+  ✔ uses the approved drop message when recovery record headers arrive but its body read fails (0.310833ms)
+  ✔ preserves malformed-event diagnostics rather than calling them network drops (0.299792ms)
+  ✔ reports a failed recovery stream request without attempting a third attachment (0.35925ms)
+  ✔ a superseded consume cannot recover or overwrite its replacement's state (0.335375ms)
+✔ truncated stream recovery (4.197584ms)
+▶ automatic continuation after recovery failure
+  ✔ a retained failure seeds the banner and blocks continuation even after banner dismissal (0.595875ms)
+  ✔ a new server-owned turn clears the retained banner without releasing Thinking (0.142917ms)
+  ✔ a live failed save cannot auto-continue the accepted answer during canonical sync (0.1635ms)
+  ✔ a healthy owed continuation still starts once through the normal send gate (0.325166ms)
+✔ automatic continuation after recovery failure (1.293667ms)
+▶ answer submission recovery
+  ✔ restores the question after a failed POST and checks the record before another POST (4.072208ms)
+  ✔ retains all submitted draft channels until the canonical answer resolves the call (0.897042ms)
+  ✖ recovers same-tab built-in work only for its canonical occurrence and input (0.250125ms)
+  ✔ a final 409 restores the question instead of leaving an optimistic answer (0.462584ms)
+  ✔ does not repost an answer whose acceptance acknowledgement was lost (0.998416ms)
+  ✔ reattaches to an accepted running turn instead of posting another answer (0.933334ms)
+  ✔ keeps the question and makes no further POST while reconciliation is unreachable (0.573125ms)
+  ✔ does not undo an acknowledged dismissal when an unrelated send's record read fails (0.583791ms)
+  ✔ restores an unconfirmed optimistic answer when the post-ack record read fails (0.710042ms)
+  ✔ preserves the existing POST/409-wait path for a new text submission after an error (7.636083ms)
+  ✔ preserves the existing POST/409-wait path for a new thinking submission after an error (1.747458ms)
+  ✔ accepts immediate/recovery submissions and dismissals while a live question placeholder is in the tail (1.691958ms)
+  ✔ does not mistake an old same-id answer for resolution of the current question during recovery (1.133667ms)
+  ✔ adopts a newer same-id occurrence instead of reposting an older question's answer (0.954458ms)
+  ✔ rejects stale render callbacks locally, including same-id silent dismissals (0.59975ms)
+  ✔ uses the newest occurrence's tool for optimistic answers and dismissals (0.92275ms)
+  ✔ does not leak drafts between same-id questions, and preserves unique-id live handover (0.834375ms)
+  ✔ adopts a changed pending question instead of sending the stale answer (0.662291ms)
+✖ answer submission recovery (25.93825ms)
+▶ resumeStream (the reattach path)
+  ✔ refetches the record, then GETs the stream endpoint (0.459583ms)
+  ✔ ATTACH-FIRST (owner, reattach round 2026-10-02): a fresh-mount reattach skips the blocking record refetch (0.230375ms)
+  ✔ OPTIMISTIC SUBMIT (owner, optimistic round 2026-10-02): send flips status synchronously — the placeholder is live before the server answers anything (0.150875ms)
+  ✔ PROTOCOL EVENTS RELEASE NOTHING (owner, optimistic round 3): agent_start keeps the placeholder; the first APPLIED event flips streaming (52.821083ms)
+  ✔ SESSION START SURVIVES A STOP() RACING THE SUBMIT (owner, 2026-10-10 — the dead-practice-start postmortem) (5.003166ms)
+  ✔ REATTACH REPLAYS ONTO A CLEAN SLATE (owner, optimistic round 3): an aborted attempt's partials never double (26.27225ms)
+  ✔ turn-settled fires the settle hook and ends cleanly (0.34825ms)
+  ✔ a replayed CONTINUATION mounts BESIDE the seeded message (the SDK replace-last seam is dead) (0.456167ms)
+  ✔ survives a body split byte-by-byte across reads (the framing pin) (1.447708ms)
+  ✔ an unhappy endpoint surfaces the error banner (0.218875ms)
+✔ resumeStream (the reattach path) (87.56725ms)
+▶ adoptRecord — append-only adoption
+  ✔ splices a server-added steer between the record and the live tail (0.29425ms)
+  ✔ drops a staged steer from the live tail when adoption returns the same server id (0.1645ms)
+  ✔ reconciles a probe wake wire-first, including repeated events and adoption (0.614292ms)
+  ✔ reconciles a probe wake record-first, including repeated events and adoption (0.462334ms)
+  ✔ reconciles a probe wake record-between-events, including repeated events and adoption (0.345709ms)
+  ✔ reattaches a probe wake already in refetched history without duplicating its replay (0.578ms)
+  ✔ reattaches a probe wake already in seeded history without duplicating its replay (0.29625ms)
+  ✔ reconciles a job wake wire-first, including repeated events and adoption (0.399625ms)
+  ✔ reconciles a job wake record-first, including repeated events and adoption (0.343834ms)
+  ✔ reconciles a job wake record-between-events, including repeated events and adoption (0.373292ms)
+  ✔ reattaches a job wake already in refetched history without duplicating its replay (0.411ms)
+  ✔ reattaches a job wake already in seeded history without duplicating its replay (0.290125ms)
+  ✔ a missing base id (record rewrite) bails — the idle full sync is the net (0.103709ms)
+  ✔ absorbs the optimistic entries the record has taken over (no doubled bubbles) (0.128291ms)
+  ✔ setMessages is the full snapshot swap (the idle settle sync) (0.119334ms)
+✔ adoptRecord — append-only adoption (5.107625ms)
+▶ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls)
+  ✔ a record ending on a fully-answered tool call continues (0.156709ms)
+  ✔ text-tailed records never continue (0.04875ms)
+  ✔ a dangling question never fires a turn (the dock owns it) (0.048583ms)
+  ✔ parallel quizzes: only ALL-answered continues (the dock still owns the open one) (0.117833ms)
+  ✔ an orphan result (no asking assistant) never continues (0.050167ms)
+✔ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls) (0.4885ms)
+▶ the dismissal pause (needsContinuation + endsInDismissal)
+  ✔ an all-dismissed tail demands NO continuation — the session waits for the user (0.129083ms)
+  ✔ parallel dismissals: each silent write its own call — still paused (0.075125ms)
+  ✔ mixed tail answered-then-dismissed: the LAST resolution decides — no wake (round-1 incident) (0.065333ms)
+  ✔ mixed tail dismissed-then-answered: the answer IS owed its reaction (round-2 wake) (0.07775ms)
+  ✔ any user message un-pauses (the derived tail flips) (0.055125ms)
+  ✔ a normal answer is not a dismissal (the predicate stays honest) (0.048167ms)
+✔ the dismissal pause (needsContinuation + endsInDismissal) (0.511167ms)
+▶ pendingCallTool
+  ✔ finds the dangling call's tool name (the optimistic answer's stamp) (0.04925ms)
+✔ pendingCallTool (0.069333ms)
+▶ newAnswerResult two audiences
+  ✔ MODEL sees the compact learner-only record; details keeps the FULL graded answer (0.186792ms)
+✔ newAnswerResult two audiences (0.205458ms)
+▶ the live-view law — live is positive evidence, not session busyness
+  ✔ a settled problem call NEVER renders live during another turn (the two-spinner bug) (0.118667ms)
+  ✔ a call in THIS turn's streaming message stays input-streaming (the shimmer's true home) (0.161667ms)
+  ✔ a DANGLING call in a settled message is the dock's pending — not a mid-turn shimmer (0.065584ms)
+✔ the live-view law — live is positive evidence, not session busyness (0.376958ms)
+▶ absorbed — the custom role (the doubled thinking card)
+  ✔ absorbs the optimistic thinking marker by customType + details (0.155208ms)
+  ✔ the adoption window cannot double the card (model-level end-to-end) (0.241084ms)
+✔ absorbed — the custom role (the doubled thinking card) (0.4255ms)
+ℹ tests 104
+ℹ suites 14
+ℹ pass 103
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 822.134916
+
+✖ failing tests:
+
+test at tests/session-core.test.ts:7:24247
+✖ recovers same-tab built-in work only for its canonical occurrence and input (0.250125ms)
+  TypeError: m.recoverDrafts is not a function
+      at mount (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/session-core.test.ts:974:6)
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/session-core.test.ts:978:17)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:788:7)
+\n--- /tmp/issue-61/green-built-in.log ---
+✔ usage-only reads neither adopt a transcript nor supersede a canonical read (9.071875ms)
+▶ postInputEvent (the 409 identity-retry)
+  ✔ the model's default fetch is RECEIVER-SAFE (the browser 'Illegal invocation' pin) (0.261334ms)
+  ✔ passes non-409 responses through untouched (0.20675ms)
+  ✔ plugin answers return a readable busy refusal without polling or automatically invoking grading again (0.158667ms)
+  ✔ waits out the turn, then re-POSTs the SAME event body (identity retry) (23.019334ms)
+  ✔ never reads the record — the event is the only payload (11.499916ms)
+  ✔ loops on repeated 409s, re-POSTing the same event each time (21.741041ms)
+  ✔ gives up after the deadline and surfaces the last 409 (110.332459ms)
+✔ postInputEvent (the 409 identity-retry) (167.561625ms)
+▶ send (one input event, verbatim consumption)
+  ✔ optimistically appends the text, POSTs {chatId, input}, consumes to [DONE] (10.221209ms)
+  ✔ N id-less updates replace the SAME tail slot (the per-chunk divider bug pin) (7.040875ms)
+  ✔ a 503 refusal surfaces the RAW body text (parseModelsRefusal's contract) (0.285583ms)
+  ✔ the optimistic answer result attaches to the pending quiz part at once (2.133041ms)
+  ✔ ignores the question placeholder's clean execution end (fork 2) and keeps errors (3.845042ms)
+  ✔ Wave C: markers injected mid-run (custom role, follow-up delivery) append to the tail by id (0.4795ms)
+  ✔ a provider error rides VERBATIM (owner ruling) — no masking anywhere (0.586958ms)
+✔ send (one input event, verbatim consumption) (24.8175ms)
+▶ provider-error banner (live and saved)
+  ✔ restores an empty failed response on load and full sync without adding a transcript card (0.345833ms)
+  ✔ uses the existing fallback wording when the saved failure has no error text (0.129291ms)
+  ✔ substantive later input/output supersedes the failure, including aborts (0.73025ms)
+  ✔ plan and compaction markers preserve the banner on sync, adoption and reopen (0.645084ms)
+  ✔ a newer live message supersedes the failure before its response finishes (0.149542ms)
+  ✔ does not treat an unfinished assistant's error-shaped partial as a completed failure (0.105792ms)
+  ✔ hides the old failure during the optimistic text wait, then shows a new live failure (1.848333ms)
+  ✔ hides the old failure during the optimistic continue wait, then shows a new live failure (0.669541ms)
+  ✔ hides the old failure during the optimistic retry wait, then shows a new live failure (1.823834ms)
+  ✔ hides the old failure immediately on fresh-mount reattach, and restores final-entry truth at idle (0.3115ms)
+  ✔ recovers a failure that settled before the submitter could attach to its stream (0.489959ms)
+  ✔ a newer live provider failure replaces an earlier attachment error immediately (0.437958ms)
+  ✔ an aborted older consume cannot restore the old banner during a replacement reattach (0.547458ms)
+  ✔ keeps loop/request errors transient, with the existing precedence and clearError behavior (0.265834ms)
+✔ provider-error banner (live and saved) (8.72325ms)
+▶ truncated stream recovery
+  ✔ reattaches once after EOF without DONE and replaces the incomplete replay (0.599167ms)
+  ✔ surfaces an error after a second truncation without retrying the input (0.409375ms)
+  ✔ reports the approved connection error when the recovery record read fails (0.294708ms)
+  ✔ accepts turn-settled when the original turn finished during the disconnection (0.344916ms)
+  ✔ also recovers a rejected body read but does not relabel event-application bugs (0.61475ms)
+  ✔ recovers an AbortError body rejection unless the view was actually cancelled (0.406083ms)
+  ✔ uses the approved drop message when recovery record headers arrive but its body read fails (0.308166ms)
+  ✔ preserves malformed-event diagnostics rather than calling them network drops (0.299667ms)
+  ✔ reports a failed recovery stream request without attempting a third attachment (0.357916ms)
+  ✔ a superseded consume cannot recover or overwrite its replacement's state (0.32575ms)
+✔ truncated stream recovery (4.10575ms)
+▶ automatic continuation after recovery failure
+  ✔ a retained failure seeds the banner and blocks continuation even after banner dismissal (0.586166ms)
+  ✔ a new server-owned turn clears the retained banner without releasing Thinking (0.150125ms)
+  ✔ a live failed save cannot auto-continue the accepted answer during canonical sync (0.169875ms)
+  ✔ a healthy owed continuation still starts once through the normal send gate (0.326208ms)
+✔ automatic continuation after recovery failure (1.302083ms)
+▶ answer submission recovery
+  ✔ restores the question after a failed POST and checks the record before another POST (4.057792ms)
+  ✔ retains all submitted draft channels until the canonical answer resolves the call (0.690416ms)
+  ✔ recovers same-tab built-in work only for its canonical occurrence and input (3.450291ms)
+  ✔ a final 409 restores the question instead of leaving an optimistic answer (0.32775ms)
+  ✔ does not repost an answer whose acceptance acknowledgement was lost (0.679625ms)
+  ✔ reattaches to an accepted running turn instead of posting another answer (0.849917ms)
+  ✔ keeps the question and makes no further POST while reconciliation is unreachable (0.511708ms)
+  ✔ does not undo an acknowledged dismissal when an unrelated send's record read fails (0.49925ms)
+  ✔ restores an unconfirmed optimistic answer when the post-ack record read fails (0.686166ms)
+  ✔ preserves the existing POST/409-wait path for a new text submission after an error (6.7135ms)
+  ✔ preserves the existing POST/409-wait path for a new thinking submission after an error (1.770833ms)
+  ✔ accepts immediate/recovery submissions and dismissals while a live question placeholder is in the tail (1.653625ms)
+  ✔ does not mistake an old same-id answer for resolution of the current question during recovery (1.382083ms)
+  ✔ adopts a newer same-id occurrence instead of reposting an older question's answer (0.893334ms)
+  ✔ rejects stale render callbacks locally, including same-id silent dismissals (0.475208ms)
+  ✔ uses the newest occurrence's tool for optimistic answers and dismissals (0.759875ms)
+  ✔ does not leak drafts between same-id questions, and preserves unique-id live handover (0.674084ms)
+  ✔ adopts a changed pending question instead of sending the stale answer (0.467209ms)
+✔ answer submission recovery (26.783042ms)
+▶ resumeStream (the reattach path)
+  ✔ refetches the record, then GETs the stream endpoint (0.383417ms)
+  ✔ ATTACH-FIRST (owner, reattach round 2026-10-02): a fresh-mount reattach skips the blocking record refetch (0.204959ms)
+  ✔ OPTIMISTIC SUBMIT (owner, optimistic round 2026-10-02): send flips status synchronously — the placeholder is live before the server answers anything (0.135625ms)
+  ✔ PROTOCOL EVENTS RELEASE NOTHING (owner, optimistic round 3): agent_start keeps the placeholder; the first APPLIED event flips streaming (52.587ms)
+  ✔ SESSION START SURVIVES A STOP() RACING THE SUBMIT (owner, 2026-10-10 — the dead-practice-start postmortem) (6.299875ms)
+  ✔ REATTACH REPLAYS ONTO A CLEAN SLATE (owner, optimistic round 3): an aborted attempt's partials never double (26.836458ms)
+  ✔ turn-settled fires the settle hook and ends cleanly (1.043917ms)
+  ✔ a replayed CONTINUATION mounts BESIDE the seeded message (the SDK replace-last seam is dead) (0.676666ms)
+  ✔ survives a body split byte-by-byte across reads (the framing pin) (1.329917ms)
+  ✔ an unhappy endpoint surfaces the error banner (0.675959ms)
+✔ resumeStream (the reattach path) (90.43675ms)
+▶ adoptRecord — append-only adoption
+  ✔ splices a server-added steer between the record and the live tail (0.283791ms)
+  ✔ drops a staged steer from the live tail when adoption returns the same server id (0.124ms)
+  ✔ reconciles a probe wake wire-first, including repeated events and adoption (0.898667ms)
+  ✔ reconciles a probe wake record-first, including repeated events and adoption (0.279209ms)
+  ✔ reconciles a probe wake record-between-events, including repeated events and adoption (0.250167ms)
+  ✔ reattaches a probe wake already in refetched history without duplicating its replay (0.583708ms)
+  ✔ reattaches a probe wake already in seeded history without duplicating its replay (0.287792ms)
+  ✔ reconciles a job wake wire-first, including repeated events and adoption (0.321792ms)
+  ✔ reconciles a job wake record-first, including repeated events and adoption (0.258292ms)
+  ✔ reconciles a job wake record-between-events, including repeated events and adoption (0.257792ms)
+  ✔ reattaches a job wake already in refetched history without duplicating its replay (0.351584ms)
+  ✔ reattaches a job wake already in seeded history without duplicating its replay (0.249208ms)
+  ✔ a missing base id (record rewrite) bails — the idle full sync is the net (0.136792ms)
+  ✔ absorbs the optimistic entries the record has taken over (no doubled bubbles) (0.129583ms)
+  ✔ setMessages is the full snapshot swap (the idle settle sync) (0.120958ms)
+✔ adoptRecord — append-only adoption (4.668875ms)
+▶ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls)
+  ✔ a record ending on a fully-answered tool call continues (0.1425ms)
+  ✔ text-tailed records never continue (0.03975ms)
+  ✔ a dangling question never fires a turn (the dock owns it) (0.041291ms)
+  ✔ parallel quizzes: only ALL-answered continues (the dock still owns the open one) (0.102667ms)
+  ✔ an orphan result (no asking assistant) never continues (0.049334ms)
+✔ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls) (0.437375ms)
+▶ the dismissal pause (needsContinuation + endsInDismissal)
+  ✔ an all-dismissed tail demands NO continuation — the session waits for the user (0.110417ms)
+  ✔ parallel dismissals: each silent write its own call — still paused (0.391541ms)
+  ✔ mixed tail answered-then-dismissed: the LAST resolution decides — no wake (round-1 incident) (0.492709ms)
+  ✔ mixed tail dismissed-then-answered: the answer IS owed its reaction (round-2 wake) (0.099042ms)
+  ✔ any user message un-pauses (the derived tail flips) (0.053833ms)
+  ✔ a normal answer is not a dismissal (the predicate stays honest) (0.051125ms)
+✔ the dismissal pause (needsContinuation + endsInDismissal) (1.299125ms)
+▶ pendingCallTool
+  ✔ finds the dangling call's tool name (the optimistic answer's stamp) (0.05525ms)
+✔ pendingCallTool (0.078083ms)
+▶ newAnswerResult two audiences
+  ✔ MODEL sees the compact learner-only record; details keeps the FULL graded answer (0.218125ms)
+✔ newAnswerResult two audiences (0.238834ms)
+▶ the live-view law — live is positive evidence, not session busyness
+  ✔ a settled problem call NEVER renders live during another turn (the two-spinner bug) (0.164083ms)
+  ✔ a call in THIS turn's streaming message stays input-streaming (the shimmer's true home) (0.147584ms)
+  ✔ a DANGLING call in a settled message is the dock's pending — not a mid-turn shimmer (0.056834ms)
+✔ the live-view law — live is positive evidence, not session busyness (0.398625ms)
+▶ absorbed — the custom role (the doubled thinking card)
+  ✔ absorbs the optimistic thinking marker by customType + details (0.20675ms)
+  ✔ the adoption window cannot double the card (model-level end-to-end) (0.688875ms)
+✔ absorbed — the custom role (the doubled thinking card) (0.935792ms)
+ℹ tests 104
+ℹ suites 14
+ℹ pass 104
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 886.9
+\n--- /tmp/issue-61/red-structured-question.log ---
+▶ bounded plugin question frontend
+  ✔ publishes synchronously, requires adopted current handle and preserves every finite JSON falsy answer (0.898416ms)
+  ✔ drops stale publications and disposes handles returned after async abort (0.078666ms)
+  ✔ awaits async transcript publication before the submission snapshot (0.10125ms)
+  ✔ privately claims editing keys once without confusing prevented Tab and preserves composing Enter default (0.159084ms)
+  ✔ absent key hook delegates Enter submission and Shift+Enter editing to host defaults (0.149375ms)
+  ✔ pass key hook delegates Enter submission and Shift+Enter editing to host defaults (0.080625ms)
+  ✔ an explicit handled Enter overrides the host default, but cannot override reserved submit chords (0.090208ms)
+  ✔ absent Escape hook yields the same event to local host navigation, not submit or global abort (0.104167ms)
+  ✔ pass Escape hook yields the same event to local host navigation, not submit or global abort (0.057708ms)
+  ✔ handled Escape stays with the editor; modified, composing, ineligible and non-editor Escape never navigate (0.104125ms)
+  ✔ terminal readiness waits explicit GET adoption even without any global settlement event (12.726666ms)
+  ✔ a superseded terminal GET cannot overwrite or invoke settlement for its replacement consume (0.629875ms)
+  ✔ GET failure remains gated and reconciliation retry never POSTs a teacher turn (1.006083ms)
+  ✔ draft identity survives repeated canonical adoption and native duplicate IDs do not cross occurrences (0.639083ms)
+  ✔ renderer registrations are owner scoped, validated, receiver-bound and removed with activation (0.705542ms)
+✔ bounded plugin question frontend (18.063666ms)
+✖ recovers structured question data without restoring availability or bypassing canonical guards (1.323625ms)
+ℹ tests 16
+ℹ suites 1
+ℹ pass 15
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 511.724166
+
+✖ failing tests:
+
+test at tests/plugin-question-frontend.test.ts:1:13848
+✖ recovers structured question data without restoring availability or bypassing canonical guards (1.323625ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    {
+      answer: {
+  +     status: 'empty'
+  -     status: 'unready',
+  -     value: {
+  -       cases: [
+  -         2,
+  -         4
+  -       ],
+  -       files: [
+  -         {
+  -           code: 'const answer =',
+  -           name: 'solve.ts'
+  -         }
+  -       ]
+  -     }
+      },
+  +   readingThinking: '',
+  +   thinking: ''
+  -   readingThinking: 'while reading',
+  -   thinking: 'invariant'
+    }
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/plugin-question-frontend.test.ts:195:36)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Suite.postRun (node:internal/test_runner/test:1235:19)
+      at Suite.run (node:internal/test_runner/test:1531:10)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { answer: { status: 'empty' }, thinking: '', readingThinking: '' },
+    expected: { answer: { status: 'unready', value: [Object] }, thinking: 'invariant', readingThinking: 'while reading' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+\n--- /tmp/issue-61/green-structured-question.log ---
+▶ bounded plugin question frontend
+  ✔ publishes synchronously, requires adopted current handle and preserves every finite JSON falsy answer (1.04125ms)
+  ✔ drops stale publications and disposes handles returned after async abort (0.087708ms)
+  ✔ awaits async transcript publication before the submission snapshot (0.106917ms)
+  ✔ privately claims editing keys once without confusing prevented Tab and preserves composing Enter default (0.171333ms)
+  ✔ absent key hook delegates Enter submission and Shift+Enter editing to host defaults (0.14875ms)
+  ✔ pass key hook delegates Enter submission and Shift+Enter editing to host defaults (0.084875ms)
+  ✔ an explicit handled Enter overrides the host default, but cannot override reserved submit chords (0.091166ms)
+  ✔ absent Escape hook yields the same event to local host navigation, not submit or global abort (0.105666ms)
+  ✔ pass Escape hook yields the same event to local host navigation, not submit or global abort (0.0575ms)
+  ✔ handled Escape stays with the editor; modified, composing, ineligible and non-editor Escape never navigate (0.103292ms)
+  ✔ terminal readiness waits explicit GET adoption even without any global settlement event (13.240291ms)
+  ✔ a superseded terminal GET cannot overwrite or invoke settlement for its replacement consume (0.664333ms)
+  ✔ GET failure remains gated and reconciliation retry never POSTs a teacher turn (1.001583ms)
+  ✔ draft identity survives repeated canonical adoption and native duplicate IDs do not cross occurrences (0.667125ms)
+  ✔ renderer registrations are owner scoped, validated, receiver-bound and removed with activation (0.690833ms)
+✔ bounded plugin question frontend (18.892917ms)
+✔ recovers structured question data without restoring availability or bypassing canonical guards (1.825375ms)
+ℹ tests 16
+ℹ suites 1
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 527.89725
+\n--- /tmp/issue-61/red-structured-problem.log ---
+✔ problem renderer registration is owner-scoped, receiver-bound and removed with activation (2.376792ms)
+✔ server-read availability gates practice sends, and active draft identity survives canonical adoption (13.65025ms)
+✖ same-tab structured problem recovery is occurrence-bound and retains failed submission work (1.348709ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 330.243459
+
+✖ failing tests:
+
+test at tests/plugin-problem-frontend.test.ts:1:3714
+✖ same-tab structured problem recovery is occurrence-bound and retains failed submission work (1.348709ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    {
+      submission: {
+  +     status: 'empty'
+  -     status: 'ready',
+  -     value: {
+  -       cases: [
+  -         2,
+  -         4
+  -       ],
+  -       files: [
+  -         {
+  -           path: 'answer.ts',
+  -           text: 'return 42'
+  -         }
+  -       ]
+  -     }
+      },
+  +   thinking: ''
+  -   thinking: 'trace'
+    }
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/plugin-problem-frontend.test.ts:63:36)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { submission: { status: 'empty' }, thinking: '' },
+    expected: { submission: { status: 'ready', value: [Object] }, thinking: 'trace' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+\n--- /tmp/issue-61/green-structured-problem.log ---
+✔ problem renderer registration is owner-scoped, receiver-bound and removed with activation (2.148041ms)
+✔ server-read availability gates practice sends, and active draft identity survives canonical adoption (13.279667ms)
+✔ same-tab structured problem recovery is occurrence-bound and retains failed submission work (3.968625ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 555.284625
+\n--- /tmp/issue-61/red-edit-capture.log ---
+✔ question form resets on a newer question (unique call id) (39.659125ms)
+✔ question form resets on a newer question (reused call id) (9.605166ms)
+✔ live question validation → turn_end placeholder → canonical sync keeps the same form and typed reasoning (23.736125ms)
+✔ saving a unique live question preserves its mounted form and selection (15.692208ms)
+✖ phone answer edits recover before Submit through the session draft contract (6.328916ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1759.860667
+
+✖ failing tests:
+
+test at tests/pending-question-form.test.tsx:3:3097
+✖ phone answer edits recover before Submit through the session draft contract (6.328916ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Unfinished explanation/. Input:
+
+  'ExplainExplain?Your answer↵ submits · ⇧↵ newline'
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/pending-question-form.test.tsx:154:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'ExplainExplain?Your answer↵ submits · ⇧↵ newline',
+    expected: /Unfinished explanation/,
+    operator: 'match',
+    diff: 'simple'
+  }
+\n--- /tmp/issue-61/green-edit-capture.log ---
+✔ question form resets on a newer question (unique call id) (38.316667ms)
+✔ question form resets on a newer question (reused call id) (8.610042ms)
+✔ live question validation → turn_end placeholder → canonical sync keeps the same form and typed reasoning (27.759417ms)
+✔ saving a unique live question preserves its mounted form and selection (8.205584ms)
+✔ phone answer edits recover before Submit through the session draft contract (4.922ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1607.034333
+\n--- /tmp/issue-61/red-practice.log ---
+✔ usage-only reads neither adopt a transcript nor supersede a canonical read (10.457834ms)
+▶ postInputEvent (the 409 identity-retry)
+  ✔ the model's default fetch is RECEIVER-SAFE (the browser 'Illegal invocation' pin) (0.278334ms)
+  ✔ passes non-409 responses through untouched (0.210791ms)
+  ✔ plugin answers return a readable busy refusal without polling or automatically invoking grading again (0.185208ms)
+  ✔ waits out the turn, then re-POSTs the SAME event body (identity retry) (21.500542ms)
+  ✔ never reads the record — the event is the only payload (11.584959ms)
+  ✔ loops on repeated 409s, re-POSTing the same event each time (22.923584ms)
+  ✔ gives up after the deadline and surfaces the last 409 (111.255167ms)
+✔ postInputEvent (the 409 identity-retry) (168.235334ms)
+▶ send (one input event, verbatim consumption)
+  ✔ optimistically appends the text, POSTs {chatId, input}, consumes to [DONE] (6.316375ms)
+  ✔ N id-less updates replace the SAME tail slot (the per-chunk divider bug pin) (6.460584ms)
+  ✔ a 503 refusal surfaces the RAW body text (parseModelsRefusal's contract) (0.240875ms)
+  ✔ the optimistic answer result attaches to the pending quiz part at once (1.424083ms)
+  ✔ ignores the question placeholder's clean execution end (fork 2) and keeps errors (3.265042ms)
+  ✔ Wave C: markers injected mid-run (custom role, follow-up delivery) append to the tail by id (0.308666ms)
+  ✔ a provider error rides VERBATIM (owner ruling) — no masking anywhere (0.381333ms)
+✔ send (one input event, verbatim consumption) (18.541959ms)
+▶ provider-error banner (live and saved)
+  ✔ restores an empty failed response on load and full sync without adding a transcript card (0.226875ms)
+  ✔ uses the existing fallback wording when the saved failure has no error text (0.061792ms)
+  ✔ substantive later input/output supersedes the failure, including aborts (0.474834ms)
+  ✔ plan and compaction markers preserve the banner on sync, adoption and reopen (0.424292ms)
+  ✔ a newer live message supersedes the failure before its response finishes (0.088417ms)
+  ✔ does not treat an unfinished assistant's error-shaped partial as a completed failure (0.078583ms)
+  ✔ hides the old failure during the optimistic text wait, then shows a new live failure (1.486125ms)
+  ✔ hides the old failure during the optimistic continue wait, then shows a new live failure (1.653334ms)
+  ✔ hides the old failure during the optimistic retry wait, then shows a new live failure (1.62375ms)
+  ✔ hides the old failure immediately on fresh-mount reattach, and restores final-entry truth at idle (0.246875ms)
+  ✔ recovers a failure that settled before the submitter could attach to its stream (0.443708ms)
+  ✔ a newer live provider failure replaces an earlier attachment error immediately (0.354333ms)
+  ✔ an aborted older consume cannot restore the old banner during a replacement reattach (0.366ms)
+  ✔ keeps loop/request errors transient, with the existing precedence and clearError behavior (0.199875ms)
+✔ provider-error banner (live and saved) (7.881833ms)
+▶ truncated stream recovery
+  ✔ reattaches once after EOF without DONE and replaces the incomplete replay (0.455125ms)
+  ✔ surfaces an error after a second truncation without retrying the input (0.313375ms)
+  ✔ reports the approved connection error when the recovery record read fails (0.243042ms)
+  ✔ accepts turn-settled when the original turn finished during the disconnection (0.282292ms)
+  ✔ also recovers a rejected body read but does not relabel event-application bugs (0.513791ms)
+  ✔ recovers an AbortError body rejection unless the view was actually cancelled (0.372875ms)
+  ✔ uses the approved drop message when recovery record headers arrive but its body read fails (0.262375ms)
+  ✔ preserves malformed-event diagnostics rather than calling them network drops (0.215834ms)
+  ✔ reports a failed recovery stream request without attempting a third attachment (0.226875ms)
+  ✔ a superseded consume cannot recover or overwrite its replacement's state (0.250667ms)
+✔ truncated stream recovery (3.247375ms)
+▶ automatic continuation after recovery failure
+  ✔ a retained failure seeds the banner and blocks continuation even after banner dismissal (0.483167ms)
+  ✔ a new server-owned turn clears the retained banner without releasing Thinking (0.122834ms)
+  ✔ a live failed save cannot auto-continue the accepted answer during canonical sync (0.140708ms)
+  ✔ a healthy owed continuation still starts once through the normal send gate (0.272292ms)
+✔ automatic continuation after recovery failure (1.070959ms)
+▶ answer submission recovery
+  ✔ restores the question after a failed POST and checks the record before another POST (3.294541ms)
+  ✔ retains all submitted draft channels until the canonical answer resolves the call (0.579292ms)
+  ✔ recovers same-tab built-in work only for its canonical occurrence and input (3.156875ms)
+  ✔ a final 409 restores the question instead of leaving an optimistic answer (0.333125ms)
+  ✔ does not repost an answer whose acceptance acknowledgement was lost (0.663875ms)
+  ✔ reattaches to an accepted running turn instead of posting another answer (0.867334ms)
+  ✔ keeps the question and makes no further POST while reconciliation is unreachable (0.455583ms)
+  ✔ does not undo an acknowledged dismissal when an unrelated send's record read fails (0.466333ms)
+  ✔ restores an unconfirmed optimistic answer when the post-ack record read fails (0.627292ms)
+  ✔ preserves the existing POST/409-wait path for a new text submission after an error (3.056417ms)
+  ✔ preserves the existing POST/409-wait path for a new thinking submission after an error (1.621875ms)
+  ✔ accepts immediate/recovery submissions and dismissals while a live question placeholder is in the tail (1.536917ms)
+  ✔ does not mistake an old same-id answer for resolution of the current question during recovery (0.947375ms)
+  ✔ adopts a newer same-id occurrence instead of reposting an older question's answer (0.959042ms)
+  ✔ rejects stale render callbacks locally, including same-id silent dismissals (0.494042ms)
+  ✔ uses the newest occurrence's tool for optimistic answers and dismissals (0.823583ms)
+  ✔ does not leak drafts between same-id questions, and preserves unique-id live handover (0.870209ms)
+  ✔ adopts a changed pending question instead of sending the stale answer (0.700083ms)
+✔ answer submission recovery (21.659875ms)
+▶ resumeStream (the reattach path)
+  ✔ refetches the record, then GETs the stream endpoint (0.517541ms)
+  ✔ ATTACH-FIRST (owner, reattach round 2026-10-02): a fresh-mount reattach skips the blocking record refetch (0.338708ms)
+  ✔ OPTIMISTIC SUBMIT (owner, optimistic round 2026-10-02): send flips status synchronously — the placeholder is live before the server answers anything (0.146125ms)
+  ✔ PROTOCOL EVENTS RELEASE NOTHING (owner, optimistic round 3): agent_start keeps the placeholder; the first APPLIED event flips streaming (52.21375ms)
+  ✔ SESSION START SURVIVES A STOP() RACING THE SUBMIT (owner, 2026-10-10 — the dead-practice-start postmortem) (6.217708ms)
+  ✔ REATTACH REPLAYS ONTO A CLEAN SLATE (owner, optimistic round 3): an aborted attempt's partials never double (27.088583ms)
+  ✔ turn-settled fires the settle hook and ends cleanly (0.34575ms)
+  ✔ a replayed CONTINUATION mounts BESIDE the seeded message (the SDK replace-last seam is dead) (0.393875ms)
+  ✔ survives a body split byte-by-byte across reads (the framing pin) (1.149375ms)
+  ✔ an unhappy endpoint surfaces the error banner (0.163833ms)
+✔ resumeStream (the reattach path) (88.737625ms)
+▶ adoptRecord — append-only adoption
+  ✔ splices a server-added steer between the record and the live tail (0.22625ms)
+  ✔ drops a staged steer from the live tail when adoption returns the same server id (0.128458ms)
+  ✔ reconciles a probe wake wire-first, including repeated events and adoption (0.425625ms)
+  ✔ reconciles a probe wake record-first, including repeated events and adoption (0.397333ms)
+  ✔ reconciles a probe wake record-between-events, including repeated events and adoption (0.242458ms)
+  ✔ reattaches a probe wake already in refetched history without duplicating its replay (0.482834ms)
+  ✔ reattaches a probe wake already in seeded history without duplicating its replay (0.229917ms)
+  ✔ reconciles a job wake wire-first, including repeated events and adoption (0.26975ms)
+  ✔ reconciles a job wake record-first, including repeated events and adoption (0.22125ms)
+  ✔ reconciles a job wake record-between-events, including repeated events and adoption (0.250375ms)
+  ✔ reattaches a job wake already in refetched history without duplicating its replay (0.302834ms)
+  ✔ reattaches a job wake already in seeded history without duplicating its replay (0.192292ms)
+  ✔ a missing base id (record rewrite) bails — the idle full sync is the net (0.081708ms)
+  ✔ absorbs the optimistic entries the record has taken over (no doubled bubbles) (0.097083ms)
+  ✔ setMessages is the full snapshot swap (the idle settle sync) (0.08ms)
+✔ adoptRecord — append-only adoption (3.758375ms)
+▶ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls)
+  ✔ a record ending on a fully-answered tool call continues (0.132916ms)
+  ✔ text-tailed records never continue (0.074834ms)
+  ✔ a dangling question never fires a turn (the dock owns it) (0.048625ms)
+  ✔ parallel quizzes: only ALL-answered continues (the dock still owns the open one) (0.11075ms)
+  ✔ an orphan result (no asking assistant) never continues (0.04525ms)
+✔ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls) (0.479917ms)
+▶ the dismissal pause (needsContinuation + endsInDismissal)
+  ✔ an all-dismissed tail demands NO continuation — the session waits for the user (0.112375ms)
+  ✔ parallel dismissals: each silent write its own call — still paused (0.077833ms)
+  ✔ mixed tail answered-then-dismissed: the LAST resolution decides — no wake (round-1 incident) (0.052875ms)
+  ✔ mixed tail dismissed-then-answered: the answer IS owed its reaction (round-2 wake) (0.063417ms)
+  ✔ any user message un-pauses (the derived tail flips) (0.043542ms)
+  ✔ a normal answer is not a dismissal (the predicate stays honest) (0.039583ms)
+✔ the dismissal pause (needsContinuation + endsInDismissal) (0.444ms)
+▶ pendingCallTool
+  ✔ finds the dangling call's tool name (the optimistic answer's stamp) (0.039166ms)
+✔ pendingCallTool (0.054625ms)
+▶ newAnswerResult two audiences
+  ✔ MODEL sees the compact learner-only record; details keeps the FULL graded answer (0.16525ms)
+✔ newAnswerResult two audiences (0.179625ms)
+▶ the live-view law — live is positive evidence, not session busyness
+  ✔ a settled problem call NEVER renders live during another turn (the two-spinner bug) (0.113209ms)
+  ✔ a call in THIS turn's streaming message stays input-streaming (the shimmer's true home) (0.124042ms)
+  ✔ a DANGLING call in a settled message is the dock's pending — not a mid-turn shimmer (0.048875ms)
+✔ the live-view law — live is positive evidence, not session busyness (0.309625ms)
+▶ absorbed — the custom role (the doubled thinking card)
+  ✔ absorbs the optimistic thinking marker by customType + details (0.0805ms)
+  ✔ the adoption window cannot double the card (model-level end-to-end) (0.214583ms)
+✔ absorbed — the custom role (the doubled thinking card) (0.313667ms)
+✖ recovers native Practice thinking only for the active canonical problem (0.187417ms)
+ℹ tests 105
+ℹ suites 14
+ℹ pass 104
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 964.656584
+
+✖ failing tests:
+
+test at tests/session-core.test.ts:7:60286
+✖ recovers native Practice thinking only for the active canonical problem (0.187417ms)
+  TypeError: first.practiceDraft is not a function
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/session-core.test.ts:1960:31)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Suite.postRun (node:internal/test_runner/test:1235:19)
+      at Suite.run (node:internal/test_runner/test:1531:10)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+\n--- /tmp/issue-61/green-practice.log ---
+✔ usage-only reads neither adopt a transcript nor supersede a canonical read (10.395208ms)
+▶ postInputEvent (the 409 identity-retry)
+  ✔ the model's default fetch is RECEIVER-SAFE (the browser 'Illegal invocation' pin) (0.262542ms)
+  ✔ passes non-409 responses through untouched (0.213458ms)
+  ✔ plugin answers return a readable busy refusal without polling or automatically invoking grading again (0.164625ms)
+  ✔ waits out the turn, then re-POSTs the SAME event body (identity retry) (22.5125ms)
+  ✔ never reads the record — the event is the only payload (11.509541ms)
+  ✔ loops on repeated 409s, re-POSTing the same event each time (22.344625ms)
+  ✔ gives up after the deadline and surfaces the last 409 (109.9165ms)
+✔ postInputEvent (the 409 identity-retry) (167.301875ms)
+▶ send (one input event, verbatim consumption)
+  ✔ optimistically appends the text, POSTs {chatId, input}, consumes to [DONE] (9.244709ms)
+  ✔ N id-less updates replace the SAME tail slot (the per-chunk divider bug pin) (6.850708ms)
+  ✔ a 503 refusal surfaces the RAW body text (parseModelsRefusal's contract) (0.284959ms)
+  ✔ the optimistic answer result attaches to the pending quiz part at once (1.963916ms)
+  ✔ ignores the question placeholder's clean execution end (fork 2) and keeps errors (3.669334ms)
+  ✔ Wave C: markers injected mid-run (custom role, follow-up delivery) append to the tail by id (0.530541ms)
+  ✔ a provider error rides VERBATIM (owner ruling) — no masking anywhere (0.620459ms)
+✔ send (one input event, verbatim consumption) (23.374167ms)
+▶ provider-error banner (live and saved)
+  ✔ restores an empty failed response on load and full sync without adding a transcript card (0.417125ms)
+  ✔ uses the existing fallback wording when the saved failure has no error text (0.112083ms)
+  ✔ substantive later input/output supersedes the failure, including aborts (0.777375ms)
+  ✔ plan and compaction markers preserve the banner on sync, adoption and reopen (0.613333ms)
+  ✔ a newer live message supersedes the failure before its response finishes (0.143292ms)
+  ✔ does not treat an unfinished assistant's error-shaped partial as a completed failure (0.106958ms)
+  ✔ hides the old failure during the optimistic text wait, then shows a new live failure (2.139625ms)
+  ✔ hides the old failure during the optimistic continue wait, then shows a new live failure (0.740917ms)
+  ✔ hides the old failure during the optimistic retry wait, then shows a new live failure (1.632791ms)
+  ✔ hides the old failure immediately on fresh-mount reattach, and restores final-entry truth at idle (0.312917ms)
+  ✔ recovers a failure that settled before the submitter could attach to its stream (0.501542ms)
+  ✔ a newer live provider failure replaces an earlier attachment error immediately (0.479333ms)
+  ✔ an aborted older consume cannot restore the old banner during a replacement reattach (0.409208ms)
+  ✔ keeps loop/request errors transient, with the existing precedence and clearError behavior (0.246917ms)
+✔ provider-error banner (live and saved) (8.840833ms)
+▶ truncated stream recovery
+  ✔ reattaches once after EOF without DONE and replaces the incomplete replay (0.557ms)
+  ✔ surfaces an error after a second truncation without retrying the input (0.379792ms)
+  ✔ reports the approved connection error when the recovery record read fails (0.273458ms)
+  ✔ accepts turn-settled when the original turn finished during the disconnection (0.357209ms)
+  ✔ also recovers a rejected body read but does not relabel event-application bugs (0.627333ms)
+  ✔ recovers an AbortError body rejection unless the view was actually cancelled (0.488291ms)
+  ✔ uses the approved drop message when recovery record headers arrive but its body read fails (0.312292ms)
+  ✔ preserves malformed-event diagnostics rather than calling them network drops (0.283125ms)
+  ✔ reports a failed recovery stream request without attempting a third attachment (0.294875ms)
+  ✔ a superseded consume cannot recover or overwrite its replacement's state (0.332167ms)
+✔ truncated stream recovery (4.046ms)
+▶ automatic continuation after recovery failure
+  ✔ a retained failure seeds the banner and blocks continuation even after banner dismissal (0.604ms)
+  ✔ a new server-owned turn clears the retained banner without releasing Thinking (0.154375ms)
+  ✔ a live failed save cannot auto-continue the accepted answer during canonical sync (0.177375ms)
+  ✔ a healthy owed continuation still starts once through the normal send gate (0.402625ms)
+✔ automatic continuation after recovery failure (1.411542ms)
+▶ answer submission recovery
+  ✔ restores the question after a failed POST and checks the record before another POST (4.321917ms)
+  ✔ retains all submitted draft channels until the canonical answer resolves the call (0.700209ms)
+  ✔ recovers same-tab built-in work only for its canonical occurrence and input (3.736ms)
+  ✔ a final 409 restores the question instead of leaving an optimistic answer (0.44925ms)
+  ✔ does not repost an answer whose acceptance acknowledgement was lost (0.714375ms)
+  ✔ reattaches to an accepted running turn instead of posting another answer (0.906ms)
+  ✔ keeps the question and makes no further POST while reconciliation is unreachable (0.496084ms)
+  ✔ does not undo an acknowledged dismissal when an unrelated send's record read fails (0.4915ms)
+  ✔ restores an unconfirmed optimistic answer when the post-ack record read fails (0.643417ms)
+  ✔ preserves the existing POST/409-wait path for a new text submission after an error (2.850666ms)
+  ✔ preserves the existing POST/409-wait path for a new thinking submission after an error (1.664083ms)
+  ✔ accepts immediate/recovery submissions and dismissals while a live question placeholder is in the tail (1.642167ms)
+  ✔ does not mistake an old same-id answer for resolution of the current question during recovery (1.016ms)
+  ✔ adopts a newer same-id occurrence instead of reposting an older question's answer (0.896334ms)
+  ✔ rejects stale render callbacks locally, including same-id silent dismissals (0.510041ms)
+  ✔ uses the newest occurrence's tool for optimistic answers and dismissals (0.79425ms)
+  ✔ does not leak drafts between same-id questions, and preserves unique-id live handover (0.712959ms)
+  ✔ adopts a changed pending question instead of sending the stale answer (0.484375ms)
+✔ answer submission recovery (23.268792ms)
+▶ resumeStream (the reattach path)
+  ✔ refetches the record, then GETs the stream endpoint (0.44375ms)
+  ✔ ATTACH-FIRST (owner, reattach round 2026-10-02): a fresh-mount reattach skips the blocking record refetch (0.374542ms)
+  ✔ OPTIMISTIC SUBMIT (owner, optimistic round 2026-10-02): send flips status synchronously — the placeholder is live before the server answers anything (0.1375ms)
+  ✔ PROTOCOL EVENTS RELEASE NOTHING (owner, optimistic round 3): agent_start keeps the placeholder; the first APPLIED event flips streaming (52.913084ms)
+  ✔ SESSION START SURVIVES A STOP() RACING THE SUBMIT (owner, 2026-10-10 — the dead-practice-start postmortem) (6.502334ms)
+  ✔ REATTACH REPLAYS ONTO A CLEAN SLATE (owner, optimistic round 3): an aborted attempt's partials never double (26.354708ms)
+  ✔ turn-settled fires the settle hook and ends cleanly (0.4225ms)
+  ✔ a replayed CONTINUATION mounts BESIDE the seeded message (the SDK replace-last seam is dead) (0.755125ms)
+  ✔ survives a body split byte-by-byte across reads (the framing pin) (1.334833ms)
+  ✔ an unhappy endpoint surfaces the error banner (0.18775ms)
+✔ resumeStream (the reattach path) (89.629208ms)
+▶ adoptRecord — append-only adoption
+  ✔ splices a server-added steer between the record and the live tail (0.418708ms)
+  ✔ drops a staged steer from the live tail when adoption returns the same server id (0.162083ms)
+  ✔ reconciles a probe wake wire-first, including repeated events and adoption (1.021667ms)
+  ✔ reconciles a probe wake record-first, including repeated events and adoption (0.387583ms)
+  ✔ reconciles a probe wake record-between-events, including repeated events and adoption (0.25875ms)
+  ✔ reattaches a probe wake already in refetched history without duplicating its replay (0.608084ms)
+  ✔ reattaches a probe wake already in seeded history without duplicating its replay (0.271708ms)
+  ✔ reconciles a job wake wire-first, including repeated events and adoption (0.308042ms)
+  ✔ reconciles a job wake record-first, including repeated events and adoption (0.252333ms)
+  ✔ reconciles a job wake record-between-events, including repeated events and adoption (0.299792ms)
+  ✔ reattaches a job wake already in refetched history without duplicating its replay (0.383833ms)
+  ✔ reattaches a job wake already in seeded history without duplicating its replay (0.231875ms)
+  ✔ a missing base id (record rewrite) bails — the idle full sync is the net (0.119834ms)
+  ✔ absorbs the optimistic entries the record has taken over (no doubled bubbles) (0.115917ms)
+  ✔ setMessages is the full snapshot swap (the idle settle sync) (0.092334ms)
+✔ adoptRecord — append-only adoption (5.090458ms)
+▶ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls)
+  ✔ a record ending on a fully-answered tool call continues (0.147041ms)
+  ✔ text-tailed records never continue (0.111875ms)
+  ✔ a dangling question never fires a turn (the dock owns it) (0.316084ms)
+  ✔ parallel quizzes: only ALL-answered continues (the dock still owns the open one) (0.1855ms)
+  ✔ an orphan result (no asking assistant) never continues (0.210416ms)
+✔ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls) (1.1615ms)
+▶ the dismissal pause (needsContinuation + endsInDismissal)
+  ✔ an all-dismissed tail demands NO continuation — the session waits for the user (0.142208ms)
+  ✔ parallel dismissals: each silent write its own call — still paused (0.129833ms)
+  ✔ mixed tail answered-then-dismissed: the LAST resolution decides — no wake (round-1 incident) (0.061375ms)
+  ✔ mixed tail dismissed-then-answered: the answer IS owed its reaction (round-2 wake) (0.074791ms)
+  ✔ any user message un-pauses (the derived tail flips) (0.046541ms)
+  ✔ a normal answer is not a dismissal (the predicate stays honest) (0.0415ms)
+✔ the dismissal pause (needsContinuation + endsInDismissal) (0.558375ms)
+▶ pendingCallTool
+  ✔ finds the dangling call's tool name (the optimistic answer's stamp) (0.045375ms)
+✔ pendingCallTool (0.061375ms)
+▶ newAnswerResult two audiences
+  ✔ MODEL sees the compact learner-only record; details keeps the FULL graded answer (0.1895ms)
+✔ newAnswerResult two audiences (0.204ms)
+▶ the live-view law — live is positive evidence, not session busyness
+  ✔ a settled problem call NEVER renders live during another turn (the two-spinner bug) (0.100084ms)
+  ✔ a call in THIS turn's streaming message stays input-streaming (the shimmer's true home) (0.141041ms)
+  ✔ a DANGLING call in a settled message is the dock's pending — not a mid-turn shimmer (0.052125ms)
+✔ the live-view law — live is positive evidence, not session busyness (0.32075ms)
+▶ absorbed — the custom role (the doubled thinking card)
+  ✔ absorbs the optimistic thinking marker by customType + details (0.089916ms)
+  ✔ the adoption window cannot double the card (model-level end-to-end) (0.273709ms)
+✔ absorbed — the custom role (the doubled thinking card) (0.387459ms)
+✔ recovers native Practice thinking only for the active canonical problem (0.368917ms)
+ℹ tests 105
+ℹ suites 14
+ℹ pass 105
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1075.162
+\n--- /tmp/issue-61/red-input-replacement.log ---
+✔ usage-only reads neither adopt a transcript nor supersede a canonical read (8.770958ms)
+▶ postInputEvent (the 409 identity-retry)
+  ✔ the model's default fetch is RECEIVER-SAFE (the browser 'Illegal invocation' pin) (0.256958ms)
+  ✔ passes non-409 responses through untouched (0.222125ms)
+  ✔ plugin answers return a readable busy refusal without polling or automatically invoking grading again (0.159875ms)
+  ✔ waits out the turn, then re-POSTs the SAME event body (identity retry) (22.423291ms)
+  ✔ never reads the record — the event is the only payload (11.437584ms)
+  ✔ loops on repeated 409s, re-POSTing the same event each time (21.503291ms)
+  ✔ gives up after the deadline and surfaces the last 409 (109.837291ms)
+✔ postInputEvent (the 409 identity-retry) (166.118ms)
+▶ send (one input event, verbatim consumption)
+  ✔ optimistically appends the text, POSTs {chatId, input}, consumes to [DONE] (7.223125ms)
+  ✔ N id-less updates replace the SAME tail slot (the per-chunk divider bug pin) (7.535334ms)
+  ✔ a 503 refusal surfaces the RAW body text (parseModelsRefusal's contract) (0.218916ms)
+  ✔ the optimistic answer result attaches to the pending quiz part at once (1.528792ms)
+  ✔ ignores the question placeholder's clean execution end (fork 2) and keeps errors (4.697334ms)
+  ✔ Wave C: markers injected mid-run (custom role, follow-up delivery) append to the tail by id (0.388625ms)
+  ✔ a provider error rides VERBATIM (owner ruling) — no masking anywhere (0.448667ms)
+✔ send (one input event, verbatim consumption) (22.199917ms)
+▶ provider-error banner (live and saved)
+  ✔ restores an empty failed response on load and full sync without adding a transcript card (0.30675ms)
+  ✔ uses the existing fallback wording when the saved failure has no error text (0.096417ms)
+  ✔ substantive later input/output supersedes the failure, including aborts (0.595583ms)
+  ✔ plan and compaction markers preserve the banner on sync, adoption and reopen (0.522584ms)
+  ✔ a newer live message supersedes the failure before its response finishes (0.101834ms)
+  ✔ does not treat an unfinished assistant's error-shaped partial as a completed failure (0.082416ms)
+  ✔ hides the old failure during the optimistic text wait, then shows a new live failure (1.534584ms)
+  ✔ hides the old failure during the optimistic continue wait, then shows a new live failure (0.528667ms)
+  ✔ hides the old failure during the optimistic retry wait, then shows a new live failure (1.705917ms)
+  ✔ hides the old failure immediately on fresh-mount reattach, and restores final-entry truth at idle (0.198708ms)
+  ✔ recovers a failure that settled before the submitter could attach to its stream (0.39525ms)
+  ✔ a newer live provider failure replaces an earlier attachment error immediately (0.345292ms)
+  ✔ an aborted older consume cannot restore the old banner during a replacement reattach (0.364375ms)
+  ✔ keeps loop/request errors transient, with the existing precedence and clearError behavior (0.204375ms)
+✔ provider-error banner (live and saved) (7.162542ms)
+▶ truncated stream recovery
+  ✔ reattaches once after EOF without DONE and replaces the incomplete replay (0.452666ms)
+  ✔ surfaces an error after a second truncation without retrying the input (0.330875ms)
+  ✔ reports the approved connection error when the recovery record read fails (0.235417ms)
+  ✔ accepts turn-settled when the original turn finished during the disconnection (0.294666ms)
+  ✔ also recovers a rejected body read but does not relabel event-application bugs (0.531917ms)
+  ✔ recovers an AbortError body rejection unless the view was actually cancelled (0.392875ms)
+  ✔ uses the approved drop message when recovery record headers arrive but its body read fails (0.260334ms)
+  ✔ preserves malformed-event diagnostics rather than calling them network drops (0.231209ms)
+  ✔ reports a failed recovery stream request without attempting a third attachment (0.246542ms)
+  ✔ a superseded consume cannot recover or overwrite its replacement's state (0.269917ms)
+✔ truncated stream recovery (3.361917ms)
+▶ automatic continuation after recovery failure
+  ✔ a retained failure seeds the banner and blocks continuation even after banner dismissal (0.494667ms)
+  ✔ a new server-owned turn clears the retained banner without releasing Thinking (0.120458ms)
+  ✔ a live failed save cannot auto-continue the accepted answer during canonical sync (0.141417ms)
+  ✔ a healthy owed continuation still starts once through the normal send gate (0.275875ms)
+✔ automatic continuation after recovery failure (1.088208ms)
+▶ answer submission recovery
+  ✔ restores the question after a failed POST and checks the record before another POST (3.370917ms)
+  ✔ retains all submitted draft channels until the canonical answer resolves the call (0.586ms)
+  ✔ recovers same-tab built-in work only for its canonical occurrence and input (3.296583ms)
+  ✖ canonical input replacement cannot relabel an in-memory draft as work for the new input (1.439875ms)
+  ✔ a final 409 restores the question instead of leaving an optimistic answer (0.330208ms)
+  ✔ does not repost an answer whose acceptance acknowledgement was lost (0.628375ms)
+  ✔ reattaches to an accepted running turn instead of posting another answer (0.820041ms)
+  ✔ keeps the question and makes no further POST while reconciliation is unreachable (0.444666ms)
+  ✔ does not undo an acknowledged dismissal when an unrelated send's record read fails (0.4325ms)
+  ✔ restores an unconfirmed optimistic answer when the post-ack record read fails (0.570875ms)
+  ✔ preserves the existing POST/409-wait path for a new text submission after an error (3.093666ms)
+  ✔ preserves the existing POST/409-wait path for a new thinking submission after an error (1.68625ms)
+  ✔ accepts immediate/recovery submissions and dismissals while a live question placeholder is in the tail (1.282333ms)
+  ✔ does not mistake an old same-id answer for resolution of the current question during recovery (0.90275ms)
+  ✔ adopts a newer same-id occurrence instead of reposting an older question's answer (0.74825ms)
+  ✔ rejects stale render callbacks locally, including same-id silent dismissals (0.439084ms)
+  ✔ uses the newest occurrence's tool for optimistic answers and dismissals (0.682333ms)
+  ✔ does not leak drafts between same-id questions, and preserves unique-id live handover (0.752333ms)
+  ✔ adopts a changed pending question instead of sending the stale answer (0.52575ms)
+✖ answer submission recovery (22.250917ms)
+▶ resumeStream (the reattach path)
+  ✔ refetches the record, then GETs the stream endpoint (0.4615ms)
+  ✔ ATTACH-FIRST (owner, reattach round 2026-10-02): a fresh-mount reattach skips the blocking record refetch (0.214167ms)
+  ✔ OPTIMISTIC SUBMIT (owner, optimistic round 2026-10-02): send flips status synchronously — the placeholder is live before the server answers anything (0.142708ms)
+  ✔ PROTOCOL EVENTS RELEASE NOTHING (owner, optimistic round 3): agent_start keeps the placeholder; the first APPLIED event flips streaming (53.057125ms)
+  ✔ SESSION START SURVIVES A STOP() RACING THE SUBMIT (owner, 2026-10-10 — the dead-practice-start postmortem) (6.280875ms)
+  ✔ REATTACH REPLAYS ONTO A CLEAN SLATE (owner, optimistic round 3): an aborted attempt's partials never double (27.093042ms)
+  ✔ turn-settled fires the settle hook and ends cleanly (0.334958ms)
+  ✔ a replayed CONTINUATION mounts BESIDE the seeded message (the SDK replace-last seam is dead) (0.302708ms)
+  ✔ survives a body split byte-by-byte across reads (the framing pin) (0.992125ms)
+  ✔ an unhappy endpoint surfaces the error banner (0.145792ms)
+✔ resumeStream (the reattach path) (89.18575ms)
+▶ adoptRecord — append-only adoption
+  ✔ splices a server-added steer between the record and the live tail (0.203375ms)
+  ✔ drops a staged steer from the live tail when adoption returns the same server id (0.114083ms)
+  ✔ reconciles a probe wake wire-first, including repeated events and adoption (0.345375ms)
+  ✔ reconciles a probe wake record-first, including repeated events and adoption (0.250042ms)
+  ✔ reconciles a probe wake record-between-events, including repeated events and adoption (0.213209ms)
+  ✔ reattaches a probe wake already in refetched history without duplicating its replay (0.476708ms)
+  ✔ reattaches a probe wake already in seeded history without duplicating its replay (0.231958ms)
+  ✔ reconciles a job wake wire-first, including repeated events and adoption (0.30725ms)
+  ✔ reconciles a job wake record-first, including repeated events and adoption (0.245542ms)
+  ✔ reconciles a job wake record-between-events, including repeated events and adoption (0.389959ms)
+  ✔ reattaches a job wake already in refetched history without duplicating its replay (0.370167ms)
+  ✔ reattaches a job wake already in seeded history without duplicating its replay (0.223166ms)
+  ✔ a missing base id (record rewrite) bails — the idle full sync is the net (0.098333ms)
+  ✔ absorbs the optimistic entries the record has taken over (no doubled bubbles) (0.108542ms)
+  ✔ setMessages is the full snapshot swap (the idle settle sync) (0.07575ms)
+✔ adoptRecord — append-only adoption (3.777291ms)
+▶ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls)
+  ✔ a record ending on a fully-answered tool call continues (0.110791ms)
+  ✔ text-tailed records never continue (0.032542ms)
+  ✔ a dangling question never fires a turn (the dock owns it) (0.038333ms)
+  ✔ parallel quizzes: only ALL-answered continues (the dock still owns the open one) (0.080875ms)
+  ✔ an orphan result (no asking assistant) never continues (0.040667ms)
+✔ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls) (0.353209ms)
+▶ the dismissal pause (needsContinuation + endsInDismissal)
+  ✔ an all-dismissed tail demands NO continuation — the session waits for the user (0.097375ms)
+  ✔ parallel dismissals: each silent write its own call — still paused (0.079292ms)
+  ✔ mixed tail answered-then-dismissed: the LAST resolution decides — no wake (round-1 incident) (0.043667ms)
+  ✔ mixed tail dismissed-then-answered: the answer IS owed its reaction (round-2 wake) (0.052ms)
+  ✔ any user message un-pauses (the derived tail flips) (0.035083ms)
+  ✔ a normal answer is not a dismissal (the predicate stays honest) (0.032625ms)
+✔ the dismissal pause (needsContinuation + endsInDismissal) (0.387375ms)
+▶ pendingCallTool
+  ✔ finds the dangling call's tool name (the optimistic answer's stamp) (0.031833ms)
+✔ pendingCallTool (0.044375ms)
+▶ newAnswerResult two audiences
+  ✔ MODEL sees the compact learner-only record; details keeps the FULL graded answer (0.145416ms)
+✔ newAnswerResult two audiences (0.156875ms)
+▶ the live-view law — live is positive evidence, not session busyness
+  ✔ a settled problem call NEVER renders live during another turn (the two-spinner bug) (0.075334ms)
+  ✔ a call in THIS turn's streaming message stays input-streaming (the shimmer's true home) (0.107167ms)
+  ✔ a DANGLING call in a settled message is the dock's pending — not a mid-turn shimmer (0.040209ms)
+✔ the live-view law — live is positive evidence, not session busyness (0.244875ms)
+▶ absorbed — the custom role (the doubled thinking card)
+  ✔ absorbs the optimistic thinking marker by customType + details (0.11775ms)
+  ✔ the adoption window cannot double the card (model-level end-to-end) (0.287541ms)
+✔ absorbed — the custom role (the doubled thinking card) (0.425375ms)
+✔ recovers native Practice thinking only for the active canonical problem (0.311292ms)
+ℹ tests 106
+ℹ suites 14
+ℹ pass 105
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 823.724125
+
+✖ failing tests:
+
+test at tests/session-core.test.ts:7:25770
+✖ canonical input replacement cannot relabel an in-memory draft as work for the new input (1.439875ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + {
+  +   readingThinking: 'for the original'
+  + }
+  - undefined
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/session-core.test.ts:999:10)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { readingThinking: 'for the original' },
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+\n--- /tmp/issue-61/green-input-replacement.log ---
+✔ usage-only reads neither adopt a transcript nor supersede a canonical read (8.716167ms)
+▶ postInputEvent (the 409 identity-retry)
+  ✔ the model's default fetch is RECEIVER-SAFE (the browser 'Illegal invocation' pin) (0.245459ms)
+  ✔ passes non-409 responses through untouched (0.199708ms)
+  ✔ plugin answers return a readable busy refusal without polling or automatically invoking grading again (0.168791ms)
+  ✔ waits out the turn, then re-POSTs the SAME event body (identity retry) (22.553333ms)
+  ✔ never reads the record — the event is the only payload (11.013417ms)
+  ✔ loops on repeated 409s, re-POSTing the same event each time (22.633792ms)
+  ✔ gives up after the deadline and surfaces the last 409 (108.069667ms)
+✔ postInputEvent (the 409 identity-retry) (165.172125ms)
+▶ send (one input event, verbatim consumption)
+  ✔ optimistically appends the text, POSTs {chatId, input}, consumes to [DONE] (9.095917ms)
+  ✔ N id-less updates replace the SAME tail slot (the per-chunk divider bug pin) (6.760084ms)
+  ✔ a 503 refusal surfaces the RAW body text (parseModelsRefusal's contract) (0.272541ms)
+  ✔ the optimistic answer result attaches to the pending quiz part at once (1.890125ms)
+  ✔ ignores the question placeholder's clean execution end (fork 2) and keeps errors (4.842625ms)
+  ✔ Wave C: markers injected mid-run (custom role, follow-up delivery) append to the tail by id (0.445541ms)
+  ✔ a provider error rides VERBATIM (owner ruling) — no masking anywhere (0.531292ms)
+✔ send (one input event, verbatim consumption) (24.031625ms)
+▶ provider-error banner (live and saved)
+  ✔ restores an empty failed response on load and full sync without adding a transcript card (0.30925ms)
+  ✔ uses the existing fallback wording when the saved failure has no error text (0.0875ms)
+  ✔ substantive later input/output supersedes the failure, including aborts (0.669375ms)
+  ✔ plan and compaction markers preserve the banner on sync, adoption and reopen (0.605375ms)
+  ✔ a newer live message supersedes the failure before its response finishes (0.125917ms)
+  ✔ does not treat an unfinished assistant's error-shaped partial as a completed failure (0.103791ms)
+  ✔ hides the old failure during the optimistic text wait, then shows a new live failure (1.821375ms)
+  ✔ hides the old failure during the optimistic continue wait, then shows a new live failure (0.625917ms)
+  ✔ hides the old failure during the optimistic retry wait, then shows a new live failure (1.675792ms)
+  ✔ hides the old failure immediately on fresh-mount reattach, and restores final-entry truth at idle (0.213958ms)
+  ✔ recovers a failure that settled before the submitter could attach to its stream (0.431417ms)
+  ✔ a newer live provider failure replaces an earlier attachment error immediately (0.397875ms)
+  ✔ an aborted older consume cannot restore the old banner during a replacement reattach (0.422625ms)
+  ✔ keeps loop/request errors transient, with the existing precedence and clearError behavior (0.2375ms)
+✔ provider-error banner (live and saved) (7.917958ms)
+▶ truncated stream recovery
+  ✔ reattaches once after EOF without DONE and replaces the incomplete replay (0.532667ms)
+  ✔ surfaces an error after a second truncation without retrying the input (0.371292ms)
+  ✔ reports the approved connection error when the recovery record read fails (0.264459ms)
+  ✔ accepts turn-settled when the original turn finished during the disconnection (0.322375ms)
+  ✔ also recovers a rejected body read but does not relabel event-application bugs (0.586959ms)
+  ✔ recovers an AbortError body rejection unless the view was actually cancelled (0.442083ms)
+  ✔ uses the approved drop message when recovery record headers arrive but its body read fails (0.291958ms)
+  ✔ preserves malformed-event diagnostics rather than calling them network drops (0.252458ms)
+  ✔ reports a failed recovery stream request without attempting a third attachment (0.279791ms)
+  ✔ a superseded consume cannot recover or overwrite its replacement's state (0.320083ms)
+✔ truncated stream recovery (3.794167ms)
+▶ automatic continuation after recovery failure
+  ✔ a retained failure seeds the banner and blocks continuation even after banner dismissal (0.569917ms)
+  ✔ a new server-owned turn clears the retained banner without releasing Thinking (0.150709ms)
+  ✔ a live failed save cannot auto-continue the accepted answer during canonical sync (0.178875ms)
+  ✔ a healthy owed continuation still starts once through the normal send gate (0.331625ms)
+✔ automatic continuation after recovery failure (1.294709ms)
+▶ answer submission recovery
+  ✔ restores the question after a failed POST and checks the record before another POST (3.894667ms)
+  ✔ retains all submitted draft channels until the canonical answer resolves the call (1.195834ms)
+  ✔ recovers same-tab built-in work only for its canonical occurrence and input (4.14975ms)
+  ✔ canonical input replacement cannot relabel an in-memory draft as work for the new input (1.534833ms)
+  ✔ a final 409 restores the question instead of leaving an optimistic answer (0.382542ms)
+  ✔ does not repost an answer whose acceptance acknowledgement was lost (0.729417ms)
+  ✔ reattaches to an accepted running turn instead of posting another answer (0.775459ms)
+  ✔ keeps the question and makes no further POST while reconciliation is unreachable (0.437167ms)
+  ✔ does not undo an acknowledged dismissal when an unrelated send's record read fails (0.451ms)
+  ✔ restores an unconfirmed optimistic answer when the post-ack record read fails (0.596875ms)
+  ✔ preserves the existing POST/409-wait path for a new text submission after an error (3.150542ms)
+  ✔ preserves the existing POST/409-wait path for a new thinking submission after an error (1.630667ms)
+  ✔ accepts immediate/recovery submissions and dismissals while a live question placeholder is in the tail (1.290541ms)
+  ✔ does not mistake an old same-id answer for resolution of the current question during recovery (1.03075ms)
+  ✔ adopts a newer same-id occurrence instead of reposting an older question's answer (0.791875ms)
+  ✔ rejects stale render callbacks locally, including same-id silent dismissals (0.478708ms)
+  ✔ uses the newest occurrence's tool for optimistic answers and dismissals (0.807875ms)
+  ✔ does not leak drafts between same-id questions, and preserves unique-id live handover (0.903083ms)
+  ✔ adopts a changed pending question instead of sending the stale answer (0.532791ms)
+✔ answer submission recovery (24.988458ms)
+▶ resumeStream (the reattach path)
+  ✔ refetches the record, then GETs the stream endpoint (0.522375ms)
+  ✔ ATTACH-FIRST (owner, reattach round 2026-10-02): a fresh-mount reattach skips the blocking record refetch (0.240667ms)
+  ✔ OPTIMISTIC SUBMIT (owner, optimistic round 2026-10-02): send flips status synchronously — the placeholder is live before the server answers anything (0.141125ms)
+  ✔ PROTOCOL EVENTS RELEASE NOTHING (owner, optimistic round 3): agent_start keeps the placeholder; the first APPLIED event flips streaming (53.146333ms)
+  ✔ SESSION START SURVIVES A STOP() RACING THE SUBMIT (owner, 2026-10-10 — the dead-practice-start postmortem) (6.248167ms)
+  ✔ REATTACH REPLAYS ONTO A CLEAN SLATE (owner, optimistic round 3): an aborted attempt's partials never double (25.508542ms)
+  ✔ turn-settled fires the settle hook and ends cleanly (0.359416ms)
+  ✔ a replayed CONTINUATION mounts BESIDE the seeded message (the SDK replace-last seam is dead) (0.457666ms)
+  ✔ survives a body split byte-by-byte across reads (the framing pin) (1.365042ms)
+  ✔ an unhappy endpoint surfaces the error banner (0.191084ms)
+✔ resumeStream (the reattach path) (88.354167ms)
+▶ adoptRecord — append-only adoption
+  ✔ splices a server-added steer between the record and the live tail (0.261375ms)
+  ✔ drops a staged steer from the live tail when adoption returns the same server id (0.158792ms)
+  ✔ reconciles a probe wake wire-first, including repeated events and adoption (0.527333ms)
+  ✔ reconciles a probe wake record-first, including repeated events and adoption (0.354916ms)
+  ✔ reconciles a probe wake record-between-events, including repeated events and adoption (0.307041ms)
+  ✔ reattaches a probe wake already in refetched history without duplicating its replay (0.495542ms)
+  ✔ reattaches a probe wake already in seeded history without duplicating its replay (0.275ms)
+  ✔ reconciles a job wake wire-first, including repeated events and adoption (0.363292ms)
+  ✔ reconciles a job wake record-first, including repeated events and adoption (0.317375ms)
+  ✔ reconciles a job wake record-between-events, including repeated events and adoption (0.2955ms)
+  ✔ reattaches a job wake already in refetched history without duplicating its replay (0.35875ms)
+  ✔ reattaches a job wake already in seeded history without duplicating its replay (0.26875ms)
+  ✔ a missing base id (record rewrite) bails — the idle full sync is the net (0.094ms)
+  ✔ absorbs the optimistic entries the record has taken over (no doubled bubbles) (0.116833ms)
+  ✔ setMessages is the full snapshot swap (the idle settle sync) (0.10725ms)
+✔ adoptRecord — append-only adoption (4.443875ms)
+▶ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls)
+  ✔ a record ending on a fully-answered tool call continues (0.134667ms)
+  ✔ text-tailed records never continue (0.040667ms)
+  ✔ a dangling question never fires a turn (the dock owns it) (0.044166ms)
+  ✔ parallel quizzes: only ALL-answered continues (the dock still owns the open one) (0.103875ms)
+  ✔ an orphan result (no asking assistant) never continues (0.052416ms)
+✔ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls) (0.433166ms)
+▶ the dismissal pause (needsContinuation + endsInDismissal)
+  ✔ an all-dismissed tail demands NO continuation — the session waits for the user (0.113833ms)
+  ✔ parallel dismissals: each silent write its own call — still paused (0.070833ms)
+  ✔ mixed tail answered-then-dismissed: the LAST resolution decides — no wake (round-1 incident) (0.061ms)
+  ✔ mixed tail dismissed-then-answered: the answer IS owed its reaction (round-2 wake) (0.073791ms)
+  ✔ any user message un-pauses (the derived tail flips) (0.050083ms)
+  ✔ a normal answer is not a dismissal (the predicate stays honest) (0.045542ms)
+✔ the dismissal pause (needsContinuation + endsInDismissal) (0.475708ms)
+▶ pendingCallTool
+  ✔ finds the dangling call's tool name (the optimistic answer's stamp) (0.046042ms)
+✔ pendingCallTool (0.063083ms)
+▶ newAnswerResult two audiences
+  ✔ MODEL sees the compact learner-only record; details keeps the FULL graded answer (0.177125ms)
+✔ newAnswerResult two audiences (0.194125ms)
+▶ the live-view law — live is positive evidence, not session busyness
+  ✔ a settled problem call NEVER renders live during another turn (the two-spinner bug) (0.0985ms)
+  ✔ a call in THIS turn's streaming message stays input-streaming (the shimmer's true home) (0.142417ms)
+  ✔ a DANGLING call in a settled message is the dock's pending — not a mid-turn shimmer (0.055958ms)
+✔ the live-view law — live is positive evidence, not session busyness (0.325584ms)
+▶ absorbed — the custom role (the doubled thinking card)
+  ✔ absorbs the optimistic thinking marker by customType + details (0.100834ms)
+  ✔ the adoption window cannot double the card (model-level end-to-end) (0.366125ms)
+✔ absorbed — the custom role (the doubled thinking card) (0.489875ms)
+✔ recovers native Practice thinking only for the active canonical problem (0.404125ms)
+ℹ tests 106
+ℹ suites 14
+ℹ pass 106
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 807.053375
+\n--- /tmp/issue-61/red-corrupt-selection.log ---
+✔ usage-only reads neither adopt a transcript nor supersede a canonical read (8.606875ms)
+▶ postInputEvent (the 409 identity-retry)
+  ✔ the model's default fetch is RECEIVER-SAFE (the browser 'Illegal invocation' pin) (0.250083ms)
+  ✔ passes non-409 responses through untouched (0.201917ms)
+  ✔ plugin answers return a readable busy refusal without polling or automatically invoking grading again (0.155208ms)
+  ✔ waits out the turn, then re-POSTs the SAME event body (identity retry) (22.026833ms)
+  ✔ never reads the record — the event is the only payload (10.523959ms)
+  ✔ loops on repeated 409s, re-POSTing the same event each time (21.97275ms)
+  ✔ gives up after the deadline and surfaces the last 409 (116.640292ms)
+✔ postInputEvent (the 409 identity-retry) (172.103917ms)
+▶ send (one input event, verbatim consumption)
+  ✔ optimistically appends the text, POSTs {chatId, input}, consumes to [DONE] (10.826833ms)
+  ✔ N id-less updates replace the SAME tail slot (the per-chunk divider bug pin) (7.640167ms)
+  ✔ a 503 refusal surfaces the RAW body text (parseModelsRefusal's contract) (0.271542ms)
+  ✔ the optimistic answer result attaches to the pending quiz part at once (1.928459ms)
+  ✔ ignores the question placeholder's clean execution end (fork 2) and keeps errors (5.023041ms)
+  ✔ Wave C: markers injected mid-run (custom role, follow-up delivery) append to the tail by id (0.400292ms)
+  ✔ a provider error rides VERBATIM (owner ruling) — no masking anywhere (0.483667ms)
+✔ send (one input event, verbatim consumption) (26.770625ms)
+▶ provider-error banner (live and saved)
+  ✔ restores an empty failed response on load and full sync without adding a transcript card (0.293917ms)
+  ✔ uses the existing fallback wording when the saved failure has no error text (0.080792ms)
+  ✔ substantive later input/output supersedes the failure, including aborts (0.619375ms)
+  ✔ plan and compaction markers preserve the banner on sync, adoption and reopen (0.559416ms)
+  ✔ a newer live message supersedes the failure before its response finishes (0.109875ms)
+  ✔ does not treat an unfinished assistant's error-shaped partial as a completed failure (0.096916ms)
+  ✔ hides the old failure during the optimistic text wait, then shows a new live failure (1.834791ms)
+  ✔ hides the old failure during the optimistic continue wait, then shows a new live failure (1.754333ms)
+  ✔ hides the old failure during the optimistic retry wait, then shows a new live failure (1.712833ms)
+  ✔ hides the old failure immediately on fresh-mount reattach, and restores final-entry truth at idle (0.198625ms)
+  ✔ recovers a failure that settled before the submitter could attach to its stream (0.396875ms)
+  ✔ a newer live provider failure replaces an earlier attachment error immediately (0.355125ms)
+  ✔ an aborted older consume cannot restore the old banner during a replacement reattach (0.39525ms)
+  ✔ keeps loop/request errors transient, with the existing precedence and clearError behavior (0.214875ms)
+✔ provider-error banner (live and saved) (8.809208ms)
+▶ truncated stream recovery
+  ✔ reattaches once after EOF without DONE and replaces the incomplete replay (0.480375ms)
+  ✔ surfaces an error after a second truncation without retrying the input (0.331084ms)
+  ✔ reports the approved connection error when the recovery record read fails (0.250625ms)
+  ✔ accepts turn-settled when the original turn finished during the disconnection (0.303042ms)
+  ✔ also recovers a rejected body read but does not relabel event-application bugs (0.526833ms)
+  ✔ recovers an AbortError body rejection unless the view was actually cancelled (0.419542ms)
+  ✔ uses the approved drop message when recovery record headers arrive but its body read fails (0.279458ms)
+  ✔ preserves malformed-event diagnostics rather than calling them network drops (0.235042ms)
+  ✔ reports a failed recovery stream request without attempting a third attachment (0.239709ms)
+  ✔ a superseded consume cannot recover or overwrite its replacement's state (0.276584ms)
+✔ truncated stream recovery (3.456875ms)
+▶ automatic continuation after recovery failure
+  ✔ a retained failure seeds the banner and blocks continuation even after banner dismissal (0.503625ms)
+  ✔ a new server-owned turn clears the retained banner without releasing Thinking (0.126916ms)
+  ✔ a live failed save cannot auto-continue the accepted answer during canonical sync (0.160709ms)
+  ✔ a healthy owed continuation still starts once through the normal send gate (0.271791ms)
+✔ automatic continuation after recovery failure (1.119958ms)
+▶ answer submission recovery
+  ✔ restores the question after a failed POST and checks the record before another POST (3.482708ms)
+  ✔ retains all submitted draft channels until the canonical answer resolves the call (0.896541ms)
+  ✔ recovers same-tab built-in work only for its canonical occurrence and input (3.8385ms)
+  ✔ canonical input replacement cannot relabel an in-memory draft as work for the new input (1.511833ms)
+  ✖ corrupt recovered selection cannot grant a built-in answer (1.89075ms)
+  ✔ a final 409 restores the question instead of leaving an optimistic answer (0.432667ms)
+  ✔ does not repost an answer whose acceptance acknowledgement was lost (0.606125ms)
+  ✔ reattaches to an accepted running turn instead of posting another answer (0.76675ms)
+  ✔ keeps the question and makes no further POST while reconciliation is unreachable (0.377208ms)
+  ✔ does not undo an acknowledged dismissal when an unrelated send's record read fails (0.411125ms)
+  ✔ restores an unconfirmed optimistic answer when the post-ack record read fails (0.517375ms)
+  ✔ preserves the existing POST/409-wait path for a new text submission after an error (3.579042ms)
+  ✔ preserves the existing POST/409-wait path for a new thinking submission after an error (1.76275ms)
+  ✔ accepts immediate/recovery submissions and dismissals while a live question placeholder is in the tail (1.306417ms)
+  ✔ does not mistake an old same-id answer for resolution of the current question during recovery (0.980667ms)
+  ✔ adopts a newer same-id occurrence instead of reposting an older question's answer (1.119417ms)
+  ✔ rejects stale render callbacks locally, including same-id silent dismissals (0.508292ms)
+  ✔ uses the newest occurrence's tool for optimistic answers and dismissals (0.7725ms)
+  ✔ does not leak drafts between same-id questions, and preserves unique-id live handover (1.016791ms)
+  ✔ adopts a changed pending question instead of sending the stale answer (0.696375ms)
+✖ answer submission recovery (26.792958ms)
+▶ resumeStream (the reattach path)
+  ✔ refetches the record, then GETs the stream endpoint (0.463167ms)
+  ✔ ATTACH-FIRST (owner, reattach round 2026-10-02): a fresh-mount reattach skips the blocking record refetch (0.2315ms)
+  ✔ OPTIMISTIC SUBMIT (owner, optimistic round 2026-10-02): send flips status synchronously — the placeholder is live before the server answers anything (0.146666ms)
+  ✔ PROTOCOL EVENTS RELEASE NOTHING (owner, optimistic round 3): agent_start keeps the placeholder; the first APPLIED event flips streaming (54.148958ms)
+  ✔ SESSION START SURVIVES A STOP() RACING THE SUBMIT (owner, 2026-10-10 — the dead-practice-start postmortem) (5.659958ms)
+  ✔ REATTACH REPLAYS ONTO A CLEAN SLATE (owner, optimistic round 3): an aborted attempt's partials never double (26.983625ms)
+  ✔ turn-settled fires the settle hook and ends cleanly (0.348958ms)
+  ✔ a replayed CONTINUATION mounts BESIDE the seeded message (the SDK replace-last seam is dead) (0.373583ms)
+  ✔ survives a body split byte-by-byte across reads (the framing pin) (1.021917ms)
+  ✔ an unhappy endpoint surfaces the error banner (0.15475ms)
+✔ resumeStream (the reattach path) (89.703416ms)
+▶ adoptRecord — append-only adoption
+  ✔ splices a server-added steer between the record and the live tail (0.228459ms)
+  ✔ drops a staged steer from the live tail when adoption returns the same server id (0.120167ms)
+  ✔ reconciles a probe wake wire-first, including repeated events and adoption (0.394042ms)
+  ✔ reconciles a probe wake record-first, including repeated events and adoption (0.254667ms)
+  ✔ reconciles a probe wake record-between-events, including repeated events and adoption (0.233083ms)
+  ✔ reattaches a probe wake already in refetched history without duplicating its replay (0.411375ms)
+  ✔ reattaches a probe wake already in seeded history without duplicating its replay (0.201875ms)
+  ✔ reconciles a job wake wire-first, including repeated events and adoption (0.351333ms)
+  ✔ reconciles a job wake record-first, including repeated events and adoption (0.248792ms)
+  ✔ reconciles a job wake record-between-events, including repeated events and adoption (0.22975ms)
+  ✔ reattaches a job wake already in refetched history without duplicating its replay (0.3015ms)
+  ✔ reattaches a job wake already in seeded history without duplicating its replay (0.208333ms)
+  ✔ a missing base id (record rewrite) bails — the idle full sync is the net (0.078084ms)
+  ✔ absorbs the optimistic entries the record has taken over (no doubled bubbles) (0.095333ms)
+  ✔ setMessages is the full snapshot swap (the idle settle sync) (0.084834ms)
+✔ adoptRecord — append-only adoption (3.556625ms)
+▶ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls)
+  ✔ a record ending on a fully-answered tool call continues (0.113583ms)
+  ✔ text-tailed records never continue (0.033208ms)
+  ✔ a dangling question never fires a turn (the dock owns it) (0.0355ms)
+  ✔ parallel quizzes: only ALL-answered continues (the dock still owns the open one) (0.090375ms)
+  ✔ an orphan result (no asking assistant) never continues (0.039542ms)
+✔ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls) (0.369ms)
+▶ the dismissal pause (needsContinuation + endsInDismissal)
+  ✔ an all-dismissed tail demands NO continuation — the session waits for the user (0.08875ms)
+  ✔ parallel dismissals: each silent write its own call — still paused (0.061625ms)
+  ✔ mixed tail answered-then-dismissed: the LAST resolution decides — no wake (round-1 incident) (0.04825ms)
+  ✔ mixed tail dismissed-then-answered: the answer IS owed its reaction (round-2 wake) (0.078958ms)
+  ✔ any user message un-pauses (the derived tail flips) (0.039875ms)
+  ✔ a normal answer is not a dismissal (the predicate stays honest) (0.036417ms)
+✔ the dismissal pause (needsContinuation + endsInDismissal) (0.39975ms)
+▶ pendingCallTool
+  ✔ finds the dangling call's tool name (the optimistic answer's stamp) (0.038542ms)
+✔ pendingCallTool (0.052208ms)
+▶ newAnswerResult two audiences
+  ✔ MODEL sees the compact learner-only record; details keeps the FULL graded answer (0.145875ms)
+✔ newAnswerResult two audiences (0.159084ms)
+▶ the live-view law — live is positive evidence, not session busyness
+  ✔ a settled problem call NEVER renders live during another turn (the two-spinner bug) (0.081917ms)
+  ✔ a call in THIS turn's streaming message stays input-streaming (the shimmer's true home) (0.118959ms)
+  ✔ a DANGLING call in a settled message is the dock's pending — not a mid-turn shimmer (0.047792ms)
+✔ the live-view law — live is positive evidence, not session busyness (0.271584ms)
+▶ absorbed — the custom role (the doubled thinking card)
+  ✔ absorbs the optimistic thinking marker by customType + details (0.080833ms)
+  ✔ the adoption window cannot double the card (model-level end-to-end) (0.222625ms)
+✔ absorbed — the custom role (the doubled thinking card) (0.322542ms)
+✔ recovers native Practice thinking only for the active canonical problem (0.3025ms)
+✔ disabled, corrupt, or quota-limited tab storage never erases in-memory work or changes submission authority (0.194083ms)
+ℹ tests 108
+ℹ suites 14
+ℹ pass 107
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 944.852583
+
+✖ failing tests:
+
+test at tests/session-core.test.ts:7:26536
+✖ corrupt recovered selection cannot grant a built-in answer (1.89075ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + {
+  +   form: {
+  +     browsedIndex: undefined,
+  +     confidenceIndex: 2,
+  +     other: '',
+  +     selection: {
+  +       dontKnow: false,
+  +       otherSelected: false,
+  +       selected: Set(1) {
+  +         999
+  +       }
+  +     },
+  +     text: '',
+  +     thinking: 'reason'
+  +   },
+  +   readingThinking: undefined
+  + }
+  - undefined
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/session-core.test.ts:1012:10)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Suite.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { readingThinking: undefined, form: { selection: [Object], thinking: 'reason', other: '', text: '', confidenceIndex: 2, browsedIndex: undefined } },
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+\n--- /tmp/issue-61/green-corrupt-selection.log ---
+✔ usage-only reads neither adopt a transcript nor supersede a canonical read (8.797459ms)
+▶ postInputEvent (the 409 identity-retry)
+  ✔ the model's default fetch is RECEIVER-SAFE (the browser 'Illegal invocation' pin) (0.252458ms)
+  ✔ passes non-409 responses through untouched (0.2075ms)
+  ✔ plugin answers return a readable busy refusal without polling or automatically invoking grading again (0.166083ms)
+  ✔ waits out the turn, then re-POSTs the SAME event body (identity retry) (23.823667ms)
+  ✔ never reads the record — the event is the only payload (12.136417ms)
+  ✔ loops on repeated 409s, re-POSTing the same event each time (24.657125ms)
+  ✔ gives up after the deadline and surfaces the last 409 (112.480334ms)
+✔ postInputEvent (the 409 identity-retry) (173.989875ms)
+▶ send (one input event, verbatim consumption)
+  ✔ optimistically appends the text, POSTs {chatId, input}, consumes to [DONE] (6.250125ms)
+  ✔ N id-less updates replace the SAME tail slot (the per-chunk divider bug pin) (6.793833ms)
+  ✔ a 503 refusal surfaces the RAW body text (parseModelsRefusal's contract) (0.182166ms)
+  ✔ the optimistic answer result attaches to the pending quiz part at once (1.337167ms)
+  ✔ ignores the question placeholder's clean execution end (fork 2) and keeps errors (3.586375ms)
+  ✔ Wave C: markers injected mid-run (custom role, follow-up delivery) append to the tail by id (0.3035ms)
+  ✔ a provider error rides VERBATIM (owner ruling) — no masking anywhere (0.381792ms)
+✔ send (one input event, verbatim consumption) (18.972416ms)
+▶ provider-error banner (live and saved)
+  ✔ restores an empty failed response on load and full sync without adding a transcript card (0.255333ms)
+  ✔ uses the existing fallback wording when the saved failure has no error text (0.096791ms)
+  ✔ substantive later input/output supersedes the failure, including aborts (0.515333ms)
+  ✔ plan and compaction markers preserve the banner on sync, adoption and reopen (0.451708ms)
+  ✔ a newer live message supersedes the failure before its response finishes (0.095666ms)
+  ✔ does not treat an unfinished assistant's error-shaped partial as a completed failure (0.071583ms)
+  ✔ hides the old failure during the optimistic text wait, then shows a new live failure (1.326875ms)
+  ✔ hides the old failure during the optimistic continue wait, then shows a new live failure (0.3955ms)
+  ✔ hides the old failure during the optimistic retry wait, then shows a new live failure (1.717125ms)
+  ✔ hides the old failure immediately on fresh-mount reattach, and restores final-entry truth at idle (0.179917ms)
+  ✔ recovers a failure that settled before the submitter could attach to its stream (0.31075ms)
+  ✔ a newer live provider failure replaces an earlier attachment error immediately (0.294958ms)
+  ✔ an aborted older consume cannot restore the old banner during a replacement reattach (0.362875ms)
+  ✔ keeps loop/request errors transient, with the existing precedence and clearError behavior (0.169125ms)
+✔ provider-error banner (live and saved) (6.381334ms)
+▶ truncated stream recovery
+  ✔ reattaches once after EOF without DONE and replaces the incomplete replay (0.399458ms)
+  ✔ surfaces an error after a second truncation without retrying the input (0.341833ms)
+  ✔ reports the approved connection error when the recovery record read fails (0.238292ms)
+  ✔ accepts turn-settled when the original turn finished during the disconnection (0.297666ms)
+  ✔ also recovers a rejected body read but does not relabel event-application bugs (0.493916ms)
+  ✔ recovers an AbortError body rejection unless the view was actually cancelled (0.314917ms)
+  ✔ uses the approved drop message when recovery record headers arrive but its body read fails (0.240708ms)
+  ✔ preserves malformed-event diagnostics rather than calling them network drops (0.194916ms)
+  ✔ reports a failed recovery stream request without attempting a third attachment (0.253625ms)
+  ✔ a superseded consume cannot recover or overwrite its replacement's state (0.240709ms)
+✔ truncated stream recovery (3.116042ms)
+▶ automatic continuation after recovery failure
+  ✔ a retained failure seeds the banner and blocks continuation even after banner dismissal (0.43275ms)
+  ✔ a new server-owned turn clears the retained banner without releasing Thinking (0.118375ms)
+  ✔ a live failed save cannot auto-continue the accepted answer during canonical sync (0.140583ms)
+  ✔ a healthy owed continuation still starts once through the normal send gate (0.272791ms)
+✔ automatic continuation after recovery failure (1.018334ms)
+▶ answer submission recovery
+  ✔ restores the question after a failed POST and checks the record before another POST (3.072458ms)
+  ✔ retains all submitted draft channels until the canonical answer resolves the call (0.840917ms)
+  ✔ recovers same-tab built-in work only for its canonical occurrence and input (3.712417ms)
+  ✔ canonical input replacement cannot relabel an in-memory draft as work for the new input (1.378708ms)
+  ✔ corrupt recovered selection cannot grant a built-in answer (0.865958ms)
+  ✔ a final 409 restores the question instead of leaving an optimistic answer (3.01675ms)
+  ✔ does not repost an answer whose acceptance acknowledgement was lost (0.528625ms)
+  ✔ reattaches to an accepted running turn instead of posting another answer (0.819333ms)
+  ✔ keeps the question and makes no further POST while reconciliation is unreachable (0.370792ms)
+  ✔ does not undo an acknowledged dismissal when an unrelated send's record read fails (0.370209ms)
+  ✔ restores an unconfirmed optimistic answer when the post-ack record read fails (0.44975ms)
+  ✔ preserves the existing POST/409-wait path for a new text submission after an error (3.206042ms)
+  ✔ preserves the existing POST/409-wait path for a new thinking submission after an error (1.696542ms)
+  ✔ accepts immediate/recovery submissions and dismissals while a live question placeholder is in the tail (0.95175ms)
+  ✔ does not mistake an old same-id answer for resolution of the current question during recovery (0.803ms)
+  ✔ adopts a newer same-id occurrence instead of reposting an older question's answer (0.703584ms)
+  ✔ rejects stale render callbacks locally, including same-id silent dismissals (0.35175ms)
+  ✔ uses the newest occurrence's tool for optimistic answers and dismissals (0.600917ms)
+  ✔ does not leak drafts between same-id questions, and preserves unique-id live handover (0.877625ms)
+  ✔ adopts a changed pending question instead of sending the stale answer (0.406459ms)
+✔ answer submission recovery (25.231167ms)
+▶ resumeStream (the reattach path)
+  ✔ refetches the record, then GETs the stream endpoint (0.339167ms)
+  ✔ ATTACH-FIRST (owner, reattach round 2026-10-02): a fresh-mount reattach skips the blocking record refetch (0.189167ms)
+  ✔ OPTIMISTIC SUBMIT (owner, optimistic round 2026-10-02): send flips status synchronously — the placeholder is live before the server answers anything (0.117083ms)
+  ✔ PROTOCOL EVENTS RELEASE NOTHING (owner, optimistic round 3): agent_start keeps the placeholder; the first APPLIED event flips streaming (52.5955ms)
+  ✔ SESSION START SURVIVES A STOP() RACING THE SUBMIT (owner, 2026-10-10 — the dead-practice-start postmortem) (6.614958ms)
+  ✔ REATTACH REPLAYS ONTO A CLEAN SLATE (owner, optimistic round 3): an aborted attempt's partials never double (27.811042ms)
+  ✔ turn-settled fires the settle hook and ends cleanly (0.286417ms)
+  ✔ a replayed CONTINUATION mounts BESIDE the seeded message (the SDK replace-last seam is dead) (0.379166ms)
+  ✔ survives a body split byte-by-byte across reads (the framing pin) (1.343958ms)
+  ✔ an unhappy endpoint surfaces the error banner (0.227667ms)
+✔ resumeStream (the reattach path) (90.025041ms)
+▶ adoptRecord — append-only adoption
+  ✔ splices a server-added steer between the record and the live tail (0.239375ms)
+  ✔ drops a staged steer from the live tail when adoption returns the same server id (0.151083ms)
+  ✔ reconciles a probe wake wire-first, including repeated events and adoption (0.472208ms)
+  ✔ reconciles a probe wake record-first, including repeated events and adoption (0.333125ms)
+  ✔ reconciles a probe wake record-between-events, including repeated events and adoption (0.276708ms)
+  ✔ reattaches a probe wake already in refetched history without duplicating its replay (0.429417ms)
+  ✔ reattaches a probe wake already in seeded history without duplicating its replay (0.257333ms)
+  ✔ reconciles a job wake wire-first, including repeated events and adoption (0.348ms)
+  ✔ reconciles a job wake record-first, including repeated events and adoption (0.3ms)
+  ✔ reconciles a job wake record-between-events, including repeated events and adoption (0.312084ms)
+  ✔ reattaches a job wake already in refetched history without duplicating its replay (0.385417ms)
+  ✔ reattaches a job wake already in seeded history without duplicating its replay (0.249584ms)
+  ✔ a missing base id (record rewrite) bails — the idle full sync is the net (0.087125ms)
+  ✔ absorbs the optimistic entries the record has taken over (no doubled bubbles) (0.105334ms)
+  ✔ setMessages is the full snapshot swap (the idle settle sync) (0.098416ms)
+✔ adoptRecord — append-only adoption (4.185583ms)
+▶ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls)
+  ✔ a record ending on a fully-answered tool call continues (0.122458ms)
+  ✔ text-tailed records never continue (0.03975ms)
+  ✔ a dangling question never fires a turn (the dock owns it) (0.04425ms)
+  ✔ parallel quizzes: only ALL-answered continues (the dock still owns the open one) (0.113084ms)
+  ✔ an orphan result (no asking assistant) never continues (0.052084ms)
+✔ needsContinuation (the native lastAssistantMessageIsCompleteWithToolCalls) (0.426084ms)
+▶ the dismissal pause (needsContinuation + endsInDismissal)
+  ✔ an all-dismissed tail demands NO continuation — the session waits for the user (0.099292ms)
+  ✔ parallel dismissals: each silent write its own call — still paused (0.068708ms)
+  ✔ mixed tail answered-then-dismissed: the LAST resolution decides — no wake (round-1 incident) (0.066416ms)
+  ✔ mixed tail dismissed-then-answered: the answer IS owed its reaction (round-2 wake) (0.076917ms)
+  ✔ any user message un-pauses (the derived tail flips) (0.0565ms)
+  ✔ a normal answer is not a dismissal (the predicate stays honest) (0.046875ms)
+✔ the dismissal pause (needsContinuation + endsInDismissal) (0.476333ms)
+▶ pendingCallTool
+  ✔ finds the dangling call's tool name (the optimistic answer's stamp) (0.045625ms)
+✔ pendingCallTool (0.064417ms)
+▶ newAnswerResult two audiences
+  ✔ MODEL sees the compact learner-only record; details keeps the FULL graded answer (0.166708ms)
+✔ newAnswerResult two audiences (0.184709ms)
+▶ the live-view law — live is positive evidence, not session busyness
+  ✔ a settled problem call NEVER renders live during another turn (the two-spinner bug) (0.095166ms)
+  ✔ a call in THIS turn's streaming message stays input-streaming (the shimmer's true home) (0.139667ms)
+  ✔ a DANGLING call in a settled message is the dock's pending — not a mid-turn shimmer (0.054834ms)
+✔ the live-view law — live is positive evidence, not session busyness (0.3185ms)
+▶ absorbed — the custom role (the doubled thinking card)
+  ✔ absorbs the optimistic thinking marker by customType + details (0.092625ms)
+  ✔ the adoption window cannot double the card (model-level end-to-end) (0.340791ms)
+✔ absorbed — the custom role (the doubled thinking card) (0.464333ms)
+✔ recovers native Practice thinking only for the active canonical problem (0.394125ms)
+✔ disabled, corrupt, or quota-limited tab storage never erases in-memory work or changes submission authority (0.233625ms)
+ℹ tests 108
+ℹ suites 14
+ℹ pass 108
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 787.735167
+\n--- /tmp/issue-61/red-practice-owner.log ---
+✔ practice reservation survives its own preparing re-render, captures after dictation and blocks duplicate submits (53.927333ms)
+✔ unrelated preparation blocks initial keyboard admission without losing code or thinking (8.992208ms)
+✔ practice preparation still refuses problem authority loss and preserves draft channels (5.617584ms)
+✔ practice preparation still refuses ready authority loss and preserves draft channels (4.102ms)
+✔ practice preparation still refuses available authority loss and preserves draft channels (4.454ms)
+✔ practice preparation still refuses cancel authority loss and preserves draft channels (4.274291ms)
+✔ practice dock orders statement/editor/thinking, submits separately and retains the editor value (3.510792ms)
+✔ collapse and busy reconciliation preserve the current editor generation and structured draft (5.1155ms)
+✔ missing/disabled renderer leaves the plugin problem unavailable with no native editor fallback (1.821583ms)
+✔ late renderer publications cannot mutate a revoked generation's draft (3.141291ms)
+✔ unhandled editor Escape moves directly to thinking without submitting or discarding (2.171292ms)
+✔ acceptance preserves thinking edited after capture (3.253458ms)
+✔ submitted rendering owns generation-scoped header/body/footer slots and safely falls back without a renderer (1.893291ms)
+✔ submitted footer isolates StrictMode replay, late cleanup, replacement and unmount generations (2.061417ms)
+✔ sync and async submitted mount failures remove partial footer content and preserve host thinking (2.075ms)
+✔ phone Practice retains its mounted thinking and prepares the draft after hiding and reopening (4.373167ms)
+✖ native Practice never carries a recovered draft into a replacement owner with a reused call id (8.441625ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 16
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1741.560959
+
+✖ failing tests:
+
+test at tests/plugin-problem-components.test.tsx:1:20132
+✖ native Practice never carries a recovered draft into a replacement owner with a reused call id (8.441625ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /Recovered for the first problem/. Input:
+
+  'ProblemReplacement problemYOUR THINKINGRecovered for the first problem↵ submits · ⇧↵ newlineSubmit thinking'
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/plugin-problem-components.test.tsx:324:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'ProblemReplacement problemYOUR THINKINGRecovered for the first problem↵ submits · ⇧↵ newlineSubmit thinking',
+    expected: /Recovered for the first problem/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+\n--- /tmp/issue-61/green-practice-owner.log ---
+✔ practice reservation survives its own preparing re-render, captures after dictation and blocks duplicate submits (58.876792ms)
+✔ unrelated preparation blocks initial keyboard admission without losing code or thinking (9.524791ms)
+✔ practice preparation still refuses problem authority loss and preserves draft channels (5.449833ms)
+✔ practice preparation still refuses ready authority loss and preserves draft channels (4.054083ms)
+✔ practice preparation still refuses available authority loss and preserves draft channels (4.468166ms)
+✔ practice preparation still refuses cancel authority loss and preserves draft channels (4.487042ms)
+✔ practice dock orders statement/editor/thinking, submits separately and retains the editor value (3.511458ms)
+✔ collapse and busy reconciliation preserve the current editor generation and structured draft (5.030916ms)
+✔ missing/disabled renderer leaves the plugin problem unavailable with no native editor fallback (1.693875ms)
+✔ late renderer publications cannot mutate a revoked generation's draft (3.415666ms)
+✔ unhandled editor Escape moves directly to thinking without submitting or discarding (2.167417ms)
+✔ acceptance preserves thinking edited after capture (3.209916ms)
+✔ submitted rendering owns generation-scoped header/body/footer slots and safely falls back without a renderer (1.908875ms)
+✔ submitted footer isolates StrictMode replay, late cleanup, replacement and unmount generations (1.962416ms)
+✔ sync and async submitted mount failures remove partial footer content and preserve host thinking (2.084083ms)
+✔ phone Practice retains its mounted thinking and prepares the draft after hiding and reopening (4.277708ms)
+✔ native Practice never carries a recovered draft into a replacement owner with a reused call id (2.761125ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1607.342333
+\nBoundary regression RED / final GREEN:
+\n--- /tmp/issue-61/editor-only-red.log ---
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: question: editor-only edits beat saved work
++ actual - expected
+
++ 'current desktop code'
+- 'editor-only desktop work'
+
+    at file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/scripts/check-mobile-draft-recovery.mjs:105:11 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'current desktop code',
+  expected: 'editor-only desktop work',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.10.0
+\n--- /tmp/issue-61/replacement-editor-red.log ---
+✖ changed canonical problem input binds editor publications to its replacement draft (57.347541ms)
+✖ changed canonical question input binds editor publications to its replacement draft (68.300083ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2665.562375
+
+✖ failing tests:
+
+test at tests/plugin-problem-components.test.tsx:1:20132
+✖ changed canonical problem input binds editor publications to its replacement draft (57.347541ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  0 !== 1
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/plugin-problem-components.test.tsx:333:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/plugin-question-components.test.tsx:2:2134
+✖ changed canonical question input binds editor publications to its replacement draft (68.300083ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  0 !== 1
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-caca0682-bf6a-458e-9c50-b9a54070b9b6-s0-0/tests/plugin-question-components.test.tsx:98:9)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+\n--- /tmp/issue-61/replacement-editor-green.log ---
+✔ changed canonical problem input binds editor publications to its replacement draft (61.094208ms)
+✔ changed canonical question input binds editor publications to its replacement draft (67.933166ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2461.052917
+\n--- /tmp/issue-61/recovery-acceptance-browser.log ---
+{
+  "results": [
+    "learn: untouched desktop→phone transition restores saved work; desktop/Electron do not restore mobile work or erase the tab draft",
+    "learn: current edited work wins desktop→phone and persists on reload",
+    "learn: actual same-tab reload and away/back+reload retain selection, independent browse position, confidence and answer thinking; failed POST retains work; recovery sends nothing",
+    "learn: different session, reused ID/new occurrence, changed canonical input and resolved/dismissed canonical input invalidate old work",
+    "practice: untouched desktop→phone transition restores saved work; desktop/Electron do not restore mobile work or erase the tab draft",
+    "practice: current edited work wins desktop→phone and persists on reload",
+    "practice: actual same-tab reload and away/back+reload retain native Practice thinking; failed POST retains work; recovery sends nothing",
+    "practice: different session, reused ID/new occurrence, changed canonical input and resolved/dismissed canonical input invalidate old work",
+    "question: untouched desktop→phone transition restores saved work; desktop/Electron do not restore mobile work or erase the tab draft",
+    "question: current edited work wins desktop→phone and persists on reload",
+    "question: structured editor-only edits win; default mount publications remain untouched",
+    "question: empty renderer initialization does not suppress valid saved recovery",
+    "question: actual same-tab reload and away/back+reload retain structured code/cases and host thinking; failed POST retains work; recovery sends nothing",
+    "question: different session, reused ID/new occurrence, changed canonical input and resolved/dismissed canonical input invalidate old work",
+    "problem: untouched desktop→phone transition restores saved work; desktop/Electron do not restore mobile work or erase the tab draft",
+    "problem: current edited work wins desktop→phone and persists on reload",
+    "problem: structured editor-only edits win; default mount publications remain untouched",
+    "problem: empty renderer initialization does not suppress valid saved recovery",
+    "problem: actual same-tab reload and away/back+reload retain structured code/cases and host thinking; failed POST retains work; recovery sends nothing",
+    "problem: different session, reused ID/new occurrence, changed canonical input and resolved/dismissed canonical input invalidate old work",
+    "learn: reading and answer thinking recover independently, with check reveal still required",
+    "question: reading and answer thinking recover independently, with check reveal still required",
+    "question: restored data cannot bypass fresh input availability",
+    "problem: restored data cannot bypass fresh input availability"
+  ],
+  "pageErrors": []
+}

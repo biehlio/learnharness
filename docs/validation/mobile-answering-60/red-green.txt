@@ -1,0 +1,385 @@
+BASELINE: native/plugin component tests (71/71)
+✔ practice reservation survives its own preparing re-render, captures after dictation and blocks duplicate submits (80.924916ms)
+✔ unrelated preparation blocks initial keyboard admission without losing code or thinking (11.985375ms)
+✔ practice preparation still refuses problem authority loss and preserves draft channels (7.903959ms)
+✔ practice preparation still refuses ready authority loss and preserves draft channels (5.053666ms)
+✔ practice preparation still refuses available authority loss and preserves draft channels (8.457ms)
+✔ practice preparation still refuses cancel authority loss and preserves draft channels (7.820167ms)
+✔ practice dock orders statement/editor/thinking, submits separately and retains the editor value (7.053417ms)
+✔ collapse and busy reconciliation preserve the current editor generation and structured draft (11.630459ms)
+✔ missing/disabled renderer leaves the plugin problem unavailable with no native editor fallback (2.914542ms)
+✔ late renderer publications cannot mutate a revoked generation's draft (4.533042ms)
+✔ unhandled editor Escape moves directly to thinking without submitting or discarding (3.127459ms)
+✔ acceptance preserves thinking edited after capture (4.922541ms)
+✔ submitted rendering owns generation-scoped header/body/footer slots and safely falls back without a renderer (2.394875ms)
+✔ submitted footer isolates StrictMode replay, late cleanup, replacement and unmount generations (8.352334ms)
+✔ sync and async submitted mount failures remove partial footer content and preserve host thinking (2.641ms)
+✔ silent plugin preparation keeps its submit latch and current draft without adding progress controls (118.053291ms)
+✔ missing renderer keeps safe public fallback, thinking drafts and dismiss; no payload or raw errors (13.252166ms)
+✔ new mounts wait for canonical readiness; a current generation survives reconciliation without remounting (11.54925ms)
+✔ canonical unknown availability is preparing or read-only failure, never renderer recovery (6.921583ms)
+✔ new editor generations require canonical and interaction readiness independently (9.05225ms)
+✔ an admitted live editor survives reconciliation read-only and rejects publications while availability is unknown (12.778333ms)
+✔ confirmed unavailability after reconciliation revokes the retained editor and exposes recovery (13.343666ms)
+✔ unknown reconciliation does not retain a generation across question (6.649625ms)
+✔ unknown reconciliation does not retain a generation across registration (18.9185ms)
+✔ unknown reconciliation does not retain a generation across unregister (12.595792ms)
+✔ unknown reconciliation does not retain a generation across reveal (13.057042ms)
+✔ absent editor hook uses host Enter default unless explicitly handled (7.813542ms)
+✔ pass editor hook uses host Enter default unless explicitly handled (4.029875ms)
+✔ handled editor hook uses host Enter default unless explicitly handled (3.272167ms)
+✔ absent editor Escape moves directly to thinking, claims that event and preserves the following host Enter (9.538292ms)
+✔ absent editor Escape moves directly to reading, claims that event and preserves the following host Enter (16.897917ms)
+✔ absent editor Escape moves directly to none, claims that event and preserves the following host Enter (5.124167ms)
+✔ pass editor Escape moves directly to thinking, claims that event and preserves the following host Enter (7.697167ms)
+✔ pass editor Escape moves directly to reading, claims that event and preserves the following host Enter (15.1925ms)
+✔ pass editor Escape moves directly to none, claims that event and preserves the following host Enter (15.160208ms)
+✔ Escape chooses Your thinking before reading in the existing local chain (13.380208ms)
+✔ an editor-claimed Escape keeps focus and performs no host navigation or submission; Tab indentation remains editor-owned (4.613208ms)
+✔ editor Escape ignores modifiers and IME/229, inactive and hidden docks, and covered foreground layers (12.868083ms)
+✔ the same editor Escape claim suppresses the snapshotted layer close as well as the global fallback (4.9965ms)
+✔ a pending unadopted editor cannot claim Escape or move focus (3.674208ms)
+✔ folding/canonical replacement preserve editor generation, active updates and ready-state drafts (5.546167ms)
+✔ component host commands suppress IME/229 without preventing native editing, and covered scopes stay inert (8.344209ms)
+✔ asynchronous mount is never answer-ready before adoption and stale callbacks cannot submit (5.549042ms)
+✔ explicit answer-speech opt-in awaits final STT delivery before reading refs and submitting (18.73475ms)
+✔ in-flight editor speech cannot publish or submit while its retained generation is unconfirmed (12.483667ms)
+✔ current answer capture starts final delivery during syncing without losing or replaying its draft (12.454083ms)
+✔ current answer capture starts final delivery during failed without losing or replaying its draft (13.237125ms)
+✔ in-flight answer publication completes during syncing without losing its current-owner final (10.550875ms)
+✔ in-flight answer publication completes during failed without losing its current-owner final (6.631916ms)
+✔ an admitted async editor keeps its first current-owner publication and adoption during reconciliation (3.417833ms)
+✔ thinking-on speech stays host-owned, empty thinking remains an applicable answer channel (6.742667ms)
+✔ active host-thinking capture retains its final exactly once during syncing with unknown availability (8.719958ms)
+✔ active host-thinking capture retains its final exactly once during failed canonical read with unknown availability (7.74925ms)
+✔ active host-thinking capture retains its final exactly once during interaction not ready during compaction (9.908834ms)
+✔ active host-thinking capture retains its final exactly once during plugin unavailable (8.2955ms)
+✔ host-thinking capture is still discarded after question key changes its destination (7.194208ms)
+✔ host-thinking capture is still discarded after reveal changes its destination (7.427375ms)
+✔ unrevealed check finishes reading speech before reveal, then shows disabled mic without opt-in (9.781208ms)
+✔ healthy probe thinking matches the native field without an extra inner border or Dismiss (2.527208ms)
+✔ healthy teach thinking matches the native field without an extra inner border or Dismiss (3.438542ms)
+✔ framed PathInput preserves the thinking ref, typed draft and native editing keys (4.227625ms)
+✔ backend fallback retains Dismiss and recovers to a healthy form (2.933458ms)
+✔ missing fallback retains Dismiss and recovers to a healthy form (3.33ms)
+✔ editor fallback retains Dismiss and recovers to a healthy form (3.41625ms)
+✔ presentation fallback retains Dismiss and recovers to a healthy form (4.497084ms)
+✔ late custom-presentation cleanup cannot erase a replacement slot (2.166917ms)
+✔ renderer replacement cancels an old capture rather than delivering it to the new editor (8.238042ms)
+✔ submitted images use explicit bytes, prose-sized previews, and no extra toolbar (3.473125ms)
+✔ image-only practice thinking, question thinking, reading and answer containers remain visible at full pixel opacity (13.935375ms)
+✔ pending image input makes an empty between-problems composer send rather than Next (2.172125ms)
+✔ builtin pending input enables an initially empty selection and crosses preparation as raw rendered/shuffled input (48.595875ms)
+ℹ tests 71
+ℹ suites 0
+ℹ pass 71
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5788.7015
+
+RED: Practice statement split into portal
+✔ practice reservation survives its own preparing re-render, captures after dictation and blocks duplicate submits (56.215291ms)
+✔ unrelated preparation blocks initial keyboard admission without losing code or thinking (9.122541ms)
+✔ practice preparation still refuses problem authority loss and preserves draft channels (5.210625ms)
+✔ practice preparation still refuses ready authority loss and preserves draft channels (4.051ms)
+✔ practice preparation still refuses available authority loss and preserves draft channels (4.590167ms)
+✔ practice preparation still refuses cancel authority loss and preserves draft channels (4.579625ms)
+✔ practice dock orders statement/editor/thinking, submits separately and retains the editor value (3.753291ms)
+✔ collapse and busy reconciliation preserve the current editor generation and structured draft (5.347333ms)
+✔ missing/disabled renderer leaves the plugin problem unavailable with no native editor fallback (2.034791ms)
+✔ late renderer publications cannot mutate a revoked generation's draft (3.687333ms)
+✔ unhandled editor Escape moves directly to thinking without submitting or discarding (2.451292ms)
+✔ acceptance preserves thinking edited after capture (3.714458ms)
+✔ submitted rendering owns generation-scoped header/body/footer slots and safely falls back without a renderer (2.402709ms)
+✔ submitted footer isolates StrictMode replay, late cleanup, replacement and unmount generations (8.825541ms)
+✔ sync and async submitted mount failures remove partial footer content and preserve host thinking (2.458209ms)
+✖ phone Practice retains its mounted thinking and prepares the draft after hiding and reopening (3.446583ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 15
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1689.508625
+
+✖ failing tests:
+
+test at tests/plugin-problem-components.test.tsx:1:18087
+✖ phone Practice retains its mounted thinking and prepares the draft after hiding and reopening (3.446583ms)
+  AssertionError [ERR_ASSERTION]: the full statement belongs in the card, not the lesson portal
+  + actual - expected
+
+  + 'ProblemProve the parity claim.'
+  - ''
+
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-b425dace-93cd-4324-94c7-22d4da4ccb88-s0-0/tests/plugin-problem-components.test.tsx:297:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'ProblemProve the parity claim.',
+    expected: '',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+GREEN: Practice mounted draft and full statement
+✔ practice reservation survives its own preparing re-render, captures after dictation and blocks duplicate submits (54.579375ms)
+✔ unrelated preparation blocks initial keyboard admission without losing code or thinking (9.177792ms)
+✔ practice preparation still refuses problem authority loss and preserves draft channels (5.60675ms)
+✔ practice preparation still refuses ready authority loss and preserves draft channels (4.727166ms)
+✔ practice preparation still refuses available authority loss and preserves draft channels (4.854083ms)
+✔ practice preparation still refuses cancel authority loss and preserves draft channels (5.260708ms)
+✔ practice dock orders statement/editor/thinking, submits separately and retains the editor value (4.140042ms)
+✔ collapse and busy reconciliation preserve the current editor generation and structured draft (5.823667ms)
+✔ missing/disabled renderer leaves the plugin problem unavailable with no native editor fallback (8.187125ms)
+✔ late renderer publications cannot mutate a revoked generation's draft (3.818625ms)
+✔ unhandled editor Escape moves directly to thinking without submitting or discarding (2.454209ms)
+✔ acceptance preserves thinking edited after capture (3.348417ms)
+✔ submitted rendering owns generation-scoped header/body/footer slots and safely falls back without a renderer (2.229083ms)
+✔ submitted footer isolates StrictMode replay, late cleanup, replacement and unmount generations (2.243375ms)
+✔ sync and async submitted mount failures remove partial footer content and preserve host thinking (2.171083ms)
+✔ phone Practice retains its mounted thinking and prepares the draft after hiding and reopening (4.162917ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1553.696417
+
+RED: plugin question lacks grip
+✔ silent plugin preparation keeps its submit latch and current draft without adding progress controls (86.683ms)
+✔ missing renderer keeps safe public fallback, thinking drafts and dismiss; no payload or raw errors (13.453042ms)
+✔ new mounts wait for canonical readiness; a current generation survives reconciliation without remounting (21.969125ms)
+✔ canonical unknown availability is preparing or read-only failure, never renderer recovery (6.900375ms)
+✔ new editor generations require canonical and interaction readiness independently (7.784459ms)
+✔ an admitted live editor survives reconciliation read-only and rejects publications while availability is unknown (15.921209ms)
+✔ confirmed unavailability after reconciliation revokes the retained editor and exposes recovery (11.260958ms)
+✔ unknown reconciliation does not retain a generation across question (7.229542ms)
+✔ unknown reconciliation does not retain a generation across registration (8.624417ms)
+✔ unknown reconciliation does not retain a generation across unregister (26.89625ms)
+✔ unknown reconciliation does not retain a generation across reveal (7.007334ms)
+✔ absent editor hook uses host Enter default unless explicitly handled (5.271083ms)
+✔ pass editor hook uses host Enter default unless explicitly handled (12.505167ms)
+✔ handled editor hook uses host Enter default unless explicitly handled (7.770792ms)
+✔ absent editor Escape moves directly to thinking, claims that event and preserves the following host Enter (16.372583ms)
+✔ absent editor Escape moves directly to reading, claims that event and preserves the following host Enter (22.808792ms)
+✔ absent editor Escape moves directly to none, claims that event and preserves the following host Enter (9.296542ms)
+✔ pass editor Escape moves directly to thinking, claims that event and preserves the following host Enter (10.908ms)
+✔ pass editor Escape moves directly to reading, claims that event and preserves the following host Enter (16.756917ms)
+✔ pass editor Escape moves directly to none, claims that event and preserves the following host Enter (5.622584ms)
+✔ Escape chooses Your thinking before reading in the existing local chain (7.836666ms)
+✔ an editor-claimed Escape keeps focus and performs no host navigation or submission; Tab indentation remains editor-owned (7.588875ms)
+✔ editor Escape ignores modifiers and IME/229, inactive and hidden docks, and covered foreground layers (15.12975ms)
+✔ the same editor Escape claim suppresses the snapshotted layer close as well as the global fallback (6.14975ms)
+✔ a pending unadopted editor cannot claim Escape or move focus (4.308ms)
+✔ folding/canonical replacement preserve editor generation, active updates and ready-state drafts (5.964166ms)
+✔ component host commands suppress IME/229 without preventing native editing, and covered scopes stay inert (4.570334ms)
+✔ asynchronous mount is never answer-ready before adoption and stale callbacks cannot submit (4.758291ms)
+✔ explicit answer-speech opt-in awaits final STT delivery before reading refs and submitting (20.35ms)
+✔ in-flight editor speech cannot publish or submit while its retained generation is unconfirmed (28.228875ms)
+✔ current answer capture starts final delivery during syncing without losing or replaying its draft (17.219958ms)
+✔ current answer capture starts final delivery during failed without losing or replaying its draft (19.659375ms)
+✔ in-flight answer publication completes during syncing without losing its current-owner final (14.779208ms)
+✔ in-flight answer publication completes during failed without losing its current-owner final (16.472083ms)
+✔ an admitted async editor keeps its first current-owner publication and adoption during reconciliation (22.846792ms)
+✔ thinking-on speech stays host-owned, empty thinking remains an applicable answer channel (24.711917ms)
+✔ active host-thinking capture retains its final exactly once during syncing with unknown availability (30.484292ms)
+✔ active host-thinking capture retains its final exactly once during failed canonical read with unknown availability (23.331708ms)
+✔ active host-thinking capture retains its final exactly once during interaction not ready during compaction (22.373583ms)
+✔ active host-thinking capture retains its final exactly once during plugin unavailable (25.341375ms)
+✔ host-thinking capture is still discarded after question key changes its destination (21.449625ms)
+✔ host-thinking capture is still discarded after reveal changes its destination (13.025042ms)
+✔ unrevealed check finishes reading speech before reveal, then shows disabled mic without opt-in (24.002ms)
+✔ healthy probe thinking matches the native field without an extra inner border or Dismiss (8.593375ms)
+✔ healthy teach thinking matches the native field without an extra inner border or Dismiss (6.405458ms)
+✔ framed PathInput preserves the thinking ref, typed draft and native editing keys (18.911292ms)
+✔ backend fallback retains Dismiss and recovers to a healthy form (12.997208ms)
+✔ missing fallback retains Dismiss and recovers to a healthy form (7.59225ms)
+✔ editor fallback retains Dismiss and recovers to a healthy form (5.441209ms)
+✔ presentation fallback retains Dismiss and recovers to a healthy form (9.373708ms)
+✔ late custom-presentation cleanup cannot erase a replacement slot (7.146875ms)
+✔ renderer replacement cancels an old capture rather than delivering it to the new editor (14.369375ms)
+✖ phone plugin question hides without replacing its editor, retains position and refuses hidden preparation (22.356166ms)
+ℹ tests 53
+ℹ suites 0
+ℹ pass 52
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2960.7885
+
+✖ failing tests:
+
+test at tests/plugin-question-components.test.tsx:2:37505
+✖ phone plugin question hides without replacing its editor, retains position and refuses hidden preparation (22.356166ms)
+  AssertionError [ERR_ASSERTION]: plugin questions offer the same accessible hide gesture
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-b425dace-93cd-4324-94c7-22d4da4ccb88-s0-0/tests/plugin-question-components.test.tsx:623:9)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+GREEN: plugin question retains structured draft/editor
+✔ silent plugin preparation keeps its submit latch and current draft without adding progress controls (66.971584ms)
+✔ missing renderer keeps safe public fallback, thinking drafts and dismiss; no payload or raw errors (10.269041ms)
+✔ new mounts wait for canonical readiness; a current generation survives reconciliation without remounting (11.8795ms)
+✔ canonical unknown availability is preparing or read-only failure, never renderer recovery (5.469083ms)
+✔ new editor generations require canonical and interaction readiness independently (5.9895ms)
+✔ an admitted live editor survives reconciliation read-only and rejects publications while availability is unknown (8.081375ms)
+✔ confirmed unavailability after reconciliation revokes the retained editor and exposes recovery (7.284292ms)
+✔ unknown reconciliation does not retain a generation across question (4.710916ms)
+✔ unknown reconciliation does not retain a generation across registration (5.38ms)
+✔ unknown reconciliation does not retain a generation across unregister (5.440542ms)
+✔ unknown reconciliation does not retain a generation across reveal (4.882541ms)
+✔ absent editor hook uses host Enter default unless explicitly handled (3.930584ms)
+✔ pass editor hook uses host Enter default unless explicitly handled (3.647167ms)
+✔ handled editor hook uses host Enter default unless explicitly handled (2.799375ms)
+✔ absent editor Escape moves directly to thinking, claims that event and preserves the following host Enter (7.083166ms)
+✔ absent editor Escape moves directly to reading, claims that event and preserves the following host Enter (11.654708ms)
+✔ absent editor Escape moves directly to none, claims that event and preserves the following host Enter (10.057458ms)
+✔ pass editor Escape moves directly to thinking, claims that event and preserves the following host Enter (6.86ms)
+✔ pass editor Escape moves directly to reading, claims that event and preserves the following host Enter (10.181417ms)
+✔ pass editor Escape moves directly to none, claims that event and preserves the following host Enter (4.10725ms)
+✔ Escape chooses Your thinking before reading in the existing local chain (6.302ms)
+✔ an editor-claimed Escape keeps focus and performs no host navigation or submission; Tab indentation remains editor-owned (4.088541ms)
+✔ editor Escape ignores modifiers and IME/229, inactive and hidden docks, and covered foreground layers (9.874958ms)
+✔ the same editor Escape claim suppresses the snapshotted layer close as well as the global fallback (5.392167ms)
+✔ a pending unadopted editor cannot claim Escape or move focus (3.429875ms)
+✔ folding/canonical replacement preserve editor generation, active updates and ready-state drafts (5.1395ms)
+✔ component host commands suppress IME/229 without preventing native editing, and covered scopes stay inert (3.102334ms)
+✔ asynchronous mount is never answer-ready before adoption and stale callbacks cannot submit (3.573625ms)
+✔ explicit answer-speech opt-in awaits final STT delivery before reading refs and submitting (12.15575ms)
+✔ in-flight editor speech cannot publish or submit while its retained generation is unconfirmed (13.300167ms)
+✔ current answer capture starts final delivery during syncing without losing or replaying its draft (12.056083ms)
+✔ current answer capture starts final delivery during failed without losing or replaying its draft (14.860291ms)
+✔ in-flight answer publication completes during syncing without losing its current-owner final (9.708667ms)
+✔ in-flight answer publication completes during failed without losing its current-owner final (7.296167ms)
+✔ an admitted async editor keeps its first current-owner publication and adoption during reconciliation (3.787292ms)
+✔ thinking-on speech stays host-owned, empty thinking remains an applicable answer channel (6.397125ms)
+✔ active host-thinking capture retains its final exactly once during syncing with unknown availability (6.87125ms)
+✔ active host-thinking capture retains its final exactly once during failed canonical read with unknown availability (6.79625ms)
+✔ active host-thinking capture retains its final exactly once during interaction not ready during compaction (6.582791ms)
+✔ active host-thinking capture retains its final exactly once during plugin unavailable (7.452458ms)
+✔ host-thinking capture is still discarded after question key changes its destination (6.919917ms)
+✔ host-thinking capture is still discarded after reveal changes its destination (8.114625ms)
+✔ unrevealed check finishes reading speech before reveal, then shows disabled mic without opt-in (12.560375ms)
+✔ healthy probe thinking matches the native field without an extra inner border or Dismiss (2.582667ms)
+✔ healthy teach thinking matches the native field without an extra inner border or Dismiss (3.875792ms)
+✔ framed PathInput preserves the thinking ref, typed draft and native editing keys (4.516792ms)
+✔ backend fallback retains Dismiss and recovers to a healthy form (3.473833ms)
+✔ missing fallback retains Dismiss and recovers to a healthy form (3.362166ms)
+✔ editor fallback retains Dismiss and recovers to a healthy form (3.186709ms)
+✔ presentation fallback retains Dismiss and recovers to a healthy form (4.4765ms)
+✔ late custom-presentation cleanup cannot erase a replacement slot (3.225917ms)
+✔ renderer replacement cancels an old capture rather than delivering it to the new editor (8.13375ms)
+✔ phone plugin question hides without replacing its editor, retains position and refuses hidden preparation (6.055458ms)
+ℹ tests 53
+ℹ suites 0
+ℹ pass 53
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1949.028625
+
+RED: real Practice host does not supply grip
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Practice must use the production floating-card host
+    at file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-b425dace-93cd-4324-94c7-22d4da4ccb88-s0-0/scripts/check-mobile-practice-plugin-card.mjs:34:9 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: null,
+  expected: null,
+  operator: 'notStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.10.0
+
+GREEN: real Practice host supplies grip
+[
+  "Practice host grip present"
+]
+
+RED: deferred native capture can read hidden form
+✔ practice reservation survives its own preparing re-render, captures after dictation and blocks duplicate submits (57.211583ms)
+✔ unrelated preparation blocks initial keyboard admission without losing code or thinking (9.655917ms)
+✔ practice preparation still refuses problem authority loss and preserves draft channels (5.338792ms)
+✔ practice preparation still refuses ready authority loss and preserves draft channels (4.503916ms)
+✔ practice preparation still refuses available authority loss and preserves draft channels (4.72175ms)
+✔ practice preparation still refuses cancel authority loss and preserves draft channels (4.654542ms)
+✔ practice dock orders statement/editor/thinking, submits separately and retains the editor value (3.550417ms)
+✔ collapse and busy reconciliation preserve the current editor generation and structured draft (5.457875ms)
+✔ missing/disabled renderer leaves the plugin problem unavailable with no native editor fallback (2.289792ms)
+✔ late renderer publications cannot mutate a revoked generation's draft (3.642959ms)
+✔ unhandled editor Escape moves directly to thinking without submitting or discarding (2.421125ms)
+✔ acceptance preserves thinking edited after capture (3.232292ms)
+✔ submitted rendering owns generation-scoped header/body/footer slots and safely falls back without a renderer (1.94475ms)
+✔ submitted footer isolates StrictMode replay, late cleanup, replacement and unmount generations (2.0385ms)
+✔ sync and async submitted mount failures remove partial footer content and preserve host thinking (2.114125ms)
+✖ phone Practice retains its mounted thinking and prepares the draft after hiding and reopening (11.232667ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 15
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1677.921125
+
+✖ failing tests:
+
+test at tests/plugin-problem-components.test.tsx:1:18087
+✖ phone Practice retains its mounted thinking and prepares the draft after hiding and reopening (11.232667ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception: dictation finalization cannot capture a hidden form
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-b425dace-93cd-4324-94c7-22d4da4ccb88-s0-0/tests/plugin-problem-components.test.tsx:306:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /no longer active/,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+GREEN: deferred native capture refuses hidden form
+✔ practice reservation survives its own preparing re-render, captures after dictation and blocks duplicate submits (70.688875ms)
+✔ unrelated preparation blocks initial keyboard admission without losing code or thinking (10.121459ms)
+✔ practice preparation still refuses problem authority loss and preserves draft channels (5.554125ms)
+✔ practice preparation still refuses ready authority loss and preserves draft channels (4.596166ms)
+✔ practice preparation still refuses available authority loss and preserves draft channels (5.017792ms)
+✔ practice preparation still refuses cancel authority loss and preserves draft channels (5.065708ms)
+✔ practice dock orders statement/editor/thinking, submits separately and retains the editor value (4.256458ms)
+✔ collapse and busy reconciliation preserve the current editor generation and structured draft (5.55125ms)
+✔ missing/disabled renderer leaves the plugin problem unavailable with no native editor fallback (1.891667ms)
+✔ late renderer publications cannot mutate a revoked generation's draft (3.237958ms)
+✔ unhandled editor Escape moves directly to thinking without submitting or discarding (2.254792ms)
+✔ acceptance preserves thinking edited after capture (3.372041ms)
+✔ submitted rendering owns generation-scoped header/body/footer slots and safely falls back without a renderer (1.958417ms)
+✔ submitted footer isolates StrictMode replay, late cleanup, replacement and unmount generations (2.047625ms)
+✔ sync and async submitted mount failures remove partial footer content and preserve host thinking (2.314417ms)
+✔ phone Practice retains its mounted thinking and prepares the draft after hiding and reopening (4.745375ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1633.442542

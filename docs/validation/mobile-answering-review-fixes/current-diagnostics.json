@@ -1,0 +1,1080 @@
+{
+  "base": "0ac02ed8cb3f90f6e1f6867f402632fd9dc350f9",
+  "mode": "current",
+  "diagnostics": [
+    {
+      "file": "plugins/coding-questions/src/backend.ts",
+      "code": 2307,
+      "start": 42,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/backend.ts",
+      "code": 7006,
+      "start": 377,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/backend.ts",
+      "code": 7006,
+      "start": 830,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/contract.ts",
+      "code": 2307,
+      "start": 79,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/diagnostics.ts",
+      "code": 2307,
+      "start": 48,
+      "message": "Cannot find module '@codemirror/language' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/diagnostics.ts",
+      "code": 2307,
+      "start": 112,
+      "message": "Cannot find module '@codemirror/lint' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/diagnostics.ts",
+      "code": 2307,
+      "start": 176,
+      "message": "Cannot find module '@codemirror/state' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/diagnostics.ts",
+      "code": 7006,
+      "start": 1025,
+      "message": "Parameter 'node' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/diagnostics.ts",
+      "code": 7006,
+      "start": 1428,
+      "message": "Parameter 'view' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/diagnostics.ts",
+      "code": 7006,
+      "start": 1503,
+      "message": "Parameter 'update' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 2307,
+      "start": 41,
+      "message": "Cannot find module '@codemirror/state' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 2307,
+      "start": 125,
+      "message": "Cannot find module '@codemirror/view' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 2307,
+      "start": 236,
+      "message": "Cannot find module '@codemirror/commands' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 2307,
+      "start": 345,
+      "message": "Cannot find module '@codemirror/language' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 2307,
+      "start": 395,
+      "message": "Cannot find module '@codemirror/language-data' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 2307,
+      "start": 462,
+      "message": "Cannot find module '@codemirror/theme-one-dark' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 2307,
+      "start": 647,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 7006,
+      "start": 3044,
+      "message": "Parameter 'update' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 7006,
+      "start": 3435,
+      "message": "Parameter 'support' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 7006,
+      "start": 5966,
+      "message": "Parameter 'next' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 7006,
+      "start": 6176,
+      "message": "Parameter 'key' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/editor.ts",
+      "code": 7006,
+      "start": 7120,
+      "message": "Parameter 'next' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/main.ts",
+      "code": 2307,
+      "start": 90,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/main.ts",
+      "code": 7006,
+      "start": 1395,
+      "message": "Parameter 'container' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/main.ts",
+      "code": 7006,
+      "start": 1406,
+      "message": "Parameter 'props' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/main.ts",
+      "code": 7006,
+      "start": 2719,
+      "message": "Parameter 'container' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/main.ts",
+      "code": 7006,
+      "start": 2730,
+      "message": "Parameter 'props' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/src/question-view.ts",
+      "code": 2307,
+      "start": 43,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/result-view.ts",
+      "code": 2307,
+      "start": 43,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/src/solution-view.ts",
+      "code": 2307,
+      "start": 43,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/tests/backend-grading.test.ts",
+      "code": 2307,
+      "start": 301,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/tests/backend-practice.test.ts",
+      "code": 2307,
+      "start": 302,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/tests/contract.test.ts",
+      "code": 2307,
+      "start": 190,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/tests/contract.test.ts",
+      "code": 7006,
+      "start": 939,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/tests/contract.test.ts",
+      "code": 7006,
+      "start": 1045,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/tests/contract.test.ts",
+      "code": 7006,
+      "start": 1151,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/coding-questions/tests/contract.test.ts",
+      "code": 2307,
+      "start": 7275,
+      "message": "Cannot find module '@codemirror/language-data' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/tests/diagnostics.test.ts",
+      "code": 2307,
+      "start": 103,
+      "message": "Cannot find module '@codemirror/state' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/coding-questions/tests/diagnostics.test.ts",
+      "code": 2307,
+      "start": 160,
+      "message": "Cannot find module '@codemirror/language' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/src/backend.ts",
+      "code": 2307,
+      "start": 140,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/src/backend.ts",
+      "code": 7006,
+      "start": 1079,
+      "message": "Parameter 'input' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/backend.ts",
+      "code": 7006,
+      "start": 2554,
+      "message": "Parameter 'input' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/backend.ts",
+      "code": 7006,
+      "start": 2672,
+      "message": "Parameter 'input' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/capture.ts",
+      "code": 2307,
+      "start": 22,
+      "message": "Cannot find module 'html-to-image' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 2307,
+      "start": 140,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 3798,
+      "message": "Parameter 'container' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 3809,
+      "message": "Parameter 'signal' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 5108,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 5734,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 5786,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 6044,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 6085,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 6321,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 6362,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 7237,
+      "message": "Parameter 'imageScale' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 10262,
+      "message": "Parameter 'event' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 10420,
+      "message": "Parameter 'event' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 11759,
+      "message": "Parameter 'target' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 12263,
+      "message": "Parameter 'input' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/main.ts",
+      "code": 7006,
+      "start": 12270,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/poses.ts",
+      "code": 2307,
+      "start": 48,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/src/reference.ts",
+      "code": 2307,
+      "start": 67,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/src/reference.ts",
+      "code": 7006,
+      "start": 1152,
+      "message": "Parameter 'option' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/src/sheet.ts",
+      "code": 2307,
+      "start": 106,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/src/sheet.ts",
+      "code": 2345,
+      "start": 6906,
+      "message": "Argument of type '{ disabled: boolean; }' is not assignable to parameter of type 'Pick<PluginButtonProps, \"variant\" | \"disabled\">'.\n  Property 'variant' is missing in type '{ disabled: boolean; }' but required in type 'Pick<PluginButtonProps, \"variant\" | \"disabled\">'."
+    },
+    {
+      "file": "plugins/drawing-pad/src/sheet.ts",
+      "code": 2345,
+      "start": 6954,
+      "message": "Argument of type '{ disabled: boolean; }' is not assignable to parameter of type 'Pick<PluginButtonProps, \"variant\" | \"disabled\">'.\n  Property 'variant' is missing in type '{ disabled: boolean; }' but required in type 'Pick<PluginButtonProps, \"variant\" | \"disabled\">'."
+    },
+    {
+      "file": "plugins/drawing-pad/src/submission.ts",
+      "code": 2307,
+      "start": 38,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/src/theme.ts",
+      "code": 2307,
+      "start": 43,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/backend.test.ts",
+      "code": 2307,
+      "start": 197,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/frontend.test.ts",
+      "code": 2307,
+      "start": 213,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/frontend.test.ts",
+      "code": 7006,
+      "start": 3315,
+      "message": "Parameter 'row' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/frontend.test.ts",
+      "code": 7006,
+      "start": 4242,
+      "message": "Parameter 'row' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/frontend.test.ts",
+      "code": 7006,
+      "start": 4705,
+      "message": "Parameter 'row' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/frontend.test.ts",
+      "code": 7006,
+      "start": 5001,
+      "message": "Parameter 'row' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/frontend.test.ts",
+      "code": 18046,
+      "start": 12404,
+      "message": "'interceptor' is of type 'unknown'."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/reference.test.ts",
+      "code": 2307,
+      "start": 117,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/submission.test.ts",
+      "code": 2307,
+      "start": 111,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/theme-races.test.ts",
+      "code": 2307,
+      "start": 277,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/drawing-pad/tests/theme-races.test.ts",
+      "code": 18046,
+      "start": 7200,
+      "message": "'interceptor' is of type 'unknown'."
+    },
+    {
+      "file": "plugins/rich-code-blocks/src/backend.ts",
+      "code": 2307,
+      "start": 140,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/rich-code-blocks/src/backend.ts",
+      "code": 7006,
+      "start": 2046,
+      "message": "Parameter 'input' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/rich-code-blocks/src/main.ts",
+      "code": 2307,
+      "start": 85,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/rich-code-blocks/src/main.ts",
+      "code": 7006,
+      "start": 1562,
+      "message": "Parameter 'container' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/rich-code-blocks/src/main.ts",
+      "code": 7006,
+      "start": 1573,
+      "message": "Parameter 'block' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/rich-code-blocks/src/main.ts",
+      "code": 7006,
+      "start": 2684,
+      "message": "Parameter 'event' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/rich-code-blocks/src/render.ts",
+      "code": 2307,
+      "start": 42,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/rich-code-blocks/tests/backend.test.ts",
+      "code": 2307,
+      "start": 195,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/rich-code-blocks/tests/frontend.test.ts",
+      "code": 2307,
+      "start": 181,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/rich-code-blocks/tests/frontend.test.ts",
+      "code": 7006,
+      "start": 2650,
+      "message": "Parameter 'row' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/rich-code-blocks/tests/frontend.test.ts",
+      "code": 7006,
+      "start": 4260,
+      "message": "Parameter 'row' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/rich-code-blocks/tests/frontend.test.ts",
+      "code": 7006,
+      "start": 4532,
+      "message": "Parameter 'row' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/dom.ts",
+      "code": 2307,
+      "start": 69,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 2307,
+      "start": 229,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 1893,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 2356,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 2905,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 3939,
+      "message": "Parameter 'next' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 5348,
+      "message": "Parameter 'text' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 7404,
+      "message": "Parameter 'next' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 7875,
+      "message": "Parameter 'next' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 8067,
+      "message": "Parameter 'next' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 8205,
+      "message": "Parameter 'text' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 12498,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 12689,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 12792,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 13087,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 13302,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 13384,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 13599,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/gallery.ts",
+      "code": 7006,
+      "start": 13682,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/main.ts",
+      "code": 2307,
+      "start": 74,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/ui-showcase/src/main.ts",
+      "code": 7006,
+      "start": 1347,
+      "message": "Parameter 'root' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/main.ts",
+      "code": 7006,
+      "start": 1353,
+      "message": "Parameter 'signal' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/main.ts",
+      "code": 7006,
+      "start": 1717,
+      "message": "Parameter 'context' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/surfaces.ts",
+      "code": 2307,
+      "start": 91,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/ui-showcase/src/surfaces.ts",
+      "code": 7006,
+      "start": 2902,
+      "message": "Parameter 'container' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/surfaces.ts",
+      "code": 7006,
+      "start": 2913,
+      "message": "Parameter 'signal' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/surfaces.ts",
+      "code": 7006,
+      "start": 5192,
+      "message": "Parameter 'next' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/surfaces.ts",
+      "code": 7006,
+      "start": 6409,
+      "message": "Parameter 'container' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/surfaces.ts",
+      "code": 7006,
+      "start": 6420,
+      "message": "Parameter 'contentSignal' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/surfaces.ts",
+      "code": 7006,
+      "start": 8529,
+      "message": "Parameter 'childContainer' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/surfaces.ts",
+      "code": 7006,
+      "start": 8545,
+      "message": "Parameter 'childSignal' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/tree.ts",
+      "code": 2307,
+      "start": 99,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/ui-showcase/src/tree.ts",
+      "code": 7006,
+      "start": 1748,
+      "message": "Parameter 'container' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/tree.ts",
+      "code": 7006,
+      "start": 1759,
+      "message": "Parameter 'signal' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/tree.ts",
+      "code": 7006,
+      "start": 2766,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/src/tree.ts",
+      "code": 2741,
+      "start": 3002,
+      "message": "Property 'selection' is missing in type '{}' but required in type 'Pick<PluginTreeRow, \"selection\">'."
+    },
+    {
+      "file": "plugins/ui-showcase/src/tree.ts",
+      "code": 7006,
+      "start": 3341,
+      "message": "Parameter 'value' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/activation.test.ts",
+      "code": 2307,
+      "start": 177,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2307,
+      "start": 487,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 978,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 1096,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 1214,
+      "message": "Type 'boolean' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 1563,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 1690,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 1819,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 2086,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 2451,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 2552,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 2784,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 2928,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 3137,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 3242,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 3391,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 3509,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 3630,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 3771,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 3902,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 4014,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 4165,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 4287,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2344,
+      "start": 4509,
+      "message": "Type 'false' does not satisfy the constraint 'true'."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 4961,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 5068,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 5184,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 5305,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 5443,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 5577,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 5713,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 5844,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 6017,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 7914,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 8039,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 8164,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 8286,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 8427,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 8587,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 8728,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 8842,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 9440,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 9567,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 9694,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 9810,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 2578,
+      "start": 9924,
+      "message": "Unused '@ts-expect-error' directive."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 7006,
+      "start": 10776,
+      "message": "Parameter 'container' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/api.types.ts",
+      "code": 7006,
+      "start": 10787,
+      "message": "Parameter 'signal' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/fixture.ts",
+      "code": 2307,
+      "start": 679,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/fixture.ts",
+      "code": 7006,
+      "start": 2806,
+      "message": "Parameter 'next' implicitly has an 'any' type."
+    },
+    {
+      "file": "plugins/ui-showcase/tests/tree.test.ts",
+      "code": 2307,
+      "start": 150,
+      "message": "Cannot find module 'learnharness-plugin-api' or its corresponding type declarations."
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "role": "RootWebArea",
+  "backendNodeId": 121,
+  "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+  "name": "",
+  "url": "file:///tmp/mobile-answering-58/browser.html",
+  "children": [
+    {
+      "role": "button",
+      "backendNodeId": 130,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "New question"
+    },
+    {
+      "role": "StaticText",
+      "backendNodeId": 139,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "PREDICTION"
+    },
+    {
+      "role": "StaticText",
+      "backendNodeId": 143,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "Predict the result"
+    },
+    {
+      "role": "radio",
+      "backendNodeId": 151,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "A Yes",
+      "checked": false
+    },
+    {
+      "role": "radio",
+      "backendNodeId": 160,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "B No",
+      "checked": false
+    },
+    {
+      "role": "button",
+      "backendNodeId": 169,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "I don't know",
+      "pressed": false
+    },
+    {
+      "role": "button",
+      "backendNodeId": 174,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "Previous answer"
+    },
+    {
+      "role": "generic",
+      "backendNodeId": 177,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "Answer position",
+      "atomic": false,
+      "live": "polite",
+      "relevant": "additions text",
+      "children": [
+        {
+          "role": "StaticText",
+          "backendNodeId": 178,
+          "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+          "name": "1"
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 179,
+          "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+          "name": " / "
+        },
+        {
+          "role": "StaticText",
+          "backendNodeId": 180,
+          "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+          "name": "3"
+        }
+      ]
+    },
+    {
+      "role": "button",
+      "backendNodeId": 181,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "Next answer"
+    },
+    {
+      "role": "form",
+      "backendNodeId": 123,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "",
+      "children": [
+        {
+          "role": "StaticText",
+          "backendNodeId": 186,
+          "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+          "name": "YOUR THINKING"
+        },
+        {
+          "role": "textbox",
+          "backendNodeId": 187,
+          "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+          "name": "Why this answer?",
+          "multiline": true,
+          "readonly": false,
+          "required": false
+        },
+        {
+          "role": "button",
+          "backendNodeId": 125,
+          "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+          "name": "Answer confidence: 50%",
+          "expanded": true,
+          "haspopup": "dialog"
+        },
+        {
+          "role": "button",
+          "backendNodeId": 193,
+          "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+          "name": "Submit answer",
+          "disabled": true
+        }
+      ]
+    },
+    {
+      "role": "slider",
+      "backendNodeId": 128,
+      "loaderId": "8F886F66A9AEDAF38A0A1104894A9485",
+      "name": "Confidence",
+      "value": 50,
+      "valuetext": "",
+      "focused": true,
+      "valuemax": 100,
+      "valuemin": 0,
+      "orientation": "horizontal"
+    }
+  ]
+}

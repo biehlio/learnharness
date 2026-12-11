@@ -137,6 +137,8 @@ test("clicking the Plan chip toggles the plan popup and aria-expanded state", as
 		// 2. First click opens plan-popup and sets aria-expanded="true".
 		await fixture.click(chip()!);
 		assert.ok(popup(), "first click on plan-chip should mount plan-popup");
+		assert.match(popup()!.textContent!, /Your place in the lesson/);
+		assert.doesNotMatch(popup()!.textContent!, /check outcomes/);
 		assert.equal(chip()!.getAttribute("aria-expanded"), "true");
 
 		// 3. Second click closes plan-popup and sets aria-expanded="false".

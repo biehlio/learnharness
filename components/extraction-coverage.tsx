@@ -333,18 +333,19 @@ export function ringFill(uncoveredTokens: number, chunkTokens: number): number {
  * (resets as the fold drains coverage) + the settings signal (the
  * threshold/kill-switch re-read live).
  */
-export function CoverageRing({ chatId, refreshKey = 0 }: { chatId: string; refreshKey?: number }) {
-	return <SessionCoverageRing key={chatId} chatId={chatId} refreshKey={refreshKey} />;
+interface CoverageSheetPresentation { detail: boolean; onOpenDetail(): void; }
+export function CoverageRing({ chatId, refreshKey = 0, sheet }: { chatId: string; refreshKey?: number; sheet?: CoverageSheetPresentation }) {
+	return <SessionCoverageRing key={chatId} chatId={chatId} refreshKey={refreshKey} sheet={sheet} />;
 }
 
-function SessionCoverageRing({ chatId, refreshKey }: { chatId: string; refreshKey: number }) {
+function SessionCoverageRing({ chatId, refreshKey, sheet }: { chatId: string; refreshKey: number; sheet?: CoverageSheetPresentation }) {
 	const [graph, setGraph] = useState<GraphRead | null>(null);
 	const [coverage, setCoverage] = useState<SessionCoverage | null>(null);
 	const [open, setOpen] = useState(false);
 	const [nonce, setNonce] = useState(0);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
-	const popupLayer = usePopoverDismiss(rootRef, open && graph !== null && graph.enabled && coverage !== null, () => setOpen(false), { layerRootRef: panelRef });
+	const popupLayer = usePopoverDismiss(rootRef, !sheet && open && graph !== null && graph.enabled && coverage !== null, () => setOpen(false), { layerRootRef: panelRef });
 
 	// The dock's debounced activity refresh also observes fast runs and
 	// preflight failures that never appear as a running row in a feed read.
@@ -385,6 +386,10 @@ function SessionCoverageRing({ chatId, refreshKey }: { chatId: string; refreshKe
 	// Vanishes entirely when the graph is off, or before the first honest
 	// read (no fake zeros — the doctrine).
 	if (graph === null || !graph.enabled || coverage === null) return null;
+
+	if (sheet) return sheet.detail
+		? <CoverageRingDetail coverage={coverage} chunkTokens={graph.chunkTokens} />
+		: <button type="button" onClick={sheet.onOpenDetail} className="mt-3 min-h-11 w-full rounded-lg border px-3 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">Extraction coverage</button>;
 
 	const fill = ringFill(coverage.uncoveredTokens, graph.chunkTokens);
 	return (

@@ -12,7 +12,8 @@ import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { PathInput } from "@/components/path-input";
 import type { PrepareThinkingSubmission } from "./plugin-submission-adapters";
 import { cn } from "@/lib/utils";
-import { MobileQuestionBody, useMobileSession } from "./mobile-session";
+import { MobileAnswerGrip, useMobileSession } from "./mobile-session";
+import { useBrowserPhoneViewport } from "./mobile-viewport";
 
 /**
  * The practice dock (practice sessions, owner design 2026-10-04): an
@@ -44,9 +45,12 @@ export interface PracticeDockProps {
 	/** Collapse state, owned by the DockOverlay. */
 	expanded: boolean;
 	onExpand: () => void;
+	onHide?: () => void;
 	/** text — POST {type:"thinking"} (one lane; the register is read from the text). */
 	onSubmit: (text: string) => void;
 	onPrepareSubmission?: PrepareThinkingSubmission;
+	/** Session-owned native thinking, including same-tab recovery. */
+	draft?: { thinking: string };
 	/** Host-owned alternative editor. The native statement/thinking/controls stay shared. */
 	customInput?: {
 		editor: ReactNode;
@@ -66,14 +70,24 @@ export interface PracticeDockProps {
 	compactionRunning?: boolean;
 }
 
-export function PracticeDock({ viewReader, problemCallId, input, expanded, onExpand, onSubmit, onPrepareSubmission, customInput, hasPendingInput = false, preparing = false, onEscape, compactionRunning = false }: PracticeDockProps) {
+export function PracticeDock({ viewReader, problemCallId, input, expanded, onExpand, onHide, onSubmit, onPrepareSubmission, customInput, draft, hasPendingInput = false, preparing = false, onEscape, compactionRunning = false }: PracticeDockProps) {
 	const controller = useOptionalInteractionLayers();
 	const mobile = useMobileSession();
+	const phone = useBrowserPhoneViewport();
 	const rootRef = useRef<HTMLElement>(null);
-	const [nativeThinking, setNativeThinking] = useState("");
+	const [nativeThinking, setNativeThinking] = useState(draft?.thinking ?? "");
+	const [draftOwner, setDraftOwner] = useState(draft);
+	if (draftOwner !== draft) {
+		setDraftOwner(draft);
+		setNativeThinking(draft?.thinking ?? "");
+	}
+	const currentDraft = useRef(draft); currentDraft.current = draft;
 	const custom = useRef(customInput); custom.current = customInput;
 	const thinking = customInput ? customInput.thinking : nativeThinking;
-	const setThinking = (value: string) => { if (custom.current) custom.current.onThinkingChange(value); else setNativeThinking(value); };
+	const setThinking = (value: string) => {
+		if (custom.current) custom.current.onThinkingChange(value);
+		else { if (currentDraft.current) currentDraft.current.thinking = value; setNativeThinking(value); }
+	};
 	// Ref MIRRORS the field ("nothing gets lost", the question-dock
 	// discipline): a submit resuming after `await finishDictation()` reads
 	// the tail, never a stale closure.
@@ -100,12 +114,16 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 
 	useLayoutEffect(() => { viewReader?.changed?.(); }, [viewReader, thinking]);
 	const submit = () => {
-		if (compactionRunning || preparing) return;
+		if (compactionRunning || preparing || (phone && (!expanded || !isInteractionScopeEligible(rootRef.current, controller)))) return;
 		const prepare = customInput?.prepare ?? onPrepareSubmission;
 		if (prepare) {
 			if (customInput ? !customInput.ready : (!thinkingRef.current.trim() && !hasPendingInput)) return;
 			let capturedRevision = editRevision.current;
-			prepare(() => { capturedRevision = editRevision.current; return customInput ? thinkingRef.current : thinkingRef.current.trim(); }, captured => {
+			prepare(() => {
+				if (phone && !isInteractionScopeEligible(rootRef.current, controller)) throw new Error("Problem is no longer active");
+				capturedRevision = editRevision.current;
+				return customInput ? thinkingRef.current : thinkingRef.current.trim();
+			}, captured => {
 				if (editRevision.current === capturedRevision && (customInput ? thinkingRef.current : thinkingRef.current.trim()) === captured) { thinkingRef.current = ""; setThinking(""); }
 			});
 			return;
@@ -137,33 +155,35 @@ export function PracticeDock({ viewReader, problemCallId, input, expanded, onExp
 				<span className="min-w-0 flex-1 truncate">{input.statement}</span>
 			</button>
 		);
-	if (!expanded && !customInput) return bar;
+	if (!expanded && !customInput && !phone) return bar;
 
 	/* ── the expanded form ── */
 	return (
-		<div ref={element => { rootRef.current = element; }} data-testid="practice-dock" data-problem={problemCallId}>
-			{!expanded && bar}
-			<div hidden={!expanded}>
+		<div ref={element => { rootRef.current = element; }} data-testid="practice-dock" data-problem={problemCallId} hidden={phone && !expanded} inert={phone && !expanded ? true : undefined}>
+			{!expanded && !phone && bar}
+			<div hidden={!expanded} className={phone ? "flex min-h-0 flex-col" : undefined}
+				style={phone ? { maxHeight: "min(calc(70dvh - 2px), var(--mobile-answer-available, 70dvh))" } : undefined}>
+			{phone && onHide && <MobileAnswerGrip onHide={onHide} />}
+			<div data-dock-scroll-area={phone ? "" : undefined} className={phone ? "min-h-0 overflow-y-auto overscroll-contain" : undefined}>
 			{/* The agent's half: the 'Problem' eyebrow (mirroring the quiz
 			    cards' label row — owner round, 2026-10-05) + the statement,
 			    markdown + LaTeX rendered, capped by the measured column
 			    (--dock-max-h; the old fixed 40vh cut long problems short). */}
-			<MobileQuestionBody active={expanded}>
-			<div data-dock-scroll-area={mobile ? undefined : ""} className={mobile ? "rounded-2xl border bg-card px-4 pt-3 pb-2" : "max-h-[var(--dock-max-h,40vh)] overflow-y-auto px-4 pt-3 pb-2"}>
+			<div data-dock-scroll-area={phone ? undefined : ""} className={phone ? "px-4 pt-3 pb-2" : "max-h-[var(--dock-max-h,40vh)] overflow-y-auto px-4 pt-3 pb-2"}>
 				<div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Problem</div>
 				<div className="lh-prose text-[15px]">
 					<ToolContentResponse>{input.statement}</ToolContentResponse>
 				</div>
 			</div>
 
-			</MobileQuestionBody>
 			{customInput?.editor}
+			</div>
 
 			{/* The learner's half: Enter SENDS (owner round 2, 2026-10-05);
 			    Shift+Enter makes a newline — less to decide about. */}
 			<div
 				data-testid="practice-thinking-field"
-				className="m-1.5 rounded-[10px] bg-background/60"
+				className="m-1.5 shrink-0 rounded-[10px] bg-background/60"
 			>
 				<div className="px-2.5 pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
 					YOUR THINKING

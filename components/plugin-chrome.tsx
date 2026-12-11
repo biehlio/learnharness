@@ -46,13 +46,14 @@ function ActionIcon({ action }: { action: PluginAction }) {
 		: <PuzzleIcon aria-hidden="true" className="size-4 shrink-0" />;
 }
 
-function ActionButton({ item, context, captureContext, className, iconOnly = false, menuItem = false, onRun }: {
+function ActionButton({ item, context, captureContext, className, iconOnly = false, menuItem = false, wrapLabel = false, onRun }: {
 	item: PlacedPluginAction;
 	context: PluginActionContext;
 	captureContext?: () => PluginActionContext | undefined;
 	className: string;
 	iconOnly?: boolean;
 	menuItem?: boolean;
+	wrapLabel?: boolean;
 	onRun?: () => void;
 }) {
 	const { manager } = usePlugins();
@@ -62,7 +63,7 @@ function ActionButton({ item, context, captureContext, className, iconOnly = fal
 			className={`${className} disabled:pointer-events-none disabled:opacity-40`}
 			onClick={() => { void manager?.runAction(item.pluginId, item.action, () => { const captured = captureContext ? captureContext() : context; if (captured) onRun?.(); return captured; }); }}>
 			<ActionIcon action={item.action} />
-			{!iconOnly && <span className="min-w-0 truncate">{item.action.name}</span>}
+			{!iconOnly && <span className={wrapLabel ? "min-w-0 break-words" : "min-w-0 truncate"}>{item.action.name}</span>}
 		</button>
 	</Hint>;
 }
@@ -113,10 +114,11 @@ export function fitPluginTopBarActions(widths: readonly number[], available: num
 }
 
 /** Draft notifications refresh action predicates, not the owning session transcript. */
-export function PluginSessionTopBarActions({ readContext, captureContext, refreshRef }: {
+export function PluginSessionTopBarActions({ readContext, captureContext, refreshRef, presentation = "header" }: {
 	readContext: () => Extract<PluginActionContext, { placement: "top-bar"; surface: "session" }> | undefined;
 	captureContext: () => PluginActionContext | undefined;
 	refreshRef: RefObject<(() => void) | null>;
+	presentation?: "header" | "sheet";
 }) {
 	const [, refresh] = useState(0);
 	useLayoutEffect(() => {
@@ -126,7 +128,19 @@ export function PluginSessionTopBarActions({ readContext, captureContext, refres
 	}, [refreshRef]);
 	// Each render needs a new context: its lazy view getter caches a snapshot.
 	const context = readContext();
-	return context ? <PluginTopBarActions context={context} captureContext={captureContext} /> : null;
+	return context ? presentation === "sheet"
+		? <PluginSessionSheetActions context={context} captureContext={captureContext} />
+		: <PluginTopBarActions context={context} captureContext={captureContext} /> : null;
+}
+
+function PluginSessionSheetActions({ context, captureContext }: { context: Extract<PluginActionContext, { placement: "top-bar"; surface: "session" }>; captureContext: () => PluginActionContext | undefined }) {
+	const { snapshot } = usePlugins();
+	const actions = placedPluginActions(snapshot.plugins, context);
+	if (!actions.length) return null;
+	return <div className="flex flex-col gap-2" aria-label="Plugin session actions">
+		{actions.map(item => <ActionButton key={item.key} item={item} context={context} captureContext={captureContext} wrapLabel
+			className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring" />)}
+	</div>;
 }
 
 export function PluginTopBarActions({ context, captureContext }: { context: Extract<PluginActionContext, { placement: "top-bar" }>; captureContext?: () => PluginActionContext | undefined }) {

@@ -8,7 +8,9 @@ import { AnsweredCard } from "../components/answered-card.tsx";
 import { questionCardStandIn } from "../components/question-dock.tsx";
 import { AppearanceProvider } from "../components/settings/appearance.tsx";
 import { DEFAULT_THEME } from "../src/core/themes.ts";
-import { buildAnswer, normalizeOptions, resolveCorrect, type QuestionData } from "../src/core/question-core.ts";
+import { buildAnswer, normalizeOptions, questionDisplayOptions, resolveCorrect, type QuestionData } from "../src/core/question-core.ts";
+import { parseQuizInput } from "../src/core/tool-parts.ts";
+import { auditedPositionalExplanation, judgmentAnswer, stoicismDisplayOrders, stoicismQuestion } from "./fixtures/question-explanation.ts";
 
 // Synthetic geometry seam (linkedom has no layout): every box is 100px tall
 // and as wide as its inline width; the card is 1200px inside. Proves the
@@ -72,6 +74,46 @@ async function mount(adaptiveQuestions: boolean, toolCallId = "q1") {
 async function comeNear() {
 	await act(async () => { for (const cb of near) cb([{ isIntersecting: true }]); near = []; await new Promise((r) => setTimeout(r, 5)); });
 }
+
+test("audited Stoicism Why identifies the correct answer by content in three shuffled orders", async () => {
+	const parsed = parseQuizInput(stoicismQuestion);
+	assert.ok(parsed);
+	const original = JSON.stringify(stoicismQuestion);
+	for (const { toolCallId, order, correctLetter, correctIndex } of stoicismDisplayOrders) {
+		const { options, optionOrder } = questionDisplayOptions(parsed.options, "quiz", false, toolCallId);
+		assert.deepEqual(optionOrder, order);
+		const qd: QuestionData = {
+			id: toolCallId, kind: "quiz", mode: "single-select", question: parsed.question, options, optionOrder,
+			correctIndices: resolveCorrect(parsed.correctAnswer, options).indices, explanation: parsed.explanation,
+			createdAt: "2026-12-10T00:00:00Z",
+		};
+		assert.deepEqual(qd.correctIndices, [correctIndex]);
+		assert.equal(buildAnswer(qd, { values: ["judgment"] }).correct, true);
+		assert.equal(buildAnswer(qd, { values: ["voice"] }).correct, false);
+		const answer = buildAnswer(qd, { dontKnow: true });
+		assert.equal(answer.correct, false);
+		assert.deepEqual(answer.optionOrder, order);
+		const host = document.createElement("div"); document.body.append(host);
+		const root = createRoot(host);
+		try {
+			await act(async () => root.render(
+				<AppearanceProvider initialAppearance={{ adaptiveQuestions: false }} initialTheme={DEFAULT_THEME}>
+					<AnsweredCard answer={answer} input={stoicismQuestion} toolCallId={toolCallId} />
+				</AppearanceProvider>,
+			));
+			const marked = host.querySelector('[data-mark="check"]')!.parentElement!;
+			assert.equal(marked.querySelector("[data-option-letter]")?.textContent, correctLetter);
+			assert.equal(marked.querySelector("[data-answered-option-label]")?.textContent, judgmentAnswer);
+			const why = host.querySelector('[data-testid="tucked-explanation"]')!;
+			assert.equal(why.textContent, "Why", "reasoning starts tucked away");
+			await act(async () => (why.querySelector("button") as HTMLButtonElement).click());
+			assert.ok(why.textContent!.includes(judgmentAnswer), "Why names the intended claim, not its original array position");
+			assert.ok(!why.textContent!.includes(auditedPositionalExplanation));
+			assert.equal(host.querySelectorAll('[data-mark="check"]').length, 1);
+		} finally { await act(async () => root.unmount()); host.remove(); }
+	}
+	assert.equal(JSON.stringify(stoicismQuestion), original, "display and grading never rewrite the authored question");
+});
 
 test("answered card: stacked until it nears the screen, then the question card's columns at full width", async () => {
 	measurements = 0; near = [];

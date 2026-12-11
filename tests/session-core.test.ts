@@ -966,6 +966,67 @@ describe("answer submission recovery", () => {
 		assert.equal(m.questionDraft("q1"), undefined, "only confirmed native resolution clears it");
 	});
 
+	it("recovers same-tab built-in work only for its canonical occurrence and input", () => {
+		const values = new Map<string, string>();
+		const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+		const mount = (initialMessages = [question], chatId = "chat_x") => {
+			const m = model({ initialMessages, chatId, fetch: async () => assert.fail("recovery never sends") });
+			m.recoverDrafts(storage);
+			return m;
+		};
+		const form = { selection: { selected: new Set([1]), otherSelected: false, dontKnow: false }, thinking: "reasoning", other: "", text: "", confidenceIndex: 4, browsedIndex: 0 };
+		const first = mount(); first.saveQuestionDraft("q1", { form, readingThinking: "while reading" });
+		assert.deepEqual(mount().questionDraft("q1"), { form, readingThinking: "while reading" });
+		assert.equal(mount([question], "other-session").questionDraft("q1"), undefined);
+		const newer = { ...question, id: "another-occurrence" } as LhMessage;
+		assert.equal(mount([newer]).questionDraft("q1"), undefined);
+		first.saveQuestionDraft("q1", { form });
+		const changed = { ...question, content: [{ type: "toolCall", id: "q1", name: "quiz", arguments: { question: "Changed input", options: [{ label: "A" }, { label: "B" }], correctAnswer: "A", explanation: "A is correct." } }] } as LhMessage;
+		assert.equal(mount([changed]).questionDraft("q1"), undefined);
+		first.saveQuestionDraft("q1", { form });
+		const resolved = mount([question, newAnswerResult("q1", "quiz", answer)]);
+		assert.equal(resolved.questionDraft("q1"), undefined);
+		assert.equal(mount().questionDraft("q1"), undefined, "canonical resolution invalidates storage, not just this mount");
+	});
+
+	it("desktop-to-phone attachment restores untouched built-in work but preserves current learner edits", () => {
+		const values = new Map<string, string>();
+		const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+		const saved = model({ initialMessages: [question] }); saved.recoverDrafts(storage);
+		saved.saveQuestionDraft("q1", { readingThinking: "older tab work" });
+		const untouched = model({ initialMessages: [question] }); untouched.recoverDrafts(storage);
+		assert.equal(untouched.questionDraft("q1")?.readingThinking, "older tab work");
+		const edited = model({ initialMessages: [question] });
+		edited.saveQuestionDraft("q1", { readingThinking: "current desktop work" });
+		edited.recoverDrafts(storage);
+		assert.equal(edited.questionDraft("q1")?.readingThinking, "current desktop work");
+		const reloaded = model({ initialMessages: [question] }); reloaded.recoverDrafts(storage);
+		assert.equal(reloaded.questionDraft("q1")?.readingThinking, "current desktop work");
+	});
+
+	it("canonical input replacement cannot relabel an in-memory draft as work for the new input", () => {
+		const values = new Map<string, string>();
+		const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+		const m = model({ initialMessages: [question] }); m.recoverDrafts(storage);
+		m.saveQuestionDraft("q1", { readingThinking: "for the original" });
+		const changed = { ...question, content: [{ type: "toolCall", id: "q1", name: "quiz", arguments: { question: "Changed input", options: [{ label: "A" }, { label: "B" }], correctAnswer: "A", explanation: "A is correct." } }] } as LhMessage;
+		m.setMessages([changed]);
+		assert.equal(m.questionDraft("q1"), undefined);
+		const next = model({ initialMessages: [changed] }); next.recoverDrafts(storage);
+		assert.equal(next.questionDraft("q1"), undefined);
+	});
+
+	it("corrupt recovered selection cannot grant a built-in answer", () => {
+		const values = new Map<string, string>();
+		const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => {
+			values.set(key, value.replace('"selected":[1]', '"selected":[999]'));
+		} };
+		const first = model({ initialMessages: [question] }); first.recoverDrafts(storage);
+		first.saveQuestionDraft("q1", { form: { selection: { selected: new Set([1]), otherSelected: false, dontKnow: false }, thinking: "reason", other: "", text: "", confidenceIndex: 2 } });
+		const recovered = model({ initialMessages: [question] }); recovered.recoverDrafts(storage);
+		assert.equal(recovered.questionDraft("q1"), undefined);
+	});
+
 	it("a final 409 restores the question instead of leaving an optimistic answer", async () => {
 		const m = model({ initialMessages: [question], waitMaxMs: 0, fetch: async () => new Response("busy", { status: 409 }) });
 		await m.submitAnswer("quiz", "q1", answer);
@@ -1926,4 +1987,101 @@ describe("absorbed — the custom role (the doubled thinking card)", () => {
 		assert.equal(customs.length, 1, "the server copy replaced the optimistic one — no doubling");
 		assert.equal((customs[0] as { id?: string }).id, "srv_1");
 	});
+});
+
+it("recovers native Practice thinking only for the active canonical problem", () => {
+	const values = new Map<string, string>();
+	const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+	const pose = { ...assistantMsg("pose", ""), content: [{ type: "toolCall", id: "problem", name: "problem", arguments: { statement: "Prove the invariant" } }] } as LhMessage;
+	const record = [pose, { id: "ack", role: "toolResult", toolCallId: "problem", toolName: "problem", content: [], isError: false }] as LhMessage[];
+	const mount = (messages = record) => { const m = model({ initialMessages: messages }); m.recoverDrafts(storage); return m; };
+	const first = mount(); first.practiceDraft()!.thinking = "Base case and inductive step";
+	assert.equal(mount().practiceDraft()?.thinking, "Base case and inductive step");
+	first.adoptRecord([...record, { role: "custom", id: "dismissed", customType: "problem-dismissed", details: { problemCallId: "problem" } }] as LhMessage[]);
+	assert.equal(first.practiceDraft(), undefined);
+	assert.equal(mount().practiceDraft()?.thinking, "");
+});
+
+it("preserves streamed native Practice work through canonical adoption and reload", () => {
+	for (const adoption of ["append", "replace"] as const) {
+		const values = new Map<string, string>();
+		const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+		const m = model({ initialMessages: [] }); m.recoverDrafts(storage);
+		const [user, pose, ack] = poseRecord();
+		m.setMessages([user!]);
+		const { id: _id, ...wirePose } = pose!;
+		m.applyWireEvent({ type: "message_start", message: wirePose });
+		m.applyWireEvent({ type: "message_end", message: wirePose });
+		assert.equal(m.practiceDraft(), undefined, "a dangling pose is not editable");
+		m.applyWireEvent({ type: "message_end", message: ack! });
+		const liveDraft = m.practiceDraft();
+		assert.ok(liveDraft, "the displayed clean streamed problem already owns its work");
+		liveDraft.thinking = "Base case";
+		m.adoptRecord([user!]);
+		assert.equal(m.practiceDraft()?.thinking, "Base case", "an earlier canonical read cannot erase unadopted live work");
+		const beforeAdoption = model({ initialMessages: poseRecord() }); beforeAdoption.recoverDrafts(storage);
+		assert.equal(beforeAdoption.practiceDraft()?.thinking, "", "live-only data cannot restore as canonical work");
+		if (adoption === "append") m.adoptRecord(poseRecord()); else m.setMessages(poseRecord());
+		assert.equal(m.practiceDraft()?.thinking, "Base case", `${adoption} preserves the live work`);
+		m.practiceDraft()!.thinking += " and inductive step";
+		const reload = model({ initialMessages: poseRecord() }); reload.recoverDrafts(storage);
+		assert.equal(reload.practiceDraft()?.thinking, "Base case and inductive step");
+		const replacement = poseRecord().map(message => message.role === "assistant" ? { ...message, id: "different-pose" } : message);
+		m.setMessages(replacement);
+		assert.equal(m.practiceDraft()?.thinking, "", "a new occurrence with reused tool ID and input cannot inherit work");
+	}
+});
+
+it("does not hand live Practice work to changed, refused, or resolved canonical problems", () => {
+	const record = poseRecord();
+	const pose = record[1]!;
+	assert.ok(pose.role === "assistant");
+	const changedInput = { ...pose, content: [{ type: "toolCall", id: "call-p1", name: "problem", arguments: { statement: "Different invariant" } }] } as LhMessage;
+	const shiftedCall = { ...pose, content: [{ type: "text", text: "Earlier context" }, ...pose.content] } as LhMessage;
+	for (const canonical of [
+		[record[0]!, changedInput, record[2]!],
+		[record[0]!, shiftedCall, record[2]!],
+		[record[0]!, pose, { ...record[2]!, isError: true } as LhMessage],
+		[...record, { role: "custom", id: "dismissed", customType: "problem-dismissed", details: { problemCallId: "call-p1" } } as LhMessage],
+		[],
+	]) {
+		const m = model({ initialMessages: [] });
+		const { id: _id, ...wirePose } = pose;
+		m.applyWireEvent({ type: "message_start", message: wirePose });
+		m.applyWireEvent({ type: "message_end", message: wirePose });
+		m.applyWireEvent({ type: "turn_end", toolResults: [record[2]!] });
+		m.practiceDraft()!.thinking = "Work for the streamed occurrence";
+		m.setMessages(canonical);
+		assert.notEqual(m.practiceDraft()?.thinking, "Work for the streamed occurrence");
+	}
+});
+
+it("current native Practice edits win when tab storage attaches after desktop editing", () => {
+	const values = new Map<string, string>();
+	const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+	const saved = model({ initialMessages: poseRecord() }); saved.recoverDrafts(storage);
+	saved.practiceDraft()!.thinking = "older saved reasoning";
+	const desktop = model({ initialMessages: poseRecord() });
+	desktop.practiceDraft()!.thinking = "current desktop reasoning";
+	desktop.recoverDrafts(storage);
+	assert.equal(desktop.practiceDraft()!.thinking, "current desktop reasoning");
+	const phone = model({ initialMessages: poseRecord() }); phone.recoverDrafts(storage);
+	assert.equal(phone.practiceDraft()!.thinking, "current desktop reasoning");
+});
+
+it("disabled, corrupt, or quota-limited tab storage never erases in-memory work or changes submission authority", () => {
+	for (const storage of [
+		{ getItem: () => { throw new Error("disabled"); }, setItem: () => { throw new Error("quota"); } },
+		{ getItem: () => "{broken", setItem: () => { throw new Error("quota"); } },
+		{ getItem: () => '[["foreign", {"availability":"available"}]]', setItem: () => {} },
+	]) {
+		const m = model({ initialMessages: [] });
+		m.saveQuestionDraft("local", { readingThinking: "keep local work" });
+		m.recoverDrafts(storage);
+		assert.deepEqual(m.questionDraft("local"), { readingThinking: "keep local work" });
+		assert.equal(m.getState().pluginQuestionAvailability, undefined);
+		assert.equal(m.getState().pluginProblemAvailability, undefined);
+		m.saveQuestionDraft("local", { readingThinking: "still editable" });
+		assert.equal(m.questionDraft("local")?.readingThinking, "still editable");
+	}
 });

@@ -1,0 +1,893 @@
+{
+  "session": "chat_mxj8qdzo_a3e793f9",
+  "model": {
+    "model": {
+      "provider": "chatgpt",
+      "id": "gpt-6.2-astra"
+    },
+    "thinkingLevel": "medium"
+  },
+  "turnInFlight": false,
+  "totalGraded": 20,
+  "uniqueGradedSubmissions": 20,
+  "correct": 15,
+  "incorrect": 2,
+  "unknown": 3,
+  "answerThinking": 20,
+  "readingThinking": 3,
+  "confidence": [
+    30,
+    50,
+    70,
+    90,
+    100
+  ],
+  "verifiedVia": "GET /api/chats/chat_mxj8qdzo_a3e793f9",
+  "answers": [
+    {
+      "number": 1,
+      "toolCallId": "call_84f48091337b431bbaf8f6e998cdffab|fc_01cc4be526a973e0016b1c2e42b95087d0aa28e84024e1666b",
+      "tool": "probe",
+      "kind": "quiz",
+      "questionText": "In a meeting, a colleague takes credit for your work. Your face gets hot. The thought comes, “If I let that pass, I’m a coward.” You haven’t spoken yet. What would a Stoic examine first?",
+      "options": [
+        {
+          "index": 1,
+          "label": "Whether staying silent here would actually be cowardly."
+        },
+        {
+          "index": 2,
+          "label": "Whether your colleagues would take your silence for cowardice."
+        },
+        {
+          "index": 3,
+          "label": "Whether you can make the flush subside before you speak."
+        }
+      ],
+      "optionOrder": {
+        "A": 2,
+        "B": 3,
+        "C": 1
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "Whether you can make the flush subside before you speak.",
+          "value": "feeling",
+          "index": 3
+        }
+      ],
+      "thinking": "I think Stoicism requires first calming my physical anger, so I should make the flush disappear before deciding how to respond.",
+      "answeredAt": "2026-12-11T17:12:05.685Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "The thought makes a claim about courage. You can test that claim without first making the flush disappear. Correcting the record now or speaking privately later could each be courageous; the flush alone doesn’t settle which is called for.",
+      "correct": false,
+      "confidence": 70,
+      "followingFeedback": ""
+    },
+    {
+      "number": 2,
+      "toolCallId": "call_93648c4c3a274406bcfb57b718418e13|fc_01cc4be526a973e0016b1c2eeae71487d08684f86d81a7681a",
+      "tool": "probe",
+      "kind": "quiz",
+      "questionText": "You promised to drive a friend to a medical appointment. A fallen tree blocks the only road. You could safely call the clinic, but it might not reschedule. What are you responsible for now?",
+      "options": [
+        {
+          "index": 1,
+          "label": "Explaining the road closure to your friend, with no further obligation to help."
+        },
+        {
+          "index": 2,
+          "label": "Securing another appointment that works for your friend."
+        },
+        {
+          "index": 3,
+          "label": "Making a reasonable effort to help your friend arrange another appointment."
+        }
+      ],
+      "optionOrder": {
+        "A": 3,
+        "B": 2,
+        "C": 1
+      },
+      "dontKnow": true,
+      "answers": [],
+      "thinking": "I cannot tell whether the promise requires guaranteeing the new appointment or only trying reasonably. I still feel responsible for the outcome.",
+      "answeredAt": "2026-12-11T17:12:25.482Z",
+      "correctIndices": [
+        3
+      ],
+      "explanation": "The closure makes the promised ride impossible. It doesn’t erase your reason to help, and your promise doesn’t give you authority over the clinic’s schedule. Your responsibility is to take reasonable steps with your friend, not to guarantee the clinic’s decision.",
+      "correct": false,
+      "followingFeedback": ""
+    },
+    {
+      "number": 3,
+      "toolCallId": "call_3dc74c5764b74e58aea03b68969b03b8|fc_01cc4be526a973e0016b1c2f3ebab887d0a0b6d1bff33db7b1",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "predict",
+      "questionText": "What does the longer-lasting flush, by itself, tell you about how you handled the situation?",
+      "options": [
+        {
+          "index": 1,
+          "label": "I exercised less self-control than in the version where it faded."
+        },
+        {
+          "index": 2,
+          "label": "I took the remark to be a worse offense than in the version where it faded."
+        },
+        {
+          "index": 3,
+          "label": "My body took longer to settle; how I handled the remark is still an open question."
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 2,
+        "C": 3
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "My body took longer to settle; how I handled the remark is still an open question.",
+          "value": "body",
+          "index": 3
+        }
+      ],
+      "thinking": "The duration of the physical reaction is not the quality of my judgment or action. I could still choose a fair response while flushed.",
+      "answeredAt": "2026-12-11T17:14:23.166Z",
+      "correctIndices": [
+        3
+      ],
+      "explanation": "The comparison tells us how long the heat lasted. It doesn’t tell us what you concluded or did. You might have calmly corrected the record with your face still hot, or let the heat fade and then made an unfair accusation.",
+      "correct": true,
+      "confidence": 100,
+      "followingFeedback": "You identified what the flush tells you: your body is still reacting. It doesn’t tell you whether your next words will be fair. Suppose you say, “I did the analysis; Sam presented the results.” If that gives each person accurate credit, saying it with a red face doesn’t make it less fair.\n\nThat’s why calming down is **an option, not a prerequisite**. If a pause helps you listen, take it. But if you can already hear clearly and speak accurately, there’s no need to wait for the heat to pass."
+    },
+    {
+      "number": 4,
+      "toolCallId": "call_2af03562f558416994304e522105f0ff|fc_01cc4be526a973e0016b1c2f75834087d0b7570af6d39cc0a0",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "A nurse is about to enter the wrong dose in your chart. Your voice is shaking, but you can read the prescription clearly. Which fact would give you a reason to pause and reread the prescription before correcting the entry?",
+      "options": [
+        {
+          "index": 1,
+          "label": "You notice you may have misread the unit on the prescription."
+        },
+        {
+          "index": 2,
+          "label": "You notice the nurse can hear the tremor in your voice."
+        },
+        {
+          "index": 3,
+          "label": "You notice your voice is shaking more than it was a moment ago."
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 3,
+        "C": 2
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "You notice you may have misread the unit on the prescription.",
+          "value": "unit",
+          "index": 1
+        }
+      ],
+      "thinking": "Possible misreading changes the evidence for the correction. Tremor or others noticing it does not itself make the correction wrong.",
+      "readingThinking": "I used to treat the shaking itself as failure. Now I think pausing is useful for accuracy, not to hide emotion.",
+      "answeredAt": "2026-12-11T17:15:31.454Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "Uncertainty about the unit bears directly on whether your correction is accurate. An audible or increasing tremor alone doesn’t show that you misread anything; you can flag the discrepancy while still shaken.",
+      "correct": true,
+      "confidence": 90,
+      "followingFeedback": "Your reason to reread was specific: *I might have misread the unit.* You could check that while your voice was still shaking. Now consider what you might check in the meeting.\n\nYour colleague has claimed credit, and the thought comes: *If I don’t interrupt now, I’m a coward.* Compare two versions. In one, you wait because you want the client to finish a question, then correct the record. In the other, you want to correct the record but decide never to mention it because your colleague might dislike you. At the instant you decide, you look the same in both versions: flushed and silent."
+    },
+    {
+      "number": 5,
+      "toolCallId": "call_6696b74945634fb68cbcd05e34ec9141|fc_01cc4be526a973e0016b1c2fbd525887d0b2f4f2335fb4b8f2",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "predict",
+      "questionText": "Which part of “If I don’t interrupt now, I’m a coward” do those two versions give you reason to question?",
+      "options": [
+        {
+          "index": 1,
+          "label": "Whether this moment of silence is enough to establish cowardice."
+        },
+        {
+          "index": 2,
+          "label": "Whether the colleague actually claimed credit for your work."
+        },
+        {
+          "index": 3,
+          "label": "Whether you felt angry when the colleague spoke."
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 2,
+        "C": 3
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "Whether this moment of silence is enough to establish cowardice.",
+          "value": "silence",
+          "index": 1
+        }
+      ],
+      "thinking": "The same visible silence can serve a considerate plan or avoidance. Intention and reasons determine which, not the silence alone.",
+      "answeredAt": "2026-12-11T17:16:13.699Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "The claim about credit and the initial anger stay the same. What changes is the reason for waiting and what you intend to do next. So silence at that instant doesn’t settle whether you’re avoiding a difficult conversation or choosing a fair time to have it.",
+      "correct": true,
+      "confidence": 70,
+      "followingFeedback": "Your distinction is the one the thought leaves out: waiting for the client to finish and avoiding the conversation can look identical for a few seconds. The considerate case is enough to show that *“I haven’t interrupted”* does not establish *“I’m a coward.”* It doesn’t establish that waiting is wise, either. That still depends on the situation.\n\nThis is what a Stoic means by examining an **impression** before giving it **assent**. The thought *“I’m a coward”* has already occurred to you. Giving it assent means taking it to be true. You don’t have to prevent the thought from appearing, make the anger go away, or convince yourself of the opposite. You can ask what evidence would settle the question."
+    },
+    {
+      "number": 6,
+      "toolCallId": "call_33b70cd0347b4293957a8f39f9e3882c|fc_01cc4be526a973e0016b1c2fe9d86c87d08a242dbe29545d5d",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "You turned down your sister’s request for help and immediately thought, “That was selfish.” You still feel guilty. Which next question would best help you decide whether the thought is true?",
+      "options": [
+        {
+          "index": 1,
+          "label": "Did the guilt ease or persist after I put the phone down?"
+        },
+        {
+          "index": 2,
+          "label": "Did I think of the word “selfish” immediately or only after reflecting?"
+        },
+        {
+          "index": 3,
+          "label": "What did she need, and what other commitment was I protecting?"
+        }
+      ],
+      "optionOrder": {
+        "A": 2,
+        "B": 3,
+        "C": 1
+      },
+      "dontKnow": true,
+      "answers": [],
+      "thinking": "I see that guilt is a feeling, but I am not sure which facts would distinguish a justified refusal from selfishness. I do not know how to weigh the other commitment.",
+      "answeredAt": "2026-12-11T17:16:42.630Z",
+      "correctIndices": [
+        3
+      ],
+      "explanation": "Her need and your competing commitment bear on whether the refusal was selfish. How quickly the thought arrived and how long the guilt lasted tell you about the experience, not whether the judgment fits the facts. Examining it leaves room to conclude either that you owe an apology or that the refusal was justified.",
+      "correct": false,
+      "followingFeedback": "You’ve separated guilt from a verdict. The part that’s unclear is how to judge the refusal. Start smaller: **a fact can matter without settling the whole decision.**\n\nSuppose your sister asked for a ride to the store, and you said no because you’d promised to pick up your child. Compare two cases. In one, your child is waiting alone. In the other, your partner has already picked them up and you know they’re home. Your sister’s request is the same, and you feel equally guilty in both.\n\nIn the first case, giving the ride would leave your child waiting. In the second, it wouldn’t. That doesn’t prove the second refusal was selfish; you may have another reason to decline. It tells you something narrower: *“My child is waiting for me”* supports the refusal only in the first case. That’s how to start weighing a commitment: ask **what would actually go unmet** if you helped."
+    },
+    {
+      "number": 7,
+      "toolCallId": "call_a731b01100e042ea950be1b7006fee19|fc_01cc4be526a973e0016b1c300880c087d0bc0a7ade4e2dc250",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "You decline to help a friend move because you promised to open the shop. Later you learn that, before you declined, the owner had already released you from that shift and you’d acknowledged the message. What does that establish about your thought, “I was selfish”?",
+      "options": [
+        {
+          "index": 1,
+          "label": "The shop commitment no longer supports the refusal; whether the refusal was selfish is still open."
+        },
+        {
+          "index": 2,
+          "label": "The shop commitment still supports the refusal; making the original promise is what matters."
+        },
+        {
+          "index": 3,
+          "label": "The refusal was selfish; finding the shop commitment didn’t apply settles the judgment."
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 3,
+        "C": 2
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "The shop commitment no longer supports the refusal; whether the refusal was selfish is still open.",
+          "value": "narrow",
+          "index": 1
+        }
+      ],
+      "thinking": "That stated reason is unavailable because I knew I had been released. It does not prove selfishness without considering other possible reasons.",
+      "answeredAt": "2026-12-11T17:17:11.665Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "Opening the shop was no longer something you owed when you made the choice. That removes one reason for declining. It doesn’t tell us everything about your friend’s need, your capacity to help, or other reasons you had.",
+      "correct": true,
+      "confidence": 90,
+      "followingFeedback": "You’ve identified exactly what changed: the shop no longer needed you, so that reason for declining fell away. You didn’t have to replace “I had a good reason” with “I was selfish.”\n\nBack in the meeting, suppose you’ve decided the record needs correcting. You did the analysis; Sam presented the results. You can speak despite feeling angry. Now there’s a different question: *What would make speaking up a good choice?* Compare two corrections, both equally difficult to say aloud."
+    },
+    {
+      "number": 8,
+      "toolCallId": "call_ef5e37a3deb04dbca93d2eed7367f7b3|fc_01cc4be526a973e0016b1c3020592c87d0a35d00334f0a04ab",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "predict",
+      "questionText": "You know who did each part of the work, but not why Sam claimed credit. Which correction is better supported by what you know?",
+      "options": [
+        {
+          "index": 1,
+          "label": "“I did the analysis, and Sam deliberately took credit for it.”"
+        },
+        {
+          "index": 2,
+          "label": "“I did the analysis, and Sam accidentally took credit for it.”"
+        },
+        {
+          "index": 3,
+          "label": "“I did the analysis, and Sam presented the results.”"
+        }
+      ],
+      "optionOrder": {
+        "A": 2,
+        "B": 3,
+        "C": 1
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "“I did the analysis, and Sam presented the results.”",
+          "value": "fair",
+          "index": 3
+        }
+      ],
+      "thinking": "I can state the division of work accurately. Neither deliberate deception nor accident follows from the facts I have, so I should not add either claim.",
+      "answeredAt": "2026-12-11T17:18:08.251Z",
+      "correctIndices": [
+        3
+      ],
+      "explanation": "Naming each person’s contribution corrects the record without inventing a motive. Calling the claim deliberate or accidental goes beyond what you know. Willingness to speak up matters, but boldness alone doesn’t make an accusation fair, and a generous guess isn’t necessarily fairer than an accurate account.",
+      "correct": true,
+      "confidence": 70,
+      "followingFeedback": "You know who did the work, not why Sam claimed it. Saying “I did the analysis, and Sam presented the results” gives each person their due. It neither accuses Sam of lying nor asks you to pretend it was an accident.\n\nThe Stoics use **virtue** to name excellence in how you judge and act. You can see the four traditional virtues in that one correction: *wisdom* distinguishes what you know from what you’re guessing; *justice* gives accurate credit to both of you; *courage* lets you speak despite the social cost; *moderation* keeps you from adding a jab just because you’re angry. These aren’t four separate acts. They describe what makes this particular response worth choosing. And moderation here doesn’t mean speaking softly: a firm correction can be exactly what fairness requires."
+    },
+    {
+      "number": 9,
+      "toolCallId": "call_075b122be3234bd5b9a872105f8e9d11|fc_01cc4be526a973e0016b1c30590f3c87d09ad0c1eb1f844e2f",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "Your manager hears the correction but replies, “Fine, I’ll list you as the sole contributor.” You’re still angry with Sam. What response best applies the same standard now?",
+      "options": [
+        {
+          "index": 1,
+          "label": "Ask the manager to list you for the analysis and Sam for the presentation."
+        },
+        {
+          "index": 2,
+          "label": "Ask the manager to leave both names off to avoid prolonging the dispute."
+        },
+        {
+          "index": 3,
+          "label": "Accept sole credit this time to offset Sam’s earlier claim."
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 3,
+        "C": 2
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "Ask the manager to list you for the analysis and Sam for the presentation.",
+          "value": "both",
+          "index": 1
+        }
+      ],
+      "thinking": "Giving each person the work they actually did applies in both directions. Retaliating by taking all credit would repeat the original injustice.",
+      "answeredAt": "2026-12-11T17:18:40.682Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "The manager’s offer changes who would benefit from the error, not who did the work. Fairness called for naming your contribution when it was omitted; it now calls for naming Sam’s. You don’t have to stop feeling angry to apply that standard consistently.",
+      "correct": true,
+      "confidence": 90,
+      "followingFeedback": "You kept the standard of fairness the same even when the error favored you. Now let’s keep a person’s conduct the same and change only the result.\n\nYou promised to drive a friend to an appointment. A fallen tree blocks the only road. With your friend’s agreement, you call the clinic, explain the delay, and ask for another slot. In one version, the receptionist says, “Someone just canceled; we can see your friend tomorrow.” In the other, nobody canceled, and the receptionist says no."
+    },
+    {
+      "number": 10,
+      "toolCallId": "call_6eb9534991ee495da8097619240ab540|fc_01cc4be526a973e0016b1c307680fc87d08655b06fbf2acd3a",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "predict",
+      "questionText": "What does the clinic’s refusal establish that its offer would not?",
+      "options": [
+        {
+          "index": 1,
+          "label": "Your friend still needs an appointment."
+        },
+        {
+          "index": 2,
+          "label": "You asked less effectively on your friend’s behalf."
+        },
+        {
+          "index": 3,
+          "label": "You took the original promise less seriously."
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 2,
+        "C": 3
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "You took the original promise less seriously.",
+          "value": "promise",
+          "index": 3
+        }
+      ],
+      "thinking": "If I really took the promise seriously I would have found a way to secure the appointment. The refusal seems to show I did not try hard enough.",
+      "answeredAt": "2026-12-11T17:19:09.215Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "The refusal leaves a real need unmet. But the call and your reasons for making it were identical in both cases; only the clinic’s availability changed. The answer matters for what to do next without being a verdict on what you’ve done so far.",
+      "correct": false,
+      "confidence": 50,
+      "followingFeedback": "“If I took the promise seriously, I would have found a way” assumes there *was* a way to secure the appointment. The refusal doesn’t tell you that. Imagine the cancellation comes in one minute before your call rather than one minute after. That minute can change the receptionist’s answer without changing how seriously you took your promise.\n\nYour concern for your friend still has a job to do. **“What can I reasonably do now?” is a different question from “Did I do too little before?”** The refusal gives you a reason to ask the first question: your friend still needs help. To answer the second, look for a reasonable opportunity you missed—not just a result you wanted but didn’t get."
+    },
+    {
+      "number": 11,
+      "toolCallId": "call_c2475815b6404a1b80ddce9cf7734a64|fc_01cc4be526a973e0016b1c309733e487d08399e3c5ef7e5ff8",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "Your friend still has no appointment. Which additional fact would support the judgment that you did too little during the call?",
+      "options": [
+        {
+          "index": 1,
+          "label": "The receptionist offered to check another branch, and you declined just to get off the phone."
+        },
+        {
+          "index": 2,
+          "label": "The receptionist checked another branch, but it had no clinician available for your friend."
+        },
+        {
+          "index": 3,
+          "label": "The receptionist checked another branch, but its last slot had been booked minutes earlier."
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 3,
+        "C": 2
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "The receptionist offered to check another branch, and you declined just to get off the phone.",
+          "value": "missed",
+          "index": 1
+        }
+      ],
+      "thinking": "An offered check was an available reasonable action I neglected. In the other cases I used the opportunity but circumstances prevented the result.",
+      "answeredAt": "2026-12-11T17:19:39.549Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "Declining an available check for convenience identifies a choice you could reasonably have made differently. A booked slot or an unavailable clinician explains the same disappointing result without identifying a lapse on your part.",
+      "correct": true,
+      "confidence": 90,
+      "followingFeedback": "You located the lapse in a particular choice: turning down the offer just to end the call. Now take the version where you did ask about the other branch and it was full. You haven’t identified a lapse in that call. Does that mean your part is over?\n\nYour friend says, “My phone battery’s dead. Could I use yours to get on the clinic’s cancellation list?” You have time, and lending the phone costs you nothing."
+    },
+    {
+      "number": 12,
+      "toolCallId": "call_68834ae244774e96a625e57c93237dab|fc_01cc4be526a973e0016b1c30b3f62c87d08de00217974c1d00",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "predict",
+      "questionText": "Which response best honors what your friend was counting on you for?",
+      "options": [
+        {
+          "index": 1,
+          "label": "Lend the phone so your friend can join the list, without promising that a slot will open."
+        },
+        {
+          "index": 2,
+          "label": "Assure your friend that you’ll get them an appointment if they join the list."
+        },
+        {
+          "index": 3,
+          "label": "Explain that you’ve done your part by making the call, and leave the list to your friend."
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 3,
+        "C": 2
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "Lend the phone so your friend can join the list, without promising that a slot will open.",
+          "value": "lend",
+          "index": 1
+        }
+      ],
+      "thinking": "I can take the available helpful action without claiming control of the clinic. The original reliance still gives a reason to help when a new opportunity appears.",
+      "answeredAt": "2026-12-11T17:20:11.899Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "Your friend counted on your help getting care. The road closure makes the ride impossible, but lending the phone is a reasonable, welcome way to help with that same need. It commits you to an action you can take, not to a decision the clinic makes.",
+      "correct": true,
+      "confidence": 70,
+      "followingFeedback": "You gave a reason to lend the phone that goes beyond “it’s a nice thing to do”: your friend had made plans in reliance on your ride. The tree makes the ride impossible; it doesn’t make that reliance disappear. Lending the phone honors it because it helps with the same need, your friend wants the help, and the step is reasonable.\n\nThat reason also has a limit. Your friend counted on your help, not on you taking charge of their care. Change what your friend needs from you, and the responsible action can change too."
+    },
+    {
+      "number": 13,
+      "toolCallId": "call_de18a18fb224433f8089b7c0811ccc71|fc_01cc4be526a973e0016b1c30d3cfac87d0b822975ceba4c99a",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "Your friend arranges a video appointment instead and says, “Please don’t call the clinic again. I just need a quiet place to take this.” You can offer a private room. Which response best honors your commitment now?",
+      "options": [
+        {
+          "index": 1,
+          "label": "Offer the room and leave the appointment arrangements to your friend."
+        },
+        {
+          "index": 2,
+          "label": "Stay out of both arrangements now that your friend no longer needs a ride."
+        },
+        {
+          "index": 3,
+          "label": "Offer the room and keep calling for an in-person slot as a backup."
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 3,
+        "C": 2
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "Offer the room and leave the appointment arrangements to your friend.",
+          "value": "room",
+          "index": 1
+        }
+      ],
+      "thinking": "The requested room serves the current need and respects their agency. More calls against their wishes are not extra responsibility, and doing nothing ignores the new request.",
+      "readingThinking": "Responsibility seems responsive to what the friend actually needs, rather than insisting on my original way of helping.",
+      "answeredAt": "2026-12-11T17:20:40.915Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "Offering the room addresses the need your friend actually has. Calling again would override an explicit request; withdrawing altogether would overlook an easy, welcome way to help. Taking responsibility means responding to the person who relied on you, not doing the most tasks possible.",
+      "correct": true,
+      "confidence": 70,
+      "followingFeedback": "You noticed why more calls could mean *less* responsible help: your friend had asked you to stop. Now consider the reverse of the road-closure case. Instead of a disappointing outcome after a responsible choice, suppose there’s a good outcome after a careless choice.\n\nThere’s no fallen tree this time. You remember the promised ride, decide to finish watching a show, and don’t tell your friend. By chance, a neighbor notices them waiting and gets them to the clinic on time."
+    },
+    {
+      "number": 14,
+      "toolCallId": "call_6959e533fee54afbb3fde39548e81cd7|fc_01cc4be526a973e0016b1c30f178f487d09ea64fe7ee1f4d03",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "predict",
+      "questionText": "Afterward, which account would be most accurate to give your friend?",
+      "options": [
+        {
+          "index": 1,
+          "label": "“You made it on time, but I owe you an apology for leaving you waiting without warning.”"
+        },
+        {
+          "index": 2,
+          "label": "“You made it on time, but I owe you an apology for delaying your treatment.”"
+        },
+        {
+          "index": 3,
+          "label": "“You made it on time, so what I owed you was fulfilled by the neighbor’s ride.”"
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 3,
+        "C": 2
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "“You made it on time, but I owe you an apology for leaving you waiting without warning.”",
+          "value": "conduct",
+          "index": 1
+        }
+      ],
+      "thinking": "I think the apology fits, but mostly because I would feel guilty afterward. I am still unsure whether my guilty feeling is what makes my decision wrong.",
+      "answeredAt": "2026-12-11T17:21:15.733Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "The neighbor prevented a missed appointment; you needn’t claim a delay that didn’t happen. But you knowingly left your friend relying on a ride you weren’t providing. A lucky outcome doesn’t undo that choice, just as an unlucky outcome doesn’t by itself prove a failure.",
+      "correct": true,
+      "confidence": 30,
+      "followingFeedback": "The apology fits, but not because you feel guilty. **Imagine you feel only relief when you hear your friend made it.** They still waited for you because you’d promised to come. You still remembered the promise and could have warned them. Those are reasons your friend could give for objecting, even without knowing how you feel.\n\nNow reverse it: suppose you warned your friend promptly about the fallen tree and helped arrange a new appointment, but still felt guilty. That feeling might prompt you to ask, “Did I overlook something?” It doesn’t supply a missed opportunity where none has been identified. Guilt can draw your attention to a choice; it doesn’t decide whether the choice was wrong."
+    },
+    {
+      "number": 15,
+      "toolCallId": "call_3d68e72be210482aa451e44134cc7c50|fc_01cc4be526a973e0016b1c3115ae6087d0ac820694e287c249",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "Two volunteers promised to tell a parent if pickup moved. Lee sent a timely notice through the agreed channel; an unexpected outage blocked it, and Lee feels guilty. Pat forgot to send it; someone else notified the parent, and Pat feels relieved. On these facts, who owes an apology specifically for neglecting to send the notice?",
+      "options": [
+        {
+          "index": 1,
+          "label": "Lee only."
+        },
+        {
+          "index": 2,
+          "label": "Both volunteers."
+        },
+        {
+          "index": 3,
+          "label": "Neither volunteer."
+        },
+        {
+          "index": 4,
+          "label": "Pat only."
+        }
+      ],
+      "optionOrder": {
+        "A": 1,
+        "B": 3,
+        "C": 4,
+        "D": 2
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "Pat only.",
+          "value": "pat",
+          "index": 4
+        }
+      ],
+      "thinking": "Pat neglected the agreed action, despite relief and a lucky rescue. Lee acted as agreed; guilt and an unexpected outage do not establish neglect.",
+      "answeredAt": "2026-12-11T17:21:52.860Z",
+      "correctIndices": [
+        4
+      ],
+      "explanation": "Pat omitted the agreed action, even though the parent got the news and Pat feels fine. Lee took that action. The outage may call for follow-up once Lee knows about it, but neither the outage nor Lee’s guilt turns a sent notice into a neglected one.",
+      "correct": true,
+      "confidence": 90,
+      "followingFeedback": "Lee and Pat show why the outcome matters without settling the question of responsibility. The outage gives Lee a reason to follow up. The parent getting the news gives Pat a reason for relief, but not a reason to say, “I kept my word.”\n\nTry the whole distinction in a new situation. You organize a public event. You promised a guest who uses a wheelchair that you’d check the entrance. You forgot. Shortly before the event, you discover a step at the entrance and feel ashamed. A staff member can check a possible step-free route, but nobody knows yet whether it’s usable. The guest is about to leave home."
+    },
+    {
+      "number": 16,
+      "toolCallId": "call_e67bf682475e4df68f442475ac741fcf|fc_01cc4be526a973e0016b1c3139608487d098c9fcd5bd5fddc9",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "predict",
+      "questionText": "What would you do first? In the thinking field, give the reason for your choice: what does the shame tell you, what do you owe the guest, and what can’t you promise?",
+      "options": [
+        {
+          "index": 1,
+          "label": "Notify the guest now, apologize, and assure them that staff will find a usable entrance."
+        },
+        {
+          "index": 2,
+          "label": "Notify the guest now, acknowledge the missed check, and ask staff to verify the alternative."
+        },
+        {
+          "index": 3,
+          "label": "Ask staff to verify the alternative first, then notify the guest once you have a definite answer."
+        }
+      ],
+      "optionOrder": {
+        "A": 3,
+        "B": 1,
+        "C": 2
+      },
+      "dontKnow": true,
+      "answers": [],
+      "thinking": "I know I should warn the guest and own the missed check. I am uncertain whether contacting them before checking the route just causes unnecessary worry, or whether waiting takes away their choice.",
+      "answeredAt": "2026-12-11T17:22:23.873Z",
+      "correctIndices": [
+        2
+      ],
+      "explanation": "The guest can use the warning before leaving home. Your omission, not the intensity of your shame, grounds the apology. Asking staff to check is a concrete repair; saying there will be a usable route would turn a possibility into an unsupported promise.",
+      "correct": false,
+      "followingFeedback": "Your uncertainty is about timing, not about whether to own the missed check. Waiting for a definite answer can spare someone needless worry. But here the guest is about to leave. If you wait, they may start a trip they would have postponed. **You don’t need to settle whether the route is usable before telling them what you know.** The confirmed step and the unverified alternative are already relevant to their decision.\n\nYou could say: “I said I’d check the entrance and I didn’t. I’m sorry. There’s a step at the main door. Staff are checking another route, but I don’t know yet whether it’s step-free. I wanted you to know before you set out.” Then follow up. You’ve given the guest a choice without asking them to reassure you or making a promise on the staff’s behalf.\n\n"
+    },
+    {
+      "number": 17,
+      "toolCallId": "call_d1a4d52e25104257a6c67c623cbfc8cb|fc_01cc4be526a973e0016b1c3159047487d095562b7580fa68e3",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "Staff later confirm a step-free entrance. The guest replies, “Thanks, but I’ve decided not to come.” You still feel ashamed. Which account best separates what you owe from what isn’t yours to decide?",
+      "options": [
+        {
+          "index": 1,
+          "label": "“I missed the promised check. Now that access is confirmed, I need to persuade the guest to come to finish making it right.”"
+        },
+        {
+          "index": 2,
+          "label": "“The entrance turned out to be accessible. Since the guest could attend, there’s no missed obligation to address.”"
+        },
+        {
+          "index": 3,
+          "label": "“I missed the promised check. I can fix how I prepare next time and respect the guest’s decision now.”"
+        }
+      ],
+      "optionOrder": {
+        "A": 2,
+        "B": 3,
+        "C": 1
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "“I missed the promised check. I can fix how I prepare next time and respect the guest’s decision now.”",
+          "value": "repair",
+          "index": 3
+        }
+      ],
+      "thinking": "I should repair the neglect and improve future checking, but the guest has authority over attending. Continuing shame does not require persuading them.",
+      "readingThinking": "I see why waiting for certainty can itself deny someone a decision. Can I still acknowledge regret without treating all outcomes as my fault?",
+      "answeredAt": "2026-12-11T17:22:54.024Z",
+      "correctIndices": [
+        3
+      ],
+      "explanation": "The usable entrance doesn’t erase the missed check, and the guest’s refusal doesn’t create a duty to change their mind. You can own the lapse and improve your preparation while still feeling ashamed. Whether to attend remains the guest’s choice.",
+      "correct": true,
+      "confidence": 90,
+      "followingFeedback": "Yes. **“I wish this had gone differently” is not the same judgment as “I should have acted differently.”** Sometimes both are true. Sometimes only the first is.\n\nAt the event, you can say both: “I wish the guest had been able to attend with confidence” and “I should have checked the entrance when I promised.” The second judgment identifies a specific lapse you can repair. It doesn’t make the guest’s decision another lapse of yours.\n\nWith the fallen tree, you can say, “I wish you hadn’t missed the appointment,” help your friend rebook, and mean every word without concluding you did anything wrong. Their disappointment matters to you. That’s a reason to help, not evidence of fault.\n\nThe Stoic practice isn’t to suppress regret. It’s to listen for the claim inside it. If the claim is *“I let someone down,”* ask what you owed and what you actually did. If you find a lapse, own it. If you find a loss but no lapse, acknowledge the loss and offer what help is welcome. You don’t have to feel calm before doing either."
+    },
+    {
+      "number": 18,
+      "toolCallId": "call_3916faa8fc244ce1acb6e3e5e1731e1b|fc_01cc4be526a973e0016b1c31a42cb887d082230ec943809aee",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "Which response is best supported right now? If you can, name one fact that would change what you’d be justified in saying.",
+      "options": [
+        {
+          "index": 1,
+          "label": "“We lost the guest’s audio. I’ll switch to the backup.”"
+        },
+        {
+          "index": 2,
+          "label": "“The guest’s microphone malfunctioned. I’ll switch to the backup.”"
+        },
+        {
+          "index": 3,
+          "label": "“The host muted the guest. I’ll switch to the backup.”"
+        }
+      ],
+      "optionOrder": {
+        "A": 2,
+        "B": 3,
+        "C": 1
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "“We lost the guest’s audio. I’ll switch to the backup.”",
+          "value": "observed",
+          "index": 1
+        }
+      ],
+      "thinking": "I can report the confirmed signal loss and act on the backup without inventing a cause. A console log showing an intentional mute by the host would change the supported account.",
+      "answeredAt": "2026-12-11T17:24:21.244Z",
+      "correctIndices": [
+        1
+      ],
+      "explanation": "The lost signal is confirmed; neither deliberate muting nor equipment failure is. An equipment explanation may sound diplomatic, but it still asserts a cause you haven’t established. You can work to restore the guest’s voice while angry and investigate the cause afterward.",
+      "correct": true,
+      "confidence": 50,
+      "followingFeedback": ""
+    },
+    {
+      "number": 19,
+      "toolCallId": "call_9cec3d0c3e83428d9006e0a3bc5e1e0c|fc_01cc4be526a973e0016b1c31d2e53087d0ba910d06fb0ed695",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "Which answer gives the voter the most accurate account? In your own words, what did the recount settle, and what didn’t it settle?",
+      "options": [
+        {
+          "index": 1,
+          "label": "“I announced the result before the promised check. Even after the recount, I owe you an apology for naming the wrong winner.”"
+        },
+        {
+          "index": 2,
+          "label": "“The recount confirmed the result. Since two people ultimately checked the count, I fulfilled the verification agreement.”"
+        },
+        {
+          "index": 3,
+          "label": "“The recount confirmed the result. I announced it before the promised check, and I owe you an apology for that.”"
+        }
+      ],
+      "optionOrder": {
+        "A": 3,
+        "B": 2,
+        "C": 1
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "“The recount confirmed the result. I announced it before the promised check, and I owe you an apology for that.”",
+          "value": "timing",
+          "index": 3
+        }
+      ],
+      "thinking": "The recount settled that the announced winner was accurate. It did not undo my failure to verify before announcing, so I owe an apology for the actual procedural lapse, not for a wrong winner.",
+      "answeredAt": "2026-12-11T17:24:50.950Z",
+      "correctIndices": [
+        3
+      ],
+      "explanation": "The recount settles whether the announced tally was accurate. It cannot retroactively give voters the safeguard they were promised *before* the announcement. You can acknowledge that lapse without claiming a counting error that didn’t occur.",
+      "correct": true,
+      "confidence": 100,
+      "followingFeedback": "You identified exactly what the recount changed: it removed doubt about the tally, not the obligation to verify it before speaking.\n\n**Check 3 of 3.** You mentor a student applying for an apprenticeship. You promised to give her candid advice and submit her application *if she approved it*. You’ve reviewed the application together. An hour before the deadline, she decides not to apply because the shifts conflict with caring for her father. She understands that the deadline is final and asks you not to submit. You still think it’s a rare opportunity, and you’re anxious she’ll regret passing it up."
+    },
+    {
+      "number": 20,
+      "toolCallId": "call_4031ac5e4d184469be02e1935eaba033|fc_01cc4be526a973e0016b1c31eb8b9487d087a068d630f5238e",
+      "tool": "quiz",
+      "kind": "quiz",
+      "questionType": "check",
+      "questionText": "What do you owe her now? In your own words, explain whether her regretting the decision a month from now would change your answer about what to do today.",
+      "options": [
+        {
+          "index": 1,
+          "label": "Leave the application unsubmitted for now and keep pressing the case until she persuades you that declining is best."
+        },
+        {
+          "index": 2,
+          "label": "Submit the application to keep the option open and leave her to decide whether to accept an offer."
+        },
+        {
+          "index": 3,
+          "label": "Leave the application unsubmitted and let her know you’re available if she reopens the question before the deadline."
+        }
+      ],
+      "optionOrder": {
+        "A": 3,
+        "B": 2,
+        "C": 1
+      },
+      "dontKnow": false,
+      "answers": [
+        {
+          "label": "Leave the application unsubmitted and let her know you’re available if she reopens the question before the deadline.",
+          "value": "respect",
+          "index": 3
+        }
+      ],
+      "thinking": "I promised submission conditional on her approval, not control of her future. She understands the tradeoff, so I should respect refusal and remain available. Later regret would not retroactively authorize overriding her today.",
+      "answeredAt": "2026-12-11T17:25:20.832Z",
+      "correctIndices": [
+        3
+      ],
+      "explanation": "You promised advice and a submission conditional on her approval. You gave the advice; she understands the consequence and has withheld approval. Keeping the option open by submitting would make a decision she reserved for herself. Later regret might be worth discussing, but it would not retroactively authorize submission or make her responsible for convincing you.",
+      "correct": true,
+      "confidence": 90,
+      "followingFeedback": "You applied all three distinctions. In the **radio interview**, you restored the guest’s voice without treating your anger as evidence of why the signal dropped. In the **election**, you identified the precise lapse: announcing too soon, not announcing the wrong winner. In the **apprenticeship**, you recognized that the student’s possible regret mattered as a reason for candid advice, but not as permission to submit.\n\nA useful question across all three is: **Given what I know and what I owe, what is mine to do now?** You can answer it while still angry, relieved, or anxious. And you can take the outcome seriously without treating it as a verdict on your conduct."
+    }
+  ]
+}

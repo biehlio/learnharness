@@ -1,0 +1,16 @@
+{
+  "width": 390,
+  "height": 844,
+  "recovered": [
+    "selection",
+    "answer thinking",
+    "confidence 70",
+    "browsed 2/3"
+  ],
+  "controls": {
+    "oneSurface": true,
+    "keyboardClose": true,
+    "restore": true
+  },
+  "overflow": false
+}

@@ -1,0 +1,27 @@
+✖ preserves streamed native Practice work through canonical adoption and reload (4.965625ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 665.099541
+
+✖ failing tests:
+
+test at tests/session-core.test.ts:7:63738
+✖ preserves streamed native Practice work through canonical adoption and reload (4.965625ms)
+  AssertionError [ERR_ASSERTION]: the displayed clean streamed problem already owns its work
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-a6373ed7-f4f0-48ab-bde9-60d83a5a6982-s0-0/tests/session-core.test.ts:2018:10)
+      at Test.runInAsyncScope (node:async_hooks:214:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.start (node:internal/test_runner/test:1003:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

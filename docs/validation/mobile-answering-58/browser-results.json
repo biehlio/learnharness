@@ -1,0 +1,21 @@
+{
+  "results": [
+    "390x844: visible 50% default and one explicit Submit sends once without adjustment",
+    "Keyboard: trigger Enter opens; slider focused; ArrowRight applies 70%; Enter closes/restores trigger focus without submission",
+    "Escape and outside touch dismiss and preserve confidence",
+    "Touch tap applies 100% and release closes without submission",
+    "Touch drag changes confidence live; release closes without submission",
+    "New question resets to 50%; unknown disables confidence and submits without it",
+    "Wide transition preserves desktop stepper and one-step Submit",
+    "320px: mobile confidence and popup fit without horizontal overflow",
+    "767px: mobile confidence and popup fit without horizontal overflow",
+    "Fresh 1024px desktop: stepper and one-step Submit",
+    "768px: desktop boundary",
+    "390px Electron user agent: desktop controls and one-step Submit retained"
+  ],
+  "pageErrors": [],
+  "serverStarted": false,
+  "limitations": [
+    "Real QuestionDock fixture, not full application or physical device; no screen reader conformance claim"
+  ]
+}

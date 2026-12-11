@@ -1,0 +1,20 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "typeRoots": ["../../../node_modules/@types"]
+  },
+  "include": [
+    "../../../components/chat.tsx",
+    "../../../components/confidence-submit.tsx",
+    "../../../components/extraction-coverage.tsx",
+    "../../../components/mobile-session-controls.tsx",
+    "../../../components/mobile-session.tsx",
+    "../../../components/phase-divider.tsx",
+    "../../../components/plan-block.tsx",
+    "../../../components/plugin-chrome.tsx",
+    "../../../tests/plan-chip-toggle.test.tsx",
+    "../../../tests/fixtures/mobile-session-controls.tsx"
+  ],
+  "exclude": []
+}

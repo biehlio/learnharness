@@ -2,6 +2,9 @@ import React, { act } from "react";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { parseHTML } from "linkedom";
+import { PracticeDock } from "../components/practice-dock.tsx";
+import { appendToPrimaryInput } from "../components/dictation.tsx";
+import { MobileSessionContext } from "../components/mobile-session.tsx";
 import { PluginProblemDockContent } from "../components/plugin-problem-dock.tsx";
 import { PluginProblemSubmittedContent } from "../components/plugin-problem-submitted.tsx";
 import { PluginSubmissionRunner } from "../components/plugin-submission-runner.ts";
@@ -280,4 +283,77 @@ test("sync and async submitted mount failures remove partial footer content and 
     assert.match(document.body.textContent!, /saved code|YOUR THINKING/);
     assert.doesNotMatch(document.body.textContent!, /partial footer|partial code|PRIVATE_SOLUTION/);
   }
+});
+
+
+test("phone Practice retains its mounted thinking and prepares the draft after hiding and reopening", async () => {
+  const render = await dom();
+  window.matchMedia = (() => ({ matches: true, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  const portal = document.createElement("div"); document.body.append(portal);
+  let expanded = true, captured = "", hides = 0;
+  let pendingCapture!: () => string;
+  const view = () => render(<MobileSessionContext.Provider value={{ questionHost: portal }}><PracticeDock problemCallId="native-problem" input={{ statement: "Prove the parity claim." }} expanded={expanded}
+    onExpand={() => { expanded = true; }} onSubmit={() => assert.fail("must prepare")}
+    onPrepareSubmission={(capture) => { pendingCapture = capture; }} onHide={() => { hides++; expanded = false; }} /></MobileSessionContext.Provider>);
+  await view();
+  assert.equal(portal.textContent, "", "the full statement belongs in the card, not the lesson portal");
+  const field = document.querySelector<HTMLElement>('[data-testid="practice-thinking-field"] [data-file-path-input]')!;
+  await act(async () => { field.textContent = "Pair the terms"; field.dispatchEvent(new window.Event("input", { bubbles: true })); });
+  const grip = document.querySelector<HTMLButtonElement>('[aria-label="Hide answer card"]');
+  assert.ok(grip, "Practice offers the approved accessible grip");
+  await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="practice-send"]')!.click(); });
+  await act(async () => { grip.dispatchEvent(Object.assign(new window.Event("click", { bubbles: true }), { detail: 0 })); }); await view();
+  assert.equal(hides, 1);
+  assert.throws(() => pendingCapture(), /no longer active/, "dictation finalization cannot capture a hidden form");
+  assert.equal(document.querySelector('[data-testid="practice-dock-bar"]'), null);
+  assert.equal(document.querySelector('[data-file-path-input]') === field, true, "hiding must not destroy native thinking");
+  expanded = true; await view();
+  assert.equal(field.textContent, "Pair the terms");
+  await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="practice-send"]')!.click(); });
+  captured = pendingCapture();
+  assert.equal(captured, "Pair the terms");
+  assert.equal(document.querySelector('[data-confidence-trigger]'), null);
+  portal.remove();
+});
+
+test("changed canonical problem input binds editor publications to its replacement draft", async () => {
+  const render = await dom();
+  const publications: PluginProblemEditorProps[] = [], sent: unknown[] = [];
+  const registration: ProblemRendererRegistration = { pluginId: "fixture", renderer: { id: "code", supportedContractVersions: [1], mountSubmissionEditor(_container, props) {
+    publications.push(props); props.onChange({ status: "ready", value: "initial code" });
+    return { update() {}, focus() {}, dispose() {} };
+  } } };
+  const original: PluginProblemDraft = { submission: { status: "empty" }, thinking: "" };
+  const replacement: PluginProblemDraft = { submission: { status: "empty" }, thinking: "" };
+  const props = { occurrence, chatId: "chat", expanded: true, ready: true, available: true, reconciliation: "ready" as const, registration, onExpand() {}, send: async (input: unknown) => { sent.push(input); return true; } };
+  await render(<PluginProblemDockContent {...props} snapshot={snapshot} draft={original} />);
+  await render(<PluginProblemDockContent {...props} snapshot={{ ...snapshot, input: { ...snapshot.input, statement: "Changed canonical problem" } }} draft={replacement} />);
+  await act(async () => { publications.at(-1)!.onChange({ status: "ready", value: "replacement work" }); });
+  await act(async () => { publications[0]!.onChange({ status: "ready", value: "late original work" }); });
+  await act(async () => { (document.querySelector('[data-testid="practice-send"]') as HTMLElement).click(); });
+  assert.equal(sent.length, 1);
+  assert.equal((sent[0] as { submission: string }).submission, "replacement work");
+  assert.deepEqual(original.submission, { status: "ready", value: "initial code" });
+});
+
+test("native Practice dictation writes through the current recovered draft owner", async () => {
+  const render = await dom();
+  const props = { problemCallId: "problem", input: { statement: "Prove the invariant" }, expanded: true, onExpand() {}, onSubmit() {} };
+  await render(<PracticeDock {...props} />);
+  const draft = { thinking: "Base case" };
+  await render(<PracticeDock {...props} draft={draft} />);
+  await act(async () => { assert.equal(appendToPrimaryInput("and inductive step"), true); });
+  assert.equal(draft.thinking, "Base case and inductive step");
+  await render(null);
+  await render(<PracticeDock {...props} draft={draft} />);
+  assert.match(document.body.textContent!, /Base case and inductive step/);
+});
+
+test("native Practice never carries a recovered draft into a replacement owner with a reused call id", async () => {
+  const render = await dom();
+  const props = { problemCallId: "reused", input: { statement: "First problem" }, expanded: true, onExpand() {}, onSubmit() {} };
+  await render(<PracticeDock {...props} draft={{ thinking: "Recovered for the first problem" }} />);
+  assert.match(document.body.textContent!, /Recovered for the first problem/);
+  await render(<PracticeDock {...props} input={{ statement: "Replacement problem" }} draft={{ thinking: "" }} />);
+  assert.doesNotMatch(document.body.textContent!, /Recovered for the first problem/);
 });

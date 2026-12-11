@@ -1,0 +1,27 @@
+
+> learnharness@0.8.0 plugins:build-core
+> node scripts/build-core-plugins.mjs
+
+
+> @learnharness/flashcards@0.1.0 build
+> node scripts/build.mjs
+
+Built /Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-234ad1a3-be1e-4805-97f0-0c44097d70c9-s0-0/plugins/flashcards/dist
+
+> learnharness-coding-questions@0.1.0 build
+> node scripts/build.mjs
+
+Built /Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-234ad1a3-be1e-4805-97f0-0c44097d70c9-s0-0/plugins/coding-questions/dist
+Browser entry: 58376 bytes; 124 JS files; total 1621391 bytes.
+
+> learnharness-drawing-pad@0.1.0 build
+> node scripts/build.mjs
+
+Built Drawing Pad plugin only: /Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-234ad1a3-be1e-4805-97f0-0c44097d70c9-s0-0/plugins/drawing-pad/dist
+
+> learnharness-rich-code-blocks@0.1.0 build
+> node scripts/build.mjs
+
+Built Rich code blocks directly into /Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-234ad1a3-be1e-4805-97f0-0c44097d70c9-s0-0/plugins/rich-code-blocks/dist
+Browser bundle: 19050 bytes; TeX worker: 384975 bytes.
+[core-plugins] built flashcards, coding-questions, drawing-pad, rich-code-blocks into /Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-234ad1a3-be1e-4805-97f0-0c44097d70c9-s0-0/core-plugins

@@ -1,0 +1,22 @@
+{
+  "results": [
+    "390x844: grip has no visible text, 71px drag remains open; 72px touch drag hides entire card without minimized control",
+    "Browsing is independent from selection; leaving/returning to bottom restores last-browsed position, selection, thinking and 70% confidence",
+    "VisualViewport resize boundary: full card and pinned Submit fit within simulated 400px available height (not physical IME evidence)",
+    "390x844: predictions, long internal/edge scrolling, pinned footer, 70% cap, no horizontal overflow, exact lesson threshold, keyboard dismissal, hidden accessibility and leave/return reopening",
+    "320x844: predictions, long internal/edge scrolling, pinned footer, 70% cap, no horizontal overflow, exact lesson threshold, keyboard dismissal, hidden accessibility and leave/return reopening",
+    "767x844: predictions, long internal/edge scrolling, pinned footer, 70% cap, no horizontal overflow, exact lesson threshold, keyboard dismissal, hidden accessibility and leave/return reopening",
+    "Native lesson wheel hides; directly available unknown is outside carousel and submits without confidence",
+    "Check reveal opens full card; distinct reading/answer thinking; one explicit real-form submission",
+    "Preference single-select: independent carousel, retained Other input and one-step submission without confidence",
+    "Graded multi-select retains checkboxes and compatible confidence/submission footer",
+    "768px desktop: original controls, no grip/carousel, one-step submission",
+    "1024px desktop: original controls, no grip/carousel, one-step submission",
+    "390px Electron user agent: original controls, no grip/carousel, one-step submission"
+  ],
+  "errors": [],
+  "limits": [
+    "Real DockOverlay/QuestionDock fixture, not full app or physical keyboard/IME proof",
+    "No application server or saved learner data used"
+  ]
+}
