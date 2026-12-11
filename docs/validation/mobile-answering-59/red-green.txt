@@ -1,0 +1,358 @@
+Ticket #59 serial red/green receipts
+Original unexplained test-file exit retained; only choices-red-assertion is accepted RED.
+Browser selector typo is harness failure, not product RED; browser-expanded-fixed exposes actual reveal regression.
+
+===== baseline =====
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.53725ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.09325ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (42.905625ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (11.127417ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (13.096625ms)
+✔ Escape and outside pointer close the popup but preserve confidence (14.813333ms)
+✔ answer changes close adjustment while retaining confidence (16.241459ms)
+✔ I don't know bypasses confidence and omits it from the answer (6.345792ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (12.90625ms)
+✔ empty answers and compaction cannot submit mobile answers (11.500208ms)
+✔ mobile ask questions retain one-step submission without confidence (4.912709ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (12.59775ms)
+✔ desktop retains confidence buttons and one-step submission (4.288084ms)
+✔ electron retains confidence buttons and one-step submission (4.320792ms)
+✔ mobile confidence tap applies immediately and release closes without submission (9.205416ms)
+✔ mobile confidence drag applies immediately and release closes without submission (11.071792ms)
+✔ mobile confidence can be adjusted before selecting an answer (14.151041ms)
+✔ a new graded question resets confidence to 50 while a recovered failed draft keeps its value (20.384167ms)
+✔ question form resets on a newer question (unique call id) (40.432375ms)
+✔ question form resets on a newer question (reused call id) (9.645833ms)
+✔ live question validation → turn_end placeholder → canonical sync keeps the same form and typed reasoning (29.347208ms)
+✔ saving a unique live question preserves its mounted form and selection (8.883291ms)
+✔ adaptation off: today's stacked card, nothing measured, no layout reported (78.645875ms)
+✔ confidence uses colored bounded steps inside thinking beside dictation, with no slider (33.494875ms)
+✔ adaptation on: question left, options right, thinking and confidence below; typing never re-measures (27.146834ms)
+✔ a remounted question reuses its solved layout without measuring (19.046375ms)
+✔ content readiness: a rendering diagram, its pending size cap, a loading image or font (0.888167ms)
+✔ a content change after solving (a font finished loading) re-measures; the fresh result is what a remount reuses (39.014292ms)
+✔ crossing the threshold keeps the same nodes both ways: focus, caret, scroll and drags survive (29.489333ms)
+✔ an Other draft is never measured: typing, shrinking and growing decide from the empty field (21.39125ms)
+✔ a deferred re-measure still obeys the current budget (27.681875ms)
+✔ fonts that finish loading with nothing new — or fail — still complete a deferred first solve (39.336458ms)
+✔ geometry follows the root font size; text-metric styles are part of the layout key (0.233166ms)
+✔ the trigger measures the stacked card's own box model; columns use theirs (0.286542ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5287.166459
+
+===== choices-red =====
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.630334ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.136958ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (49.924125ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (10.400833ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (13.683917ms)
+✔ Escape and outside pointer close the popup but preserve confidence (15.463458ms)
+✔ answer changes close adjustment while retaining confidence (12.221875ms)
+✔ I don't know bypasses confidence and omits it from the answer (6.627333ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (13.107959ms)
+✔ empty answers and compaction cannot submit mobile answers (17.145417ms)
+✔ mobile ask questions retain one-step submission without confidence (5.442875ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (13.275208ms)
+✔ desktop retains confidence buttons and one-step submission (4.909667ms)
+✔ electron retains confidence buttons and one-step submission (4.5075ms)
+✔ mobile confidence tap applies immediately and release closes without submission (9.797667ms)
+✔ mobile confidence drag applies immediately and release closes without submission (11.591792ms)
+✔ mobile confidence can be adjusted before selecting an answer (11.767666ms)
+✔ a new graded question resets confidence to 50 while a recovered failed draft keeps its value (18.513333ms)
+✖ tests/confidence-submit.test.tsx (20624.463834ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 18
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20628.746625
+
+✖ failing tests:
+
+test at tests/confidence-submit.test.tsx:1:1
+✖ tests/confidence-submit.test.tsx (20624.463834ms)
+  'test failed'
+
+===== choices-red-assertion =====
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.533125ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.129ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (43.953125ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (13.031875ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (15.204792ms)
+✔ Escape and outside pointer close the popup but preserve confidence (15.557375ms)
+✔ answer changes close adjustment while retaining confidence (17.490083ms)
+✔ I don't know bypasses confidence and omits it from the answer (6.413625ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (14.328209ms)
+✔ empty answers and compaction cannot submit mobile answers (16.739292ms)
+✔ mobile ask questions retain one-step submission without confidence (5.684083ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (14.780042ms)
+✔ desktop retains confidence buttons and one-step submission (4.751334ms)
+✔ electron retains confidence buttons and one-step submission (4.591459ms)
+✔ mobile confidence tap applies immediately and release closes without submission (12.107625ms)
+✔ mobile confidence drag applies immediately and release closes without submission (23.853833ms)
+✔ mobile confidence can be adjusted before selecting an answer (13.033375ms)
+✔ a new graded question resets confidence to 50 while a recovered failed draft keeps its value (20.312417ms)
+✖ mobile keeps unknown directly available and a full Selected summary separate from browsing (6.150625ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 18
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2552.14375
+
+✖ failing tests:
+
+test at tests/confidence-submit.test.tsx:1:14824
+✖ mobile keeps unknown directly available and a full Selected summary separate from browsing (6.150625ms)
+  AssertionError [ERR_ASSERTION]: unknown is not a carousel slide
+  
+  true !== false
+  
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-223eceff-2c7b-4e1a-8c6f-b9c6dbd2463e-s0-0/tests/confidence-submit.test.tsx:319:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+===== choices-green =====
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.544541ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.097541ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (49.714416ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (12.19625ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (14.625084ms)
+✔ Escape and outside pointer close the popup but preserve confidence (16.868459ms)
+✔ answer changes close adjustment while retaining confidence (14.23225ms)
+✔ I don't know bypasses confidence and omits it from the answer (5.632ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (19.419083ms)
+✔ empty answers and compaction cannot submit mobile answers (11.526208ms)
+✔ mobile ask questions retain one-step submission without confidence (6.084125ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (13.597042ms)
+✔ desktop retains confidence buttons and one-step submission (5.006167ms)
+✔ electron retains confidence buttons and one-step submission (4.355833ms)
+✔ mobile confidence tap applies immediately and release closes without submission (10.810666ms)
+✔ mobile confidence drag applies immediately and release closes without submission (12.376417ms)
+✔ mobile confidence can be adjusted before selecting an answer (10.190167ms)
+✔ a new graded question resets confidence to 50 while a recovered failed draft keeps its value (19.005583ms)
+✔ mobile keeps unknown directly available and a full Selected summary separate from browsing (8.478542ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1996.419417
+
+===== full-card-red =====
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.512416ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.086667ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (41.313292ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (11.72625ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (14.5945ms)
+✔ Escape and outside pointer close the popup but preserve confidence (15.131083ms)
+✔ answer changes close adjustment while retaining confidence (18.9305ms)
+✔ I don't know bypasses confidence and omits it from the answer (5.919042ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (13.461666ms)
+✔ empty answers and compaction cannot submit mobile answers (11.865125ms)
+✔ mobile ask questions retain one-step submission without confidence (6.68325ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (14.042792ms)
+✔ desktop retains confidence buttons and one-step submission (4.542417ms)
+✔ electron retains confidence buttons and one-step submission (4.128625ms)
+✔ mobile confidence tap applies immediately and release closes without submission (9.826083ms)
+✔ mobile confidence drag applies immediately and release closes without submission (15.198959ms)
+✔ mobile confidence can be adjusted before selecting an answer (10.436208ms)
+✔ a new graded question resets confidence to 50 while a recovered failed draft keeps its value (16.4615ms)
+✔ mobile keeps unknown directly available and a full Selected summary separate from browsing (7.468667ms)
+✖ mobile full question stays together and hidden work is retained but cannot submit (5.243042ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 19
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2075.662958
+
+✖ failing tests:
+
+test at tests/confidence-submit.test.tsx:1:16094
+✖ mobile full question stays together and hidden work is retained but cannot submit (5.243042ms)
+  AssertionError [ERR_ASSERTION]: question belongs with its thinking and submit, not in the transcript
+  
+  false !== true
+  
+      at TestContext.<anonymous> (/Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-223eceff-2c7b-4e1a-8c6f-b9c6dbd2463e-s0-0/tests/confidence-submit.test.tsx:339:10)
+      at async Test.run (node:internal/test_runner/test:1113:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+===== full-card-green =====
+✔ quarter-circle geometry maps every confidence stop and clamps beyond both ends (0.508166ms)
+✔ popup placement keeps its button aligned and stays within a phone viewport (0.0885ms)
+✔ mobile shows default confidence before selection and Submit sends without adjustment (46.4ms)
+✔ filled curved backing clips paint and pointer hits to the same padded outline (11.78675ms)
+✔ mobile confidence opens independently and Enter closes adjustment without submitting (15.334041ms)
+✔ Escape and outside pointer close the popup but preserve confidence (17.66075ms)
+✔ answer changes close adjustment while retaining confidence (15.360291ms)
+✔ I don't know bypasses confidence and omits it from the answer (5.876041ms)
+✔ mobile Submit preserves prepare-submission eligibility and blocks while preparing (22.866875ms)
+✔ empty answers and compaction cannot submit mobile answers (12.565ms)
+✔ mobile ask questions retain one-step submission without confidence (7.25825ms)
+✔ leaving the mobile viewport closes confidence and restores desktop controls (18.227875ms)
+✔ desktop retains confidence buttons and one-step submission (5.687875ms)
+✔ electron retains confidence buttons and one-step submission (5.353834ms)
+✔ mobile confidence tap applies immediately and release closes without submission (12.572ms)
+✔ mobile confidence drag applies immediately and release closes without submission (13.798083ms)
+✔ mobile confidence can be adjusted before selecting an answer (11.617125ms)
+✔ a new graded question resets confidence to 50 while a recovered failed draft keeps its value (22.338833ms)
+✔ mobile keeps unknown directly available and a full Selected summary separate from browsing (8.845959ms)
+✔ mobile full question stays together and hidden work is retained but cannot submit (15.452584ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1961.186875
+
+===== grip-red =====
+file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/common/QueryHandler.js:211
+                const waitForSelectorError = new (error instanceof TimeoutError ? TimeoutError : Error)(`Waiting for selector \`${selector}\` failed`);
+                                             ^
+
+TimeoutError: Waiting for selector `[aria-label="Hide answer card"]` failed
+    at CSSQueryHandler.waitFor (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/common/QueryHandler.js:211:46)
+    at async CdpFrame.waitForSelector (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:546:21)
+    at async CdpPage.waitForSelector (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:1404:20)
+    at async file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-223eceff-2c7b-4e1a-8c6f-b9c6dbd2463e-s0-0/scripts/check-mobile-learn-card.mjs:34:2 {
+  cause: TimeoutError: Waiting failed: 3000ms exceeded
+      at new WaitTask (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/common/WaitTask.js:46:34)
+      at IsolatedWorld.waitForFunction (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/api/Realm.js:49:26)
+      at CSSQueryHandler.waitFor (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/common/QueryHandler.js:176:95)
+      at async CdpFrame.waitForSelector (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:546:21)
+      at async CdpPage.waitForSelector (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:1404:20)
+      at async file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-223eceff-2c7b-4e1a-8c6f-b9c6dbd2463e-s0-0/scripts/check-mobile-learn-card.mjs:34:2
+}
+
+Node.js v24.10.0
+
+===== grip-green =====
+[
+  "390x844: grip has no visible text, 72px touch drag hides entire card without minimized control"
+]
+
+===== reopen-red =====
+file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/common/WaitTask.js:46
+            this.#timeoutError = new TimeoutError(`Waiting failed: ${options.timeout}ms exceeded`);
+                                 ^
+
+TimeoutError: Waiting failed: 3000ms exceeded
+    at new WaitTask (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/common/WaitTask.js:46:34)
+    at IsolatedWorld.waitForFunction (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/api/Realm.js:49:26)
+    at CdpFrame.waitForFunction (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:585:43)
+    at CdpFrame.<anonymous> (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/util/decorators.js:101:27)
+    at CdpPage.waitForFunction (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:1464:37)
+    at file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-223eceff-2c7b-4e1a-8c6f-b9c6dbd2463e-s0-0/scripts/check-mobile-learn-card.mjs:48:13
+
+Node.js v24.10.0
+
+===== reopen-green =====
+[
+  "390x844: grip has no visible text, 72px touch drag hides entire card without minimized control",
+  "Leaving and returning to lesson bottom reopens the hidden card"
+]
+
+===== keyboard-red =====
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: card must fit simulated visual viewport: {"top":307.71923828125,"bottom":831.00048828125}
+    at file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-223eceff-2c7b-4e1a-8c6f-b9c6dbd2463e-s0-0/scripts/check-mobile-learn-card.mjs:67:9 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.10.0
+
+===== keyboard-green =====
+[
+  "390x844: grip has no visible text, 72px touch drag hides entire card without minimized control",
+  "Browsing is independent from selection; leaving/returning to bottom restores last-browsed position, selection, thinking and 70% confidence",
+  "VisualViewport resize boundary: full card and pinned Submit fit within simulated 400px available height (not physical IME evidence)"
+]
+
+===== browser-expanded =====
+file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/util/assert.js:15
+        throw new Error(message);
+              ^
+
+Error: No element found for selector: [data-testid="reading-thinking"] [data-file-path-input]
+    at assert (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/util/assert.js:15:15)
+    at CdpFrame.type (file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/lesson-audit/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:887:17)
+    at async file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-223eceff-2c7b-4e1a-8c6f-b9c6dbd2463e-s0-0/scripts/check-mobile-learn-card.mjs:116:2
+
+Node.js v24.10.0
+
+===== browser-expanded-fixed =====
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+false !== true
+
+    at file:///Users/mattbiehl/Documents/Mappings/learnharness-worktrees/worktrees/mobile-answering-integration/pi-worktree-223eceff-2c7b-4e1a-8c6f-b9c6dbd2463e-s0-0/scripts/check-mobile-learn-card.mjs:119:9 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.10.0
+
+===== reveal-green =====
+[
+  "390x844: grip has no visible text, 72px touch drag hides entire card without minimized control",
+  "Browsing is independent from selection; leaving/returning to bottom restores last-browsed position, selection, thinking and 70% confidence",
+  "VisualViewport resize boundary: full card and pinned Submit fit within simulated 400px available height (not physical IME evidence)",
+  "390x844: predictions, long internal/edge scrolling, pinned footer, 70% cap, no horizontal overflow, exact lesson threshold, keyboard dismissal, hidden accessibility and leave/return reopening",
+  "320x844: predictions, long internal/edge scrolling, pinned footer, 70% cap, no horizontal overflow, exact lesson threshold, keyboard dismissal, hidden accessibility and leave/return reopening",
+  "767x844: predictions, long internal/edge scrolling, pinned footer, 70% cap, no horizontal overflow, exact lesson threshold, keyboard dismissal, hidden accessibility and leave/return reopening",
+  "Check reveal opens full card; distinct reading/answer thinking; one explicit real-form submission",
+  "Preference single-select: independent carousel, retained Other input and one-step submission without confidence",
+  "Graded multi-select retains checkboxes and compatible confidence/submission footer",
+  "768px desktop: original controls, no grip/carousel, one-step submission",
+  "1024px desktop: original controls, no grip/carousel, one-step submission",
+  "390px Electron user agent: original controls, no grip/carousel, one-step submission"
+]
+

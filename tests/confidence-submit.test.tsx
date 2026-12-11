@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { confidenceCurveIndex, confidenceCurvePoint, confidencePopupPlacement } from "../components/confidence-submit.tsx";
 import { QuestionDock, type QuestionDockProps } from "../components/question-dock.tsx";
+import { MobileSessionContext } from "../components/mobile-session.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { CONFIDENCE_STOPS, type QuestionAnswerData } from "../src/core/question-core.ts";
 import type { BuiltinSubmissionCapture } from "../components/plugin-submission-adapters.ts";
@@ -38,14 +39,14 @@ const input = {
 	question: "Predict the result", type: "predict", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }],
 	correctAnswer: "yes", explanation: "Yes is correct.",
 };
-async function mount(overrides: Partial<QuestionDockProps> = {}) {
+async function mount(overrides: Partial<QuestionDockProps> = {}, questionHost: HTMLElement | null = null) {
 	const host = document.createElement("div"); document.body.append(host);
 	const root = createRoot(host);
 	const answers: QuestionAnswerData[] = [];
 	let props = overrides;
 	const render = () => act(async () => root.render(<InteractionLayersProvider>
-		<QuestionDock key={props.toolCallId ?? "confidence-q1"} toolName="quiz" toolCallId="confidence-q1" input={input} expanded onExpand={() => {}}
-			onSubmit={answer => answers.push(answer)} dictationClaim={false} {...props} />
+		<MobileSessionContext.Provider value={questionHost ? { questionHost } : null}><QuestionDock key={props.toolCallId ?? "confidence-q1"} toolName="quiz" toolCallId="confidence-q1" input={input} expanded onExpand={() => {}}
+			onSubmit={answer => answers.push(answer)} dictationClaim={false} {...props} /></MobileSessionContext.Provider>
 	</InteractionLayersProvider>));
 	await render();
 	return { host, answers,
@@ -308,4 +309,52 @@ test("a new graded question resets confidence to 50 while a recovered failed dra
 		assert.equal(fixture.answers[0]!.confidence, 90);
 		assert.equal(fixture.answers[0]!.thinking, "kept reasoning");
 	} finally { await fixture.cleanup(); }
+});
+
+test("mobile keeps unknown directly available and a full Selected summary separate from browsing", async () => {
+	phone = true; electron = false;
+	const fixture = await mount();
+	try {
+		const unknown = [...fixture.host.querySelectorAll('button')].find(button => button.textContent === "I don't know")!;
+		assert.ok(unknown);
+		assert.equal(Boolean(unknown.closest('[aria-label="Answer choices"]')), false, "unknown is not a carousel slide");
+		await fixture.choose();
+		const chosen = fixture.host.querySelector('[role="radio"][aria-checked="true"]')!;
+		assert.equal(fixture.host.querySelector('[aria-label="Selected answer"]')?.textContent, `Selected: ${chosen.textContent!.replace(/^[A-Z]/, '')}`);
+		await act(async () => fixture.host.querySelector<HTMLButtonElement>('[aria-label="Next answer"]')!.click());
+		assert.equal(chosen.getAttribute('aria-checked'), 'true');
+		await act(async () => unknown.click());
+		assert.equal(fixture.host.querySelector('[aria-label="Selected answer"]')?.textContent, "Selected: I don't know");
+		await fixture.submit();
+		assert.equal(fixture.answers[0]?.dontKnow, true);
+		assert.equal(fixture.answers[0]?.confidence, undefined);
+	} finally { await fixture.cleanup(); }
+});
+
+test("mobile full question stays together and hidden work is retained but cannot submit", async () => {
+	phone = true; electron = false;
+	const transcriptHost = document.createElement('div'); document.body.append(transcriptHost);
+	const fixture = await mount({}, transcriptHost);
+	try {
+		assert.equal(Boolean(fixture.host.querySelector('[data-question-part]')), true, 'question belongs with its thinking and submit, not in the transcript');
+		assert.equal(transcriptHost.textContent, '');
+		await fixture.choose();
+		const chosenText = fixture.host.querySelector('[aria-label="Selected answer"]')!.textContent;
+		const editor = fixture.host.querySelector<HTMLElement>('[data-testid="thinking-field"] [data-file-path-input]')!;
+		await act(async () => { editor.textContent = 'Keep my thinking'; editor.dispatchEvent(new window.Event('input', { bubbles: true })); });
+		await fixture.openConfidence();
+		await key(popup()!.querySelector('[role="slider"]')!, 'End');
+		await key(popup()!.querySelector('[role="slider"]')!, 'Enter');
+		await fixture.update({ expanded: false });
+		assert.equal(Boolean(fixture.host.querySelector('[data-testid="question-dock-bar"]')), false, 'no minimized mobile answer control');
+		assert.equal(Boolean(editor.closest('[hidden][inert]')), true, 'hidden draft is not focusable');
+		await fixture.submit();
+		assert.equal(fixture.answers.length, 0, 'hidden answer cannot submit');
+		await fixture.update({ expanded: true });
+		assert.equal(fixture.host.querySelector('[aria-label="Selected answer"]')!.textContent, chosenText);
+		assert.equal(editor.textContent, 'Keep my thinking');
+		assert.equal(fixture.host.querySelector('[data-confidence-trigger]')?.textContent, '100%');
+		await fixture.submit();
+		assert.equal(fixture.answers[0]?.thinking, 'Keep my thinking');
+	} finally { await fixture.cleanup(); transcriptHost.remove(); }
 });

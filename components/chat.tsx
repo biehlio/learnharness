@@ -2557,6 +2557,7 @@ export function DockOverlay({
 	const { isAtBottom, scrollToBottom, scrollRef, stopScroll } = useStickToBottomContext();
 	const phoneViewport = useBrowserPhoneViewport();
 	const mobile = useMobileSession();
+	const mobileBuiltin = phoneViewport && !!pending && !pluginQuestion && !unreadablePlugin;
 	// Render-fresh bottom state (flicker round): the arrival block below reads
 	// it DURING RENDER — the same value the after-paint effect used to read a
 	// frame too late. Assigned per render like the other refs below.
@@ -2608,7 +2609,7 @@ export function DockOverlay({
 			// lock was deliberately stopped. Snapshot intent before portal growth.
 			const following = (scrollRef.current && isFollowingReadingPosition(scrollRef.current)) ?? atBottomRef.current;
 			autoRevealArrival.current = following;
-			setExpanded(probeArrivalExpanded(following));
+			setExpanded(mobileBuiltin || probeArrivalExpanded(following));
 		}
 	}
 
@@ -2630,6 +2631,7 @@ export function DockOverlay({
 	// The dock is an overlay: folding is visual-only and scroll geometry never
 	// moves, so the thresholds can hug the bottom. Leave it → fold; reach it
 	// again → re-open. The dead band keeps trackpad drift from chattering.
+	const leftMobileBottom = useRef(false);
 	const expandedRef = useRef(expanded);
 	expandedRef.current = expanded;
 	// Dock ownership (the fold machine, the reserve immunity, the arrival
@@ -2647,6 +2649,37 @@ export function DockOverlay({
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const shellRef = useRef<HTMLDivElement>(null);
 	const contentRef = useRef<HTMLDivElement>(null);
+	const overlayRef = useRef<HTMLDivElement>(null);
+	useIsoLayoutEffect(() => {
+		const overlay = overlayRef.current;
+		const block = blockRef.current;
+		if (!overlay || !block || !mobileBuiltin) return;
+		const viewport = window.visualViewport;
+		const fitAboveKeyboard = () => {
+			const column = overlay.parentElement?.getBoundingClientRect();
+			if (!column) return;
+			const top = viewport?.offsetTop ?? 0;
+			const bottom = top + (viewport?.height ?? window.innerHeight);
+			const padding = Number.parseFloat(getComputedStyle(block).paddingBottom) || 0;
+			overlay.style.bottom = `${Math.max(0, column.bottom - bottom)}px`;
+			overlay.style.setProperty("--mobile-answer-available", `${Math.max(0, Math.min(column.bottom, bottom) - Math.max(column.top, top) - padding - 2)}px`);
+		};
+		fitAboveKeyboard();
+		viewport?.addEventListener("resize", fitAboveKeyboard);
+		viewport?.addEventListener("scroll", fitAboveKeyboard);
+		window.addEventListener("resize", fitAboveKeyboard);
+		const observer = new ResizeObserver(fitAboveKeyboard);
+		if (overlay.parentElement) observer.observe(overlay.parentElement);
+		return () => {
+			viewport?.removeEventListener("resize", fitAboveKeyboard);
+			viewport?.removeEventListener("scroll", fitAboveKeyboard);
+			window.removeEventListener("resize", fitAboveKeyboard);
+			observer.disconnect();
+			overlay.style.removeProperty("bottom");
+			overlay.style.removeProperty("--mobile-answer-available");
+		};
+	}, [mobileBuiltin]);
+
 	const mode = pluginQuestion ? `plugin-question:${pendingId}` : unreadablePlugin ? "unreadable-plugin-question" : pending
 		? `question:${pending.key}`
 		: practice
@@ -2754,13 +2787,13 @@ export function DockOverlay({
 	const reserveRef = useRef(0);
 	const offer = useCallback((blockH: number) => {
 		const next = blockH + (phoneViewport ? 16 : GRADIENT_H);
-		if (!phoneViewport && next <= reserveRef.current + 0.5 && pendingRef.current) return;
+		if ((!phoneViewport || mobileBuiltin) && next <= reserveRef.current + 0.5 && pendingRef.current) return;
 		// Stamp growth at the source, including child-only field resizes, so
 		// stick-to-bottom's catch-up is not mistaken for the learner leaving.
 		if (shouldStampGeometryMute(next, reserveRef.current, pendingRef.current)) geometryAtRef.current = Date.now();
 		reserveRef.current = next;
 		onReserve(next);
-	}, [onReserve, phoneViewport]);
+	}, [onReserve, phoneViewport, mobileBuiltin]);
 
 	// The overlay must not paint over the scroller's scrollbar (owner, scroll
 	// round 2): the scroller reserves symmetric gutters (scrollbar-gutter:
@@ -2822,11 +2855,11 @@ export function DockOverlay({
 	useEffect(() => {
 		const root = blockRef.current;
 		const el = scrollRef.current;
-		if (!root || !el) return;
+		if (!root || !el || mobileBuiltin) return;
 		const onWheel = (e: WheelEvent) => forwardDockWheel(e, root, el);
 		root.addEventListener("wheel", onWheel, { passive: false });
 		return () => root.removeEventListener("wheel", onWheel);
-	}, [scrollRef]);
+	}, [scrollRef, mobileBuiltin]);
 
 	// Explicit expand (bar click): the smooth scroll to the bottom takes
 	// hundreds of ms, during which the position is still legitimately inside
@@ -2854,19 +2887,22 @@ export function DockOverlay({
 	useIsoLayoutEffect(() => {
 		if (!revealRequest || !expanded) return;
 		const scroll = scrollRef.current;
-		if (scroll && mobile?.questionHost) {
+		if (mobileBuiltin) {
+			stopScroll();
+			if (scroll) jumpToLatestReadingPosition(scroll);
+		} else if (scroll && mobile?.questionHost) {
 			stopScroll();
 			revealQuestionReadingPosition(scroll, mobile.questionHost);
 		} else if (viewportRef.current) {
 			viewportRef.current.scrollTop = 0;
 			for (const area of viewportRef.current.querySelectorAll<HTMLElement>("[data-dock-scroll-area]")) area.scrollTop = 0;
 		}
-	}, [revealRequest, expanded, mobile?.questionHost, scrollRef, stopScroll]);
+	}, [revealRequest, expanded, mobile?.questionHost, mobileBuiltin, scrollRef, stopScroll]);
 	const expandAndReveal = () => {
 		setRevealed(true); // the teach-check invitation was accepted (W5)
 		setExpanded(true);
 		setRevealRequest(request => request + 1);
-		if (!mobile?.questionHost) void suppressFoldDuringReveal();
+		if (!mobile?.questionHost && !mobileBuiltin) void suppressFoldDuringReveal();
 	};
 	const expandAndRevealRef = useRef(expandAndReveal);
 	expandAndRevealRef.current = expandAndReveal;
@@ -2905,8 +2941,24 @@ export function DockOverlay({
 	useEffect(() => {
 		const el = scrollRef.current;
 		if (!el) return;
+		let previousTop = el.scrollTop;
 		const onScroll = () => {
-			if (phoneViewport || !pendingRef.current) return;
+			const movedUp = el.scrollTop < previousTop;
+			previousTop = el.scrollTop;
+			if (!pendingRef.current) return;
+			if (mobileBuiltin) {
+				const distance = Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop);
+				if (distance > 0) leftMobileBottom.current = true;
+				// Reserve growth is not the learner scrolling away from the lesson bottom.
+				if (expandedRef.current && movedUp && distance > 72) setExpanded(false);
+				else if (!expandedRef.current && distance === 0 && leftMobileBottom.current) {
+					if (requiresRevealRef.current && !revealedRef.current) return;
+					leftMobileBottom.current = false;
+					setExpanded(true);
+				}
+				return;
+			}
+			if (phoneViewport) return;
 			// Resize mute (owner, resize round): a geometry change re-clamps
 			// scrollTop and the browser emits the clamp as a scroll event —
 			// reading the transient position folded the box to the bar for a
@@ -2932,7 +2984,7 @@ export function DockOverlay({
 		};
 		el.addEventListener("scroll", onScroll, { passive: true });
 		return () => el.removeEventListener("scroll", onScroll);
-	}, [scrollRef, scrollToBottom, phoneViewport]);
+	}, [scrollRef, scrollToBottom, phoneViewport, mobileBuiltin]);
 
 	// The settled block height (gradient excluded), offered to the spacer.
 	// Only ever called with NATURAL heights — never the animated mid-morph
@@ -2956,11 +3008,12 @@ export function DockOverlay({
 	useIsoLayoutEffect(() => {
 		if (prevExpandedForFadeRef.current === expanded) return;
 		prevExpandedForFadeRef.current = expanded;
+		if (mobileBuiltin) return;
 		contentRef.current?.animate(
 			[{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
 			{ duration: 160, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
 		);
-	}, [expanded]);
+	}, [expanded, mobileBuiltin]);
 	// The height-morph key (components/dock-state-key.ts): the expanded
 	// term (the fold) belongs to EVERY docked variant — question AND
 	// practice (owner fix, 2026-10-06). Typing growth keeps the key and
@@ -2971,7 +3024,8 @@ export function DockOverlay({
 		// The private controller owns only this shell's height animation. Late
 		// child layout can retarget an opening over its remaining original time;
 		// closing and ordinary typing retain their existing behavior.
-		heightMorphRef.current?.layout(el, stateKey, ownsDock && expanded, measureBlock);
+		if (mobileBuiltin) { heightMorphRef.current?.dispose(); measureBlock(); }
+		else heightMorphRef.current?.layout(el, stateKey, ownsDock && expanded, measureBlock);
 	});
 	// The width morph (adaptive question layout): AFTER the height morph has
 	// measured its natural target at the final width; same duration/easing.
@@ -2986,9 +3040,9 @@ export function DockOverlay({
 	const footerControls = renderFooterControls();
 	return (
 		<MobileSessionContext.Provider value={mobile ? { ...mobile, controls: footerControls, questionControls: renderFooterControls } : null}>
-		<div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
+		<div ref={overlayRef} className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
 			{!phoneViewport && <div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />}
-			<div ref={blockRef} className={phoneViewport ? "relative bg-background pb-[max(12px,env(safe-area-inset-bottom))]" : "relative bg-background pb-5"}>
+			<div ref={blockRef} hidden={mobileBuiltin && !expanded && !revealPending} inert={mobileBuiltin && !expanded && !revealPending ? true : undefined} className={phoneViewport ? "relative bg-background pb-[max(12px,env(safe-area-inset-bottom))]" : "relative bg-background pb-5"}>
 				<div ref={dockRef} data-dock-width={adaptedW ?? undefined} className={DOCK} style={adaptedW ? { maxWidth: adaptedW } : undefined}>
 					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">
 					<div ref={bodyRef}>
@@ -3049,6 +3103,7 @@ export function DockOverlay({
 									reveal={revealPending}
 									phase={phase}
 									onExpand={expandAndReveal}
+									onHide={() => { leftMobileBottom.current = false; setExpanded(false); }}
 									onSubmit={onSubmitAnswer}
 									onPrepareSubmission={onPrepareBuiltin}
 									hasPendingInput={onBuiltinPendingInput}
