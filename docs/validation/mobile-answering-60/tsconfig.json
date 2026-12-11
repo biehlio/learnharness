@@ -1,0 +1,13 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "typeRoots": ["../../../node_modules/@types"]
+  },
+  "include": [
+    "../../../tests/plugin-problem-components.test.tsx",
+    "../../../tests/plugin-question-components.test.tsx",
+    "../../../tests/fixtures/mobile-practice-plugin-card.tsx"
+  ],
+  "exclude": []
+}

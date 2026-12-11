@@ -18,13 +18,14 @@ import { PluginQuestionPresentation, questionMountContext } from "./plugin-quest
 import type { PreparePluginQuestionSubmission } from "./plugin-submission-adapters";
 import { Button } from "./ui/button";
 import { ArrowUpIcon } from "lucide-react";
-import { useMobileSession } from "./mobile-session";
+import { useBrowserPhoneViewport } from "./mobile-viewport";
+import { MobileAnswerGrip, useMobileSession } from "./mobile-session";
 
 const keyOf = (snapshot: PluginQuestionSnapshot) => pluginQuestionOccurrenceKey(snapshot.occurrence);
 
 interface PluginQuestionDockProps {
 	viewReader?: import("./session-view-readers").ViewReaderRef<{ available: boolean }>;
-	snapshot: PluginQuestionSnapshot; chatId: string; draft: PluginQuestionDraft; expanded: boolean; reveal: boolean; onExpand(): void;
+	snapshot: PluginQuestionSnapshot; chatId: string; draft: PluginQuestionDraft; expanded: boolean; reveal: boolean; onExpand(): void; onHide?(): void;
 	prepareSubmission?: PreparePluginQuestionSubmission;
 	ready: boolean; reconciliation: "ready" | "syncing" | "failed"; available: boolean; readingRef: RefObject<HTMLDivElement | null>;
 	onMicAvailable(available: boolean): void; send(input: ChatInput): Promise<boolean>; dismiss(): Promise<void>;
@@ -36,9 +37,10 @@ export function PluginQuestionDock(props: PluginQuestionDockProps) {
 }
 
 /** Host-only component seam for deterministic DOM/capture fixtures, not SDK. */
-export function PluginQuestionDockContent({ viewReader, snapshot, chatId, draft, expanded, reveal, onExpand, ready, reconciliation, available, readingRef, onMicAvailable, send, dismiss, registration, prepareSubmission }: PluginQuestionDockProps & { registration?: QuestionRendererRegistration }) {
+export function PluginQuestionDockContent({ viewReader, snapshot, chatId, draft, expanded, reveal, onExpand, onHide, ready, reconciliation, available, readingRef, onMicAvailable, send, dismiss, registration, prepareSubmission }: PluginQuestionDockProps & { registration?: QuestionRendererRegistration }) {
 	const controller = useOptionalInteractionLayers();
 	const mobile = useMobileSession();
+	const phone = useBrowserPhoneViewport();
 	const root = useRef<HTMLDivElement>(null);
 	const editor = useRef<HTMLDivElement>(null);
 	const thinking = useRef<HTMLDivElement>(null);
@@ -148,9 +150,12 @@ export function PluginQuestionDockContent({ viewReader, snapshot, chatId, draft,
 	const unavailable = canonicalReady && (!available || !registration || failed);
 	const canSubmit = canonicalReady && ready && available && !!registration && leaseRegistration.current === registration && leaseKey.current === key && !failed && !!lease.current?.ready && draft.answer.status === "ready" && !submitting;
 	return <div ref={root} data-testid="plugin-question-dock">
-		{!expanded && <QuestionDockBar toolName="explain" question={snapshot.input.question} toolLabel={snapshot.label} variant={reveal ? "reveal" : "collapsed"} onExpand={() => { void finishDictation().then(onExpand).catch(() => {}); }} />}
-		<div className={expanded ? "dock-variant" : "invisible h-0 overflow-hidden"}>
-			<div className="space-y-3 px-4 py-3">
+		{!expanded && (!phone || reveal) && <QuestionDockBar toolName="explain" question={snapshot.input.question} toolLabel={snapshot.label} variant={reveal ? "reveal" : "collapsed"} onExpand={() => { void finishDictation().then(onExpand).catch(() => {}); }} />}
+		<div hidden={phone && !expanded} inert={phone && !expanded ? true : undefined}
+			className={phone ? "flex min-h-0 flex-col" : expanded ? "dock-variant" : "invisible h-0 overflow-hidden"}
+			style={phone ? { maxHeight: "min(calc(70dvh - 2px), var(--mobile-answer-available, 70dvh))" } : undefined}>
+			{phone && onHide && <MobileAnswerGrip onHide={onHide} />}
+			<div data-dock-scroll-area={phone ? "" : undefined} className={phone ? "flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-3" : "space-y-3 px-4 py-3"}>
 				<div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{snapshot.input.type === "predict" ? "Prediction" : snapshot.label}</div>
 				<PluginQuestionPresentation snapshot={snapshot} chatId={chatId} registration={mountRegistration} failed={() => { setFailed(true); lease.current?.dispose(); }} />
 				{reconciliation === "syncing" && <p role="status" className="text-sm text-muted-foreground">Preparing question…</p>}
@@ -158,7 +163,7 @@ export function PluginQuestionDockContent({ viewReader, snapshot, chatId, draft,
 				<div ref={editor} className={unavailable || failed ? "hidden" : "min-w-0"} />
 			</div>
 			{/* Plugin DOM is intentionally outside the footer's native form. */}
-			<form onSubmit={event => { event.preventDefault(); void submit(); }} className="border-t border-border/60 p-1.5">
+			<form onSubmit={event => { event.preventDefault(); void submit(); }} className="shrink-0 border-t border-border/60 p-1.5">
 				<div data-testid={snapshot.showThinking ? "thinking-field" : undefined}
 					className={snapshot.showThinking ? "rounded-[10px] bg-background/60" : undefined}>
 					{snapshot.showThinking && <>
