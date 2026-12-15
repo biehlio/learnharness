@@ -143,9 +143,20 @@ export function isSideQuestionMarker(m: LhMessage | AgentMessage | undefined): b
 	return type === "side-question" || type === "side-question-told";
 }
 
-function tailIgnoringSideQuestions<T>(messages: readonly T[]): readonly T[] {
+/** Closed side threads, compaction dividers and UI-only plan blocks never split a tool batch. */
+function isNeutralTailMarker(message: LhMessage | undefined): boolean {
+	return message?.role === "custom" && (
+		isSideQuestionMarker(message) || message.customType === "compaction" || message.customType === "plan-block"
+	);
+}
+
+function tailIgnoringNeutralMarkers(messages: readonly LhMessage[], { keepPlanBlock = false } = {}): readonly LhMessage[] {
 	let end = messages.length;
-	while (end > 0 && isSideQuestionMarker(messages[end - 1] as never)) end--;
+	while (end > 0) {
+		const message = messages[end - 1];
+		if (!isNeutralTailMarker(message) || (keepPlanBlock && message?.role === "custom" && message.customType === "plan-block")) break;
+		end--;
+	}
 	return end === messages.length ? messages : messages.slice(0, end);
 }
 
@@ -966,7 +977,7 @@ function isDismissedResult(m: LhMessage): boolean {
  *  next send. Derived from the tail — no latch to persist or clear; any
  *  user message flips it off by changing the record. */
 export function endsInDismissal(record: readonly LhMessage[]): boolean {
-	const messages = tailIgnoringSideQuestions(record);
+	const messages = tailIgnoringNeutralMarkers(record);
 	const last = messages[messages.length - 1];
 	return last !== undefined && isDismissedResult(last);
 }
@@ -975,7 +986,7 @@ export function endsInDismissal(record: readonly LhMessage[]): boolean {
  * automatic restart if only the write-ahead error results survived. No new
  * stored latch: explicit input or replacement output changes this tail. */
 export function endsInQuestionRecovery(record: readonly LhMessage[]): boolean {
-	const messages = tailIgnoringSideQuestions(record);
+	const messages = tailIgnoringNeutralMarkers(record);
 	const last = messages[messages.length - 1];
 	return last?.role === "toolResult" && last.isError &&
 		(last.details as { questionRecovery?: unknown } | null)?.questionRecovery === true;
@@ -1040,13 +1051,11 @@ export function reconstructRequestCause(messages: readonly LhMessage[]): Reconst
 	return resolve();
 }
 
-// The trailing results batch (contiguous by construction — the agent
-// appends its batch; the question gate keeps a quiz call and its
-// learner answer adjacent).
+// The trailing results batch is contiguous modulo neutral record markers.
 function trailingToolResultStart(messages: readonly LhMessage[]): number | undefined {
 	if (messages.at(-1)?.role !== "toolResult") return undefined;
 	let start = messages.length - 1;
-	while (start > 0 && messages[start - 1]?.role === "toolResult") start--;
+	while (start > 0 && (messages[start - 1]?.role === "toolResult" || isNeutralTailMarker(messages[start - 1]))) start--;
 	return start;
 }
 
@@ -1054,7 +1063,7 @@ function trailingToolResultStart(messages: readonly LhMessage[]): number | undef
  * automatic client continuation. A later learner answer still owes its
  * reaction, and a delivered handoff or subsequent turn ends this tail. */
 export function probeHandoffOwed(record: readonly LhMessage[]): boolean {
-	const messages = tailIgnoringSideQuestions(record);
+	const messages = tailIgnoringNeutralMarkers(record);
 	const start = trailingToolResultStart(messages);
 	if (start === undefined || messages[start - 1]?.role !== "assistant") return false;
 	const concludedIds = probeDoneResultIds(messages.slice(start - 1));
@@ -1065,11 +1074,10 @@ export function probeHandoffOwed(record: readonly LhMessage[]): boolean {
 }
 
 export function needsContinuation(record: readonly LhMessage[]): boolean {
-	const tail = tailIgnoringSideQuestions(record);
-	// A plan presentation alone still owes no continuation. Only a trailing
-	// result can owe work; internal UI snapshots cannot split its native batch.
-	if (tail.at(-1)?.role !== "toolResult") return false;
-	const messages = tail.filter(message => !(message.role === "custom" && message.customType === "plan-block"));
+	// Preserve the Learn stop at a trailing plan presentation. Inside a
+	// results batch, UI snapshots cannot separate an answer from its owner.
+	const messages = tailIgnoringNeutralMarkers(record, { keepPlanBlock: true });
+	if (messages.at(-1)?.role !== "toolResult") return false;
 	if (pluginQuestionCallsOf(messages).some(call => call.status === "answerable" || call.status === "unreadable")) return false;
 	const start = trailingToolResultStart(messages);
 	if (start === undefined) return false;
@@ -1087,7 +1095,7 @@ export function needsContinuation(record: readonly LhMessage[]): boolean {
 	if (!owner || (owner as { role?: string }).role !== "assistant") return false;
 	const content = (owner as { content?: unknown }).content;
 	if (!Array.isArray(content)) return false;
-	const results = messages.slice(start) as ToolResultMessage[];
+	const results = messages.slice(start).filter(message => message.role === "toolResult");
 	// Outcome acknowledgments finish a response; they never owe inference.
 	// A subsequent real learner answer still owns its normal recovery turn.
 	if (results.some(result => result.toolName === RESPONSE_OUTCOME_TOOL) &&

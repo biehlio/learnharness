@@ -50,6 +50,27 @@ test("plugin runtime and background capture paths never become deployment assets
 	}
 });
 
+test("PDF job paths are runtime-only, including the later download path", () => {
+	const { file, calls, ignored } = paths("src/agent/tools/pdf-read.ts");
+	const jobPaths = calls.filter(call => call.arguments[0]?.getText(file) === "dir");
+	assert.equal(jobPaths.length, 3);
+	for (const call of jobPaths) assert.ok(ignored(call), `Runtime PDF path must not ship: ${call.getText(file)}`);
+});
+
+test("headless browser-service spawn keeps its trace opt-out", () => {
+	const text = fs.readFileSync(new URL("../src/agent/subagents/headless.ts", import.meta.url), "utf8");
+	const file = ts.createSourceFile("headless.ts", text, ts.ScriptTarget.Latest, true);
+	const spawns: ts.CallExpression[] = [];
+	const visit = (node: ts.Node) => {
+		if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "spawn") spawns.push(node);
+		ts.forEachChild(node, visit);
+	};
+	visit(file);
+	assert.equal(spawns.length, 1);
+	const [call] = spawns;
+	assert.match(text.slice(call!.expression.end, call!.arguments[0]!.getStart(file)), /\/\*\s*turbopackIgnore:\s*true\s*\*\//);
+});
+
 test("independent plugin-data and provider-debug filename producers retain their opt-outs", () => {
 	for (const [relative, matches, count] of [
 		["src/store/plugin-data-paths.ts", (_call: ts.CallExpression) => true, 3],

@@ -13,7 +13,7 @@ const script = fileURLToPath(new URL("../scripts/smoke-demo-runtime.mjs", import
 function withPayload(test: (fixture: {
 	root: string;
 	write: (relative: string, content: string) => void;
-	run: () => ReturnType<typeof spawnSync>;
+	run: (...flags: string[]) => ReturnType<typeof spawnSync>;
 }) => void) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-demo-payload-test-"));
 	const write = (relative: string, content: string) => {
@@ -25,7 +25,7 @@ function withPayload(test: (fixture: {
 		write("server.js", "// fixture");
 		write("node_modules/puppeteer-core/package.json", JSON.stringify({ name: "puppeteer-core", type: "module", main: "lib/index.js" }));
 		write("node_modules/puppeteer-core/lib/index.js", 'import "./browser-data/browser-data.js"; export default { connect() {} };');
-		test({ root, write, run: () => spawnSync(process.execPath, [script, "--standalone", root], {
+		test({ root, write, run: (...flags) => spawnSync(process.execPath, [script, "--standalone", root, ...flags], {
 			encoding: "utf8", timeout: 10_000,
 		}) });
 	} finally {
@@ -77,6 +77,18 @@ describe("demo standalone dependency gate", () => {
 			const result = run();
 			assert.equal(result.status, 1);
 			assert.doesNotMatch(String(result.stdout), /import ok/);
+		});
+	});
+
+	it("fails the PDF gate when the legacy entry cannot load its payload worker", () => {
+		withPayload(({ write, run }) => {
+			write("node_modules/puppeteer-core/lib/browser-data/browser-data.js", "export {};");
+			write("node_modules/pdfjs-dist/package.json", '{"name":"pdfjs-dist"}');
+			write("node_modules/pdfjs-dist/legacy/build/pdf.mjs", "export {};");
+			const result = run("--pdf");
+			assert.equal(result.status, 1);
+			assert.match(String(result.stderr), /Cannot find module 'pdfjs-dist\/legacy\/build\/pdf\.worker\.mjs'/);
+			assert.doesNotMatch(String(result.stdout), /packaged PDF render passed/);
 		});
 	});
 
