@@ -368,6 +368,16 @@ export function Chat({
 	};
 	const textTarget = (): Extract<PluginSubmissionTarget, { type: "text" }> | undefined => surfaceTarget ? { type: "text", sessionId: chatId, sessionKind: kind === "practice" ? "practice" : "teaching", surfaceTarget, channels: ["content"] } : undefined;
 	const scrollContextRef = useRef<StickToBottomContext | null>(null);
+	const [dockExit, setDockExit] = useState<{ height: number; reading: boolean } | null>(null);
+	const protectDockExit = useCallback((scroll: HTMLElement, height: number) => {
+		// Sample intent before the reserve shrinks. The floor itself can put a
+		// reader at the physical bottom without any move toward the latest turn.
+		const following = isFollowingReadingPosition(scroll) ?? scrollContextRef.current?.state.isAtBottom ?? true;
+		setDockExit(current => current && current.height >= height ? current : { height, reading: current?.reading ?? !following });
+	}, []);
+	const followDockExit = useCallback(() => {
+		setDockExit(current => current?.reading ? { ...current, reading: false } : current);
+	}, []);
 	const sourceTextParts = useMemo(() => firstSourceTextParts(messages), [messages]);
 	const newestTurnFrom = newestLearnerTurnFrom(messages);
 	const sideEntries = useMemo(() => sideEntryPoints(nativeMessages, messages), [nativeMessages, messages]);
@@ -1368,25 +1378,27 @@ export function Chat({
 	// guess so the static paint has a sane tail. The first layout effect
 	// replaces it with the measured truth before paint.
 	const [dockReserve, setDockReserve] = useState(208);
-	const [dockExitFloor, setDockExitFloor] = useState(0);
+	const dockExitFloor = dockExit?.height ?? 0;
+	const dockExitReading = dockExit?.reading ?? false;
 	const transcriptColumnRef = useRef<HTMLDivElement>(null);
 	const dockSpacerRef = useRef<HTMLDivElement>(null);
 	const reportDockReserve = useCallback((height: number, exitFloor?: number) => {
+		const scroll = scrollContextRef.current?.scrollRef.current;
+		if (exitFloor !== undefined && scroll) protectDockExit(scroll, exitFloor);
 		setDockReserve(height);
-		if (exitFloor !== undefined) setDockExitFloor(floor => Math.max(floor, exitFloor));
-	}, []);
+	}, [protectDockExit]);
 	const reclaimDockExit = (!submissionRunner.occupied && !localStream && !turnInFlight) || status === "error";
 	// Mobile retains its own reserve and reading-anchor behavior.
 	const desktopDockFloor = phoneViewport ? 0 : dockExitFloor;
 	// Drop the floor when growth, scrolling, or a resize can absorb it.
 	useIsoLayoutEffect(() => {
 		if (!dockExitFloor) return;
-		if (phoneViewport) { setDockExitFloor(0); return; }
+		if (phoneViewport) { setDockExit(null); return; }
 		const column = transcriptColumnRef.current;
 		const spacer = dockSpacerRef.current;
 		const content = column?.parentElement;
 		if (!transcriptElement || !column || !spacer || !content) return;
-		const clearFloor = () => setDockExitFloor(0);
+		const clearFloor = () => setDockExit(null);
 		let animation: Animation | undefined;
 		const cancelReclaim = () => {
 			if (!animation) return;
@@ -1400,7 +1412,7 @@ export function Chat({
 			const viewportEnd = Math.ceil(scrollTop + clientHeight);
 			// Count the active reading anchor's tail, not just the dock reserve.
 			const naturalHeight = column.getBoundingClientRect().height + spacer.getBoundingClientRect().height;
-			const reading = reclaimDockExit && scrollHeight - viewportEnd > bottomTolerance;
+			const reading = reclaimDockExit && (dockExitReading || scrollHeight - viewportEnd > bottomTolerance);
 			if (reading) {
 				cancelReclaim();
 				scrollContextRef.current?.stopScroll();
@@ -1409,7 +1421,7 @@ export function Chat({
 			if (!reclaimDockExit) return;
 			if (reading) {
 				const retainedFloor = viewportEnd + bottomTolerance + 1;
-				if (retainedFloor < dockExitFloor) setDockExitFloor(retainedFloor);
+				if (retainedFloor < dockExitFloor) setDockExit(current => current && { ...current, height: retainedFloor });
 				return;
 			}
 			if (animation) return;
@@ -1420,19 +1432,33 @@ export function Chat({
 			], { duration: 120, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" });
 			animation.onfinish = clearFloor;
 		};
+		// At the artificial edge, a deliberate downward wheel can resume
+		// following even if there is no remaining room for a scroll event.
+		const onWheel = (event: WheelEvent) => {
+			if (!dockExitReading || event.deltaY <= 0 || event.ctrlKey || event.defaultPrevented) return;
+			const { scrollTop, scrollHeight, clientHeight } = transcriptElement;
+			if (scrollHeight - clientHeight - scrollTop > bottomTolerance) return;
+			for (let node = event.target as HTMLElement | null; node && node !== transcriptElement; node = node.parentElement) {
+				if (node instanceof HTMLElement && /^(auto|scroll)$/.test(getComputedStyle(node).overflowY) &&
+					node.scrollHeight - node.clientHeight - node.scrollTop > 1) return;
+			}
+			followDockExit();
+		};
 		const observer = new ResizeObserver(updateFloor);
 		observer.observe(column);
 		observer.observe(spacer);
 		observer.observe(transcriptElement);
 		if (reclaimDockExit) observer.observe(content);
 		transcriptElement.addEventListener("scroll", updateFloor, { passive: true });
+		transcriptElement.addEventListener("wheel", onWheel, { passive: true });
 		updateFloor();
 		return () => {
 			observer.disconnect();
 			transcriptElement.removeEventListener("scroll", updateFloor);
+			transcriptElement.removeEventListener("wheel", onWheel);
 			cancelReclaim();
 		};
-	}, [dockExitFloor, dockReserve, phoneViewport, reclaimDockExit, transcriptElement]);
+	}, [dockExitFloor, dockExitReading, dockReserve, followDockExit, phoneViewport, reclaimDockExit, transcriptElement]);
 	const statsRequest = useRef<AbortController | null>(null);
 	const syncTurns = useCallback(async () => {
 		statsRequest.current?.abort();
@@ -2215,6 +2241,7 @@ export function Chat({
 					pendingThinkingInput={pendingThinkingInput}
 					onPreparePluginQuestion={preparePluginQuestion}
 					preparing={submissionRunner.occupied}
+					submitted={status === "submitted"}
 					preparationStatus={<>
 						{preparationError && <p role="alert" className="px-4 py-2 text-sm text-destructive">{preparationError}</p>}
 					</>}
@@ -2255,6 +2282,7 @@ export function Chat({
 					cliContextWindow={cliContextWindowOf(nativeMessages)}
 					pricing={pricing}
 					onReserve={reportDockReserve}
+					onFollowLatest={followDockExit}
 					dictationSlot={<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
@@ -2529,7 +2557,7 @@ export function DockOverlay({
 	activityStatus,
 	viewReader, viewTargets, unavailableOccurrence, statsPortalHostRef,
 	pending,
-	onPrepareBuiltin, onBuiltinPendingInput, onPrepareThinking, pendingThinkingInput, onPreparePluginQuestion, preparing, preparationStatus,
+	onPrepareBuiltin, onBuiltinPendingInput, onPrepareThinking, pendingThinkingInput, onPreparePluginQuestion, preparing, submitted, preparationStatus,
 	pluginQuestion, pluginDraft, pluginAvailable, pluginReady, onPluginMicAvailable, onPluginSend, onPluginDismiss, unreadablePlugin, reconciliation, onRetrySync,
 	initialQuestionDraft,
 	onSaveQuestionDraft,
@@ -2550,7 +2578,7 @@ export function DockOverlay({
 	onSubmitAnswer,
 	chatId,
 	onModelChange,
-	onReserve,
+	onReserve, onFollowLatest,
 	plan,
 	onOpenPlan,
 	dictationSlot,
@@ -2571,6 +2599,7 @@ export function DockOverlay({
 	pendingThinkingInput: boolean;
 	onPreparePluginQuestion: PreparePluginQuestionSubmission;
 	preparing: boolean;
+	submitted?: boolean;
 	preparationStatus: React.ReactNode;
 	pluginQuestion?: PluginQuestionSnapshot;
 	pluginDraft?: PluginQuestionDraft;
@@ -2619,6 +2648,7 @@ export function DockOverlay({
 	/** Settled dock height and, on desktop, the viewport's lower edge before
 	 *  the reserve shrinks during send preparation or a docked form exits. */
 	onReserve: (height: number, exitFloor?: number) => void;
+	onFollowLatest?: () => void;
 	/** The plan marginalia's content (the bare diagram) — rendered only
 	 *  while a question owns the band. Null until a plan exists. */
 	plan?: React.ReactNode;
@@ -2883,9 +2913,9 @@ export function DockOverlay({
 		const next = blockH + (phoneViewport ? 16 : GRADIENT_H);
 		const prev = reserveRef.current;
 		if ((!phoneViewport || mobileAnswer) && next <= prev + 0.5 && pendingRef.current) return;
-		// The desktop composer can shrink when preparation starts, before the
-		// new user row or streaming state is committed.
-		const preserveViewport = !phoneViewport && (measuringExit.current || (!pendingRef.current && preparing));
+		// Acknowledgement clears the draft and releases preparation together.
+		// Keep protecting desktop reserve shrink through the submitted state.
+		const preserveViewport = !phoneViewport && (measuringExit.current || (!pendingRef.current && (preparing || submitted)));
 		const scroll = preserveViewport && next < prev ? scrollRef.current : null;
 		const exitFloor = scroll && scroll.scrollTop > 0 ? Math.ceil(scroll.scrollTop + scroll.clientHeight) : undefined;
 		measuringExit.current = false;
@@ -2894,7 +2924,7 @@ export function DockOverlay({
 		if (shouldStampGeometryMute(next, prev, pendingRef.current)) geometryAtRef.current = Date.now();
 		reserveRef.current = next;
 		onReserve(next, exitFloor);
-	}, [onReserve, phoneViewport, mobileAnswer, preparing, scrollRef]);
+	}, [onReserve, phoneViewport, mobileAnswer, preparing, submitted, scrollRef]);
 
 	// The overlay must not paint over the scroller's scrollbar (owner, scroll
 	// round 2): the scroller reserves symmetric gutters (scrollbar-gutter:
@@ -3261,7 +3291,11 @@ export function DockOverlay({
 					    context still reaches it — DockOverlay is a Conversation
 					    child. */}
 					<ConversationScrollButton
-						onClick={() => { stopScroll(); if (scrollRef.current) jumpToLatestReadingPosition(scrollRef.current); }}
+						onClick={() => {
+							if (!phoneViewport) onFollowLatest?.();
+							stopScroll();
+							if (scrollRef.current) jumpToLatestReadingPosition(scrollRef.current);
+						}}
 						className="pointer-events-auto bottom-full mb-2" />
 				</div>
 				{/* The plan marginalia (owner, plan-placement round): the bare

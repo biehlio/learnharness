@@ -1,9 +1,9 @@
 /** Browser scroll regressions against the real dev UI and a keyless loopback fixture.
- * Run: node --test scripts/smoke-session-scroll.mjs (optional CHROME_PATH and LH_SCROLL_SMOKE_PORTS overrides). */
+ * Run: node --test scripts/smoke-session-scroll.mjs (optional CHROME_PATH, LH_SCROLL_SMOKE_PORTS, LH_SCROLL_SMOKE_CASE). */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -18,6 +18,7 @@ const model = "scroll-fixture";
 const firstToken = "Scripted continuation from the scroll fixture.";
 const columnSelector = "[data-session-find-root]";
 const spacerSelector = '[data-testid="dock-spacer"]';
+const latestSelector = 'button[aria-label="Scroll to latest"]';
 const composerButton = label => `[data-testid="composer"] button[aria-label="${label}"]`;
 const inputSelector = name => `[data-testid="${name}"] [contenteditable=true]`;
 const prose = (length) => Array.from({ length }, (_, i) => `${i + 1}. A synthetic paragraph compares a short path in a graph to its vector-space representation. No private records or external inference are used in this fixture.`).join("\n\n");
@@ -25,9 +26,19 @@ const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0
 const user = (id, content) => ({ id, role: "user", content, timestamp: 1 });
 const assistant = (id, content, stopReason = "stop") => ({ id, role: "assistant", content, api: "openai-completions", provider: "custom", model, usage, stopReason, timestamp: 2 });
 const reply = (id, length) => assistant(id, [{ type: "text", text: prose(length) }]);
-const quiz = assistant("quiz", [{ type: "toolCall", id: "q1", name: "quiz", arguments: {
-	question: "Which part of the example makes sense?", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }], correctAnswer: "yes", explanation: "Yes is correct.",
+const quiz = (extraOptions = 0) => assistant("quiz", [{ type: "toolCall", id: "q1", name: "quiz", arguments: {
+	question: "Which part of the example makes sense?", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" },
+		...Array.from({ length: extraOptions }, (_, i) => ({ label: `Synthetic distractor ${i + 1}`, value: `d${i + 1}` }))], correctAnswer: "yes", explanation: "Yes is correct.",
 } }], "toolUse");
+const cases = [
+	["send", "sending after a tall reply keeps the transcript from jumping up"],
+	["resize", "erased-thinking submit stays put and releases spare space on a height-only resize"],
+	["short", "erased-thinking submit stays put and a settled short reply leaves no extra space"],
+	["stop", "stopping a short reply leaves no extra space"],
+	["reading", "settling after a small scroll up preserves the reading position"],
+	["ack", "acknowledging a blank-line-padded draft preserves the desktop viewport"],
+	["pre-reading", "short reply settlement respects a desktop scroll up before submit"],
+];
 
 function loopbackProvider(waitForFinish) {
 	return createServer(async (req, res) => {
@@ -45,9 +56,9 @@ function loopbackProvider(waitForFinish) {
 			res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
 			const event = (delta, finish_reason = null) => `data: ${JSON.stringify({ id: "chatcmpl-scroll", object: "chat.completion.chunk", created: 1, model,
 				choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
-			const finish = waitForFinish();
+			const { first, finish } = waitForFinish();
 			res.write(event({ role: "assistant" }));
-			await delay(900); // Leave time to distinguish the submit from streamed growth.
+			await (first ?? delay(900)); // Keep first prose separate from submit.
 			res.write(event({ content: firstToken }));
 			await finish; // Keep stream settlement separate from submit and first paint.
 			res.end(event({}, "stop") + "data: [DONE]\n\n");
@@ -91,7 +102,7 @@ async function startTrace(page) {
 		const snapshots = [];
 		let frame;
 		const record = () => {
-			const sample = { top: scroll.scrollTop, total: scroll.scrollHeight, viewport: scroll.clientHeight, reserve: spacer.offsetHeight, token: column.textContent.includes(firstToken) };
+			const sample = { top: scroll.scrollTop, total: scroll.scrollHeight, viewport: scroll.clientHeight, reserve: spacer.offsetHeight, natural: column.offsetHeight + spacer.offsetHeight, token: column.textContent.includes(firstToken) };
 			if (JSON.stringify(sample) !== JSON.stringify(snapshots.at(-1))) snapshots.push(sample);
 		};
 		const observer = new ResizeObserver(record);
@@ -110,13 +121,17 @@ async function startTrace(page) {
 	}, { columnSelector, spacerSelector, firstToken });
 }
 
+async function waitForBottom(page, requireFollowing = false) {
+	await page.waitForFunction((selector, latest, requireFollowing) => {
+		const scroll = document.querySelector(selector).parentElement.parentElement;
+		return scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 2 && (!requireFollowing || !document.querySelector(latest));
+	}, {}, columnSelector, latestSelector, requireFollowing);
+}
+
 async function bottom(page, requireFollowing = true) {
 	await page.mouse.move(1100, 100);
 	await page.mouse.wheel({ deltaY: 50000 });
-	await page.waitForFunction((selector, requireFollowing) => {
-		const scroll = document.querySelector(selector).parentElement.parentElement;
-		return scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 2 && (!requireFollowing || !document.querySelector('[aria-label="Scroll to bottom"]'));
-	}, {}, columnSelector, requireFollowing);
+	await waitForBottom(page, requireFollowing);
 }
 
 // The fork intentionally reserves enough tail to show the first reply prose at
@@ -143,8 +158,18 @@ async function waitForNaturalHeight(page) {
 
 test("session scroll during submit (real Chrome)", { timeout: 180_000 }, async t => {
 	assert.notEqual(process.platform, "win32", "This smoke uses owned POSIX process groups");
+	const only = process.env.LH_SCROLL_SMOKE_CASE;
+	assert.ok(!only || cases.some(([name]) => name === only), `Unknown LH_SCROLL_SMOKE_CASE: ${only}`);
 	const ports = smokePortRange();
 	const root = path.resolve(import.meta.dirname, "..");
+	// Next dev loads these even with a stripped child environment. Check the
+	// directory entries, not their targets (a dangling symlink also fails).
+	for (const name of [".env", ".env.local", ".env.development", ".env.development.local"]) {
+		const entry = await lstat(path.join(root, name)).catch(error => {
+			if (error.code !== "ENOENT") throw error;
+		});
+		assert.ok(!entry, `Scroll smoke refuses ${name}; use a dotenv-free checkout`);
+	}
 	const home = await mkdtemp(path.join(tmpdir(), "lh-session-scroll-"));
 	const data = path.join(home, "data");
 	await mkdir(path.join(data, "chats"), { recursive: true });
@@ -158,8 +183,8 @@ test("session scroll during submit (real Chrome)", { timeout: 180_000 }, async t
 	await writeFile(fonts, `module.exports=${JSON.stringify(Object.fromEntries(["JetBrains Mono", "Source Sans 3"].map(family => [getGoogleFontsUrl(family, getFontAxes(family, ["variable"], ["normal"]), "swap"), `@font-face{font-family:'${family}';src:local('Arial');font-weight:100 900}`])))};`);
 	const childEnv = { PATH: process.env.PATH, HOME: home, TMPDIR: path.join(home, "tmp"), npm_config_cache: path.join(home, "npm"),
 		LH_DATA_DIR: data, LH_AUTH_FILE: auth, LH_IGNORE_ENV_KEYS: "1", NEXT_TELEMETRY_DISABLED: "1", NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fonts };
-	let replyDone;
-	const provider = loopbackProvider(() => replyDone.promise);
+	let replyFirst, replyDone;
+	const provider = loopbackProvider(() => ({ first: replyFirst?.promise, finish: replyDone.promise }));
 	let browser, server, serverOutput = "";
 	try {
 		const reservation = createServer();
@@ -186,20 +211,19 @@ test("session scroll during submit (real Chrome)", { timeout: 180_000 }, async t
 		await request(base, "/api/settings/graph", "PUT", { enabled: false, rendering: false });
 		browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 			env: childEnv, userDataDir: path.join(home, "browser"), headless: true, args: ["--disable-background-networking", "--disable-sync", "--no-first-run", "--disable-default-apps"] });
-		for (const [scenario, description] of [
-			["send", "sending after a tall reply keeps the transcript from jumping up"],
-			["resize", "erased-thinking submit stays put and releases spare space on a height-only resize"],
-			["short", "erased-thinking submit stays put and a settled short reply leaves no extra space"],
-			["stop", "stopping a short reply leaves no extra space"],
-			["reading", "settling after a small scroll up preserves the reading position"],
-		]) {
-			const answer = scenario !== "send";
+		for (const [scenario, description] of cases) {
+			if (only && only !== scenario) continue;
+			const ack = scenario === "ack";
+			const preReading = scenario === "pre-reading";
+			const answer = scenario !== "send" && !ack;
 			const short = scenario === "short" || scenario === "stop";
 			await t.test(description, async child => {
 				const id = `chat_scroll_${scenario}`;
+				replyFirst = ack || preReading ? Promise.withResolvers() : undefined;
 				replyDone = Promise.withResolvers();
 				const history = [user("u1", "Earlier synthetic question."), reply("a1", answer ? 12 : 2), user("u2", "Another synthetic question."), reply("a2", answer ? 14 : 3)];
-				const messages = [...(short ? [] : history), user("u3", "Synthetic start of the last turn."), reply("a3", short ? 1 : answer ? 4 : 36), ...(answer ? [quiz] : [])];
+				// The tall quiz leaves a real height deficit even after the short reply lands.
+				const messages = [...(short ? [] : history), user("u3", "Synthetic start of the last turn."), reply("a3", short ? 1 : answer ? 4 : 36), ...(answer ? [quiz(preReading ? 22 : 0)] : [])];
 				await writeFile(path.join(data, "chats", `${id}.json`), JSON.stringify({ id, title: "Synthetic Scroll Smoke", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), messages }));
 				const page = await browser.newPage();
 				const navigations = [];
@@ -209,10 +233,19 @@ test("session scroll during submit (real Chrome)", { timeout: 180_000 }, async t
 				page.on("console", msg => { if (["warning", "error"].includes(msg.type())) browserErrors.push(msg.text()); });
 				try {
 					page.setDefaultTimeout(15_000);
-					await page.setViewport({ width: 1180, height: short ? 920 : 880 });
+					await page.setViewport({ width: 1180, height: preReading ? 1900 : short ? 920 : 880 });
 					await page.setRequestInterception(true);
-					page.on("request", req => req.url().startsWith(base + "/") || /^(data|blob):/.test(req.url()) ? req.continue() : req.abort());
-					const load = { timeout: answer ? 15_000 : 45_000 }; // First route compiles cold.
+					const attach = preReading ? Promise.withResolvers() : undefined;
+					let heldStream = false;
+					page.on("request", req => {
+						if (attach && !heldStream && req.url() === `${base}/api/chats/${id}/stream`) {
+							heldStream = true;
+							attach.resolve(req);
+							return;
+						}
+						return req.url().startsWith(base + "/") || /^(data|blob):/.test(req.url()) ? req.continue() : req.abort();
+					});
+					const load = { timeout: !answer || only ? 45_000 : 15_000 }; // First route compiles cold.
 					const [response] = await Promise.all([
 						page.goto(`${base}/chat/${id}`, { ...load, waitUntil: "domcontentloaded" }),
 						// The stats read is kicked off by ChatView's mount effect, not SSR.
@@ -246,12 +279,77 @@ test("session scroll during submit (real Chrome)", { timeout: 180_000 }, async t
 						});
 						await page.keyboard.press("Backspace");
 					}
+					if (ack) {
+						const reserve = await page.$eval(spacerSelector, el => el.offsetHeight);
+						await page.keyboard.down("Shift");
+						for (let i = 0; i < 16; i++) await page.keyboard.press("Enter");
+						await page.keyboard.up("Shift");
+						await page.waitForFunction((spacer, prior) => document.querySelector(spacer).offsetHeight > prior + 100, {}, spacerSelector, reserve);
+					}
 					await page.keyboard.type("Synthetic input.");
 					assert.equal(await page.$eval(selector, el => el.textContent.trim()), "Synthetic input.");
 					await bottom(page);
+					if (preReading) {
+						await page.mouse.move(800, 200);
+						await page.mouse.wheel({ deltaY: -80 });
+						await page.waitForSelector(latestSelector, { visible: true });
+						await page.waitForFunction(selector => {
+							const scroll = document.querySelector(selector).parentElement.parentElement;
+							return scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop >= 75;
+						}, {}, columnSelector);
+					}
 					const before = await startTrace(page);
-					assert.ok(before.top > (short ? 0 : 200) && before.total - before.viewport - before.top <= 2, JSON.stringify(before));
+					const distance = before.total - before.viewport - before.top;
+					assert.ok(before.top > (short ? 0 : 200) && (preReading ? distance >= 75 : distance <= 2), JSON.stringify(before));
+					const ackResponse = replyFirst && page.waitForResponse(res => res.url() === `${base}/api/chat` && res.request().method() === "POST" && res.ok());
 					await page.keyboard.press("Enter");
+					if (ackResponse) await ackResponse;
+					if (ack) {
+						const after = await page.waitForFunction(({ selector, columnSelector, spacerSelector, before }) => {
+							const column = document.querySelector(columnSelector);
+							const scroll = column.parentElement.parentElement;
+							const reserve = document.querySelector(spacerSelector).offsetHeight;
+							if (document.querySelector(selector)?.textContent === "" && reserve < before.reserve - 100) {
+								return { top: scroll.scrollTop, total: scroll.scrollHeight, reserve };
+							}
+						}, {}, { selector, columnSelector, spacerSelector, before });
+						const painted = await after.jsonValue();
+						const trace = await page.evaluate(() => window.stopScrollSmokeTrace());
+						assert.ok(!trace.some(sample => sample.token), "Provider emitted prose before the acknowledgement check");
+						assert.ok(Math.min(painted.top, ...trace.map(sample => sample.top)) >= before.top - 8,
+							`Acknowledgement clamped the transcript with prose withheld: ${JSON.stringify({ before, painted, trace })}`);
+						await startTrace(page);
+					}
+					if (attach) {
+						await waitForBottom(page);
+						const atFloor = await page.evaluate(() => window.stopScrollSmokeTrace().at(-1));
+						assert.ok(Math.abs(atFloor.top - before.top) <= 1 && atFloor.natural < atFloor.total - 100,
+							`Expected submit to leave the reader at the artificial bottom: ${JSON.stringify({ before, atFloor })}`);
+						await startTrace(page);
+						// Deliver a short reply that has already settled when the browser
+						// attaches, so the first-prose reveal cannot mask floor reclamation.
+						replyFirst.resolve();
+						replyDone.resolve();
+						const deadline = Date.now() + 10_000;
+						for (;;) {
+							const [, record] = await request(base, `/api/chats/${id}`);
+							if (!record.turnInFlight && JSON.stringify(record.messages).includes(firstToken)) break;
+							assert.ok(Date.now() < deadline, "Short reply did not settle on the server");
+							await delay(50);
+						}
+						const stream = await Promise.race([attach.promise, delay(10_000, null, { ref: false })]);
+						assert.ok(stream, "Browser did not attach after the acknowledgement");
+						await stream.continue();
+						await page.waitForSelector(composerButton("Send"));
+						await delay(400); // Include the exit-floor settle animation.
+						const settled = await page.evaluate(() => window.stopScrollSmokeTrace());
+						assert.ok(settled.some(sample => sample.token && sample.natural < sample.total), `Short prose never shared the exit floor: ${JSON.stringify(settled)}`);
+						assert.ok(settled.every(({ top }) => Math.abs(top - before.top) <= 1), `Exit-floor settlement moved the reader: ${JSON.stringify({ before, atFloor, settled })}`);
+						await page.mouse.wheel({ deltaY: 120 });
+						await waitForNaturalHeight(page);
+						return;
+					}
+					replyFirst?.resolve();
 					await page.waitForFunction((selector, token) => document.querySelector(selector).textContent.includes(token), {}, columnSelector, firstToken);
 					const trace = await page.evaluate(() => window.stopScrollSmokeTrace());
 					// After the first token the fork can deliberately reveal the reply's start.
@@ -279,6 +377,10 @@ test("session scroll during submit (real Chrome)", { timeout: 180_000 }, async t
 						const settled = await page.evaluate(() => window.stopScrollSmokeTrace());
 						assert.ok(settled.every(({ top }) => Math.abs(top - reading.top) <= 1), `Settle moved the reader: ${JSON.stringify(settled)}`);
 						await waitForNaturalHeight(page);
+						await page.mouse.wheel({ deltaY: -160 });
+						await page.waitForSelector(latestSelector, { visible: true });
+						await page.click(latestSelector);
+						await waitForBottom(page);
 						return;
 					}
 					if (scenario === "stop") await page.click(composerButton("Stop"));
@@ -289,6 +391,7 @@ test("session scroll during submit (real Chrome)", { timeout: 180_000 }, async t
 					child.diagnostic(`${navigations.slice(-3).join(" → ")}\n${browserErrors.slice(-3).join("\n")}\n${serverOutput.slice(-6000)}`);
 					throw error;
 				} finally {
+					replyFirst?.resolve();
 					replyDone.resolve();
 					await page.close();
 				}
