@@ -251,6 +251,17 @@ describe("desktop standalone payload", () => {
 		});
 	});
 
+	it("refuses a repository-wide trace rather than pruning the leaked sources", () => {
+		withPayload(({ root, write, run }) => {
+			const asset = path.join(STANDALONE, "tests", "fixture.test.ts");
+			write(asset);
+			const result = run();
+			assert.equal(result.status, 1);
+			assert.match(String(result.stderr), /REFUSING: standalone contains unexpected repository entry: tests/);
+			assert.ok(fs.existsSync(path.join(root, asset)));
+		});
+	});
+
 	it("refuses external-module links into a nested node_modules, which Windows installers break (#897)", () => {
 		withPayload(({ root, write, run }) => {
 			linkExternal(root, write, "shiki-6e88fe9ebf9cdd7c", path.join("@streamdown", "code", "node_modules", "shiki"));

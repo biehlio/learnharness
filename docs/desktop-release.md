@@ -28,11 +28,11 @@ Build **on each target OS**. Next traces native binaries for its build machine; 
    This environment-prefix syntax is for a POSIX shell; CI uses Bash on every OS.
 3. `npm run build`
 4. `node scripts/smoke-provider-runtime.mjs` — check the **fresh trace before curation**, including native provider initialization and fixture payloads, not real sign-in/generation.
-5. `node scripts/build-server.mjs` — copy static assets, validate prompt assets and PDF.js WASM image resources, refuse known data/credential leaks and external-module links that do not resolve to top-level packages in the standalone payload, and remove only standalone-root old installers/development Electron.
-6. `node scripts/smoke-server.mjs --electron` — check renderer/demo dependencies, providers, gzip backpressure, and isolated standalone HTTP boot under Electron's Node.
+5. `node scripts/build-server.mjs` — curate static and plugin assets, validate prompt assets and PDF.js WASM image resources, refuse known data/credential leaks, unexpected checkout roots, and external-module links that do not resolve to top-level packages in the standalone payload. Remove only the designated build-only paths.
+6. `node scripts/smoke-server.mjs --electron` — check demo dependencies, render a synthetic scanned PDF offline with the payload's PDF.js legacy worker and native canvas, check providers and gzip backpressure, and boot standalone HTTP under Electron's Node. Add `--isolated` to copy the payload outside the source tree and reject import fallback.
 7. Package with Electron Builder using the appropriate local/release policy below.
 
-The shell/updater ships in `app.asar`; the server/native renderers ship unpacked as `extraResources`. Pi/PDF/canvas/resvg/Photon/sherpa-onnx dynamic assets are explicitly traced in [`next.config.ts`](../next.config.ts). Keep trace exclusions narrow: broad `dist/**` or `data/**` patterns can remove dependency assets. Curation guards are not a substitute for inspecting a changed payload.
+The shell/updater ships in `app.asar`; the server/native renderers ship unpacked as `extraResources`. Pi/PDF/canvas/resvg/Photon/sherpa-onnx dynamic assets are explicitly traced in [`next.config.ts`](../next.config.ts). Keep trace exclusions narrow: broad `dist/**` or `data/**` patterns can remove dependency assets. The browser-service spawn and PDF job paths use scoped Turbopack opt-outs; they are resolved at runtime, not shipped assets. Curation guards are not a substitute for inspecting the fresh trace and the curated payload.
 
 The release workflow also checks providers from the **packaged** payload under host Node and packaged Electron, then exercises the demo helper using the app's Electron (Xvfb on Linux). HTTP boot or catalog output alone does not test these lazy paths.
 

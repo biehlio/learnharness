@@ -63,6 +63,18 @@ for (const secret of ["auth.json", ...subscriptionSecrets, ".env", ".env.local"]
 	}
 }
 
+// These checkout roots are never runtime assets. Reject a repo-wide trace
+// rather than pruning it: bundled app code lives in .next and the desktop
+// shell and curated authoring docs ship separately.
+const checkoutRoots = ["AGENTS.md", "app", "components", "docs", "electron", "tests"];
+const tracedRoots = new Set(fs.readdirSync(STANDALONE));
+for (const extra of checkoutRoots) {
+	if (tracedRoots.has(extra)) {
+		console.error(`[build-server] REFUSING: standalone contains unexpected repository entry: ${extra}`);
+		process.exit(1);
+	}
+}
+
 // Assemble plugin assets only after refusing unsafe traced data/credentials.
 // Runtime native plugin loader is deliberately outside Next's module graph.
 // Copy it explicitly: external plugin entries must be loaded by native Node,
