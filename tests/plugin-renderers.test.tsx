@@ -115,7 +115,7 @@ describe("shared Markdown renderer dispatch", () => {
 			const previous = Object.getOwnPropertyDescriptor(globalThis, "navigator")!;
 			Object.defineProperty(globalThis, "navigator", {
 				configurable: true,
-				value: { clipboard: { writeText: async (text: string) => { writes.push(text); } } },
+				value: { userAgent: navigator.userAgent, clipboard: { writeText: async (text: string) => { writes.push(text); } } },
 			});
 			try {
 				await h.render(<MessageResponse>{markdown}</MessageResponse>);
