@@ -102,6 +102,8 @@ describe("shared Markdown renderer dispatch", () => {
 			language: "~lesson", meta: "title=`proof`", source: "first source\n" },
 		{ name: "decoded line endings in metadata", markdown: "```lesson title=proof&#13;&#10;next&#10;last\nfirst source\n```",
 			language: "lesson", meta: "title=proof\r\nnext\nlast", source: "first source\n" },
+		{ name: "decoded leading spaces and tabs in metadata", markdown: "```lesson &#32;&#9;&#32;title=proof\nfirst source\n```",
+			language: "lesson", meta: " \t title=proof", source: "first source\n" },
 	]) {
 		it(`copies and re-renders the plugin fence with ${name}`, async () => {
 			const seen: Array<Pick<PluginCodeBlockProps, "language" | "meta" | "source">> = [];

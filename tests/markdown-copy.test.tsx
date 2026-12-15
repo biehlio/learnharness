@@ -61,6 +61,19 @@ test("display equation copies pasteable display Markdown, including from legacy 
 	});
 });
 
+test("copied display math keeps a dollar-only line inside the equation", async () => {
+	await withCopy(async ({ host, render, copy }) => {
+		const tex = "\\text{before\n$$\nafter}";
+		await render(<MessageResponse>{`$$$\n${tex}\n$$$`}</MessageResponse>);
+		const renderedTex = () => Array.from(host.querySelectorAll(".katex-display [data-tex]"), node => node.getAttribute("data-tex"));
+		assert.deepEqual(renderedTex(), [tex]);
+
+		const copied = await copy("Copy equation source");
+		await render(<MessageResponse key="pasted">{copied}</MessageResponse>);
+		assert.deepEqual(renderedTex(), [tex]);
+	});
+});
+
 test("Mermaid copies its whole fence, including info-string meta", async () => {
 	await withCopy(async ({ host, render, copy }) => {
 		const markdown = '```mermaid title="Proof chart"\nflowchart LR\nAlpha --> Beta\n```';

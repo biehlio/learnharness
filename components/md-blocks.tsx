@@ -141,9 +141,11 @@ export function codeSource(children: ReactNode): string {
  *  in the body. The renderer's code children already include the final LF. */
 function fencedMarkdown(language: string, meta: string, source: string): string {
 	// Info strings decode punctuation escapes and entities when parsed.
-	// Re-encode line endings so the info stays on the opener line.
-	const info = escapeEntityText((meta ? `${language} ${meta}` : language).replace(/\\(?=[!-/:-@[-`{-~])/g, "\\\\"))
+	const encode = (value: string) => escapeEntityText(value.replace(/\\(?=[!-/:-@[-`{-~])/g, "\\\\"))
 		.replace(/\r/g, "&#13;").replace(/\n/g, "&#10;");
+	// The parser consumes literal whitespace between language and metadata.
+	const encodedMeta = encode(meta).replace(/^[\t ]+/, prefix => prefix.replace(/[\t ]/g, char => char === " " ? "&#32;" : "&#9;"));
+	const info = `${encode(language)}${encodedMeta ? ` ${encodedMeta}` : ""}`;
 	const marker = info.includes("`") ? "~" : "`";
 	const possibleClosers = source.matchAll(marker === "`" ? /^ {0,3}(`+)[\t ]*$/gm : /^ {0,3}(~+)[\t ]*$/gm);
 	let length = 3;
@@ -581,7 +583,12 @@ export function MathDisplay(props: ComponentProps<"span"> & ExtraProps) {
 				getText={() => {
 					const tex = ref.current?.querySelector(".katex[data-tex]")?.getAttribute("data-tex")
 						?? ref.current?.querySelector('annotation[encoding="application/x-tex"]')?.textContent;
-					return tex ? `$$\n${tex}\n$$` : "";
+					if (!tex) return "";
+					// A dollar-only line can close the block if its run is at least as long as the opener.
+					let length = 2;
+					for (const [, run] of tex.matchAll(/^[\t ]*(\${2,})[\t ]*$/gm)) length = Math.max(length, run!.length + 1);
+					const fence = "$".repeat(length);
+					return `${fence}\n${tex}\n${fence}`;
 				}}
 			/>}
 			<span ref={ref} className={className} {...rest}>
