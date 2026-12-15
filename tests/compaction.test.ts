@@ -2,17 +2,26 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	activeCompactionOf,
+	buildProbeHandoffSteer,
 	calculateContextTokens,
+	dismissedAnswer,
+	endsInDismissal,
+	endsInQuestionRecovery,
 	estimateContextTokens,
 	estimateMessageTokens,
 	buildCompactionPrompt,
 	compactionCutIndex,
 	estimateTokens,
 	keptIndexFor,
+	needsContinuation,
+	newAnswerResult,
 	newCompactionMarker,
+	newGraphContextMessage,
+	newPlanBlockMessage,
 	newUserMessage,
 	newUserSteer,
 	planTreeToText,
+	probeHandoffOwed,
 	serializeForSummary,
 	serializeCitation,
 	toLlmMessages,
@@ -472,6 +481,119 @@ describe("toLlmMessages carries the leading system message (request chrome)", ()
 				? out[0]!.content
 				: ((out[0]!.content as { text?: string }[])[0]?.text ?? "");
 		assert.ok(headText.includes("SUMMARY"));
+	});
+});
+
+const toolAssistant = (id: string, content: AssistantMessage["content"]): AssistantMessage & { id: string } => ({
+	id, role: "assistant", timestamp: 1, content, stopReason: "toolUse",
+	api: "faux", provider: "fixture", model: "fixture",
+	usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+});
+
+const continuationDivider = (firstKeptMessageId = "a1") =>
+	newCompactionMarker("SUMMARY", { firstKeptMessageId, tokensBefore: 200_000, at: "t" });
+const learnerAnswer = (callId: string) => newAnswerResult(callId, "quiz", {
+	kind: "quiz", questionText: "Q?", dontKnow: true, answers: [], answeredAt: "fixture",
+});
+
+describe("continuation across compaction markers", () => {
+	it("owes the reaction when compaction lands between a posed quiz and the learner's answer", () => {
+		assert.equal(needsContinuation([
+			assistantWithCall("a1", "call_q1"), continuationDivider(), learnerAnswer("call_q1"),
+		]), true);
+	});
+
+	it("owes the reaction after a quiz answer even when compaction appends at the tail", () => {
+		const answered = [assistantWithCall("a1", "call_q2"), learnerAnswer("call_q2"), continuationDivider()];
+		assert.equal(needsContinuation(answered), true);
+		assert.equal(needsContinuation([...answered, newUserMessage("New direction"), continuationDivider()]), false);
+		assert.equal(needsContinuation([...answered, newGraphContextMessage([], []), continuationDivider()]), false);
+	});
+
+	const planCall = { type: "toolCall" as const, id: "call_plan", name: "plan_init", arguments: { nodes: [] } };
+	const planResult = { ...resultFor("call_plan", "Plan created."), toolName: "plan_init" };
+	const planBlock = newPlanBlockMessage("call_plan", { nodes: [] });
+
+	it("owes the reaction across plan-block and compaction markers inside a mixed plan_init and quiz batch", () => {
+		const mixed = toolAssistant("a_mix", [
+			planCall,
+			{ type: "toolCall", id: "call_quiz", name: "quiz", arguments: { question: "Q?" } },
+		]);
+		const closedSideThread: LhMarkerMessage = {
+			id: "side", role: "custom", customType: "side-question", content: "", display: true, details: null, timestamp: 2,
+		};
+		assert.equal(needsContinuation([mixed, planResult, planBlock, continuationDivider("a_mix"), learnerAnswer("call_quiz")]), true);
+		assert.equal(needsContinuation([mixed, planResult, closedSideThread, learnerAnswer("call_quiz")]), true);
+		assert.equal(needsContinuation([mixed, planResult, { ...closedSideThread, customType: "side-question-told" }, learnerAnswer("call_quiz")]), true);
+	});
+
+	it("does not wake a historical Learn plan presentation just because it was compacted", () => {
+		const posed = toolAssistant("a1", [planCall]);
+		const presented = [posed, planResult, planBlock];
+		assert.equal(needsContinuation(presented), false);
+		assert.equal(needsContinuation([...presented, continuationDivider()]), false);
+	});
+
+	it("keeps a settled Learn outcome stopped, but still owes the reaction to a durable learner answer", () => {
+		const outcomeCall = { type: "toolCall" as const, id: "call_outcome", name: "response_outcome", arguments: { outcome: "await-input" } };
+		const outcomeResult = { ...resultFor("call_outcome", "Waiting for input."), toolName: "response_outcome", details: { outcome: "await-input" } };
+		const settled = toolAssistant("a1", [outcomeCall]);
+		assert.equal(needsContinuation([settled, outcomeResult, continuationDivider()]), false);
+
+		const posed = { ...settled, content: [
+			outcomeCall,
+			{ type: "toolCall" as const, id: "call_quiz", name: "quiz", arguments: { question: "Q?" } },
+		] };
+		assert.equal(needsContinuation([posed, outcomeResult, continuationDivider(), learnerAnswer("call_quiz"), continuationDivider()]), true);
+	});
+});
+
+describe("pause state across compaction and plan-block markers", () => {
+	it("preserves a dismissal pause until the learner speaks", () => {
+		const posed = assistantWithCall("a1", "call_q3");
+		const dismissed = newAnswerResult("call_q3", "quiz", dismissedAnswer("quiz", "Q?"));
+		const paused = [posed, dismissed, continuationDivider()];
+		assert.equal(endsInDismissal(paused), true);
+		assert.equal(needsContinuation(paused), false);
+		assert.equal(endsInDismissal([...paused, newPlanBlockMessage("call_plan", { nodes: [] })]), true);
+		assert.equal(endsInDismissal([...paused, newUserMessage("New direction"), continuationDivider()]), false);
+	});
+
+	it("preserves a question-recovery pause after its error result", () => {
+		const posed = assistantWithCall("a1", "malformed_quiz");
+		const replacement = {
+			...resultFor("malformed_quiz", "The learner requested a replacement."),
+			isError: true, details: { questionRecovery: true },
+		};
+		const paused = [posed, replacement, continuationDivider()];
+		assert.equal(endsInQuestionRecovery(paused), true);
+		assert.equal(needsContinuation(paused), false);
+		assert.equal(endsInQuestionRecovery([...paused, newPlanBlockMessage("call_plan", { nodes: [] })]), true);
+	});
+});
+
+describe("probe handoff across compaction and plan-block markers", () => {
+	it("preserves handoff ownership unless it was delivered or the learner answered later", () => {
+		const probe = toolAssistant("a_probe", [{ type: "toolCall", id: "call_probe", name: "probe_done", arguments: {} }]);
+		const result = { ...resultFor("call_probe", "done"), toolName: "probe_done", details: { ok: true } };
+		const divider = continuationDivider("a_probe");
+		const concluded = [probe, result, divider];
+		assert.equal(probeHandoffOwed(concluded), true);
+		assert.equal(needsContinuation(concluded), false);
+		assert.equal(probeHandoffOwed([probe, divider, result]), true);
+		assert.equal(probeHandoffOwed([...concluded, newPlanBlockMessage("call_plan", { nodes: [] })]), true);
+
+		const delivered = [probe, result, buildProbeHandoffSteer("fixture-chat"), divider];
+		assert.equal(probeHandoffOwed(delivered), false);
+		assert.equal(needsContinuation(delivered), false);
+
+		const mixed = { ...probe, content: [
+			...probe.content,
+			{ type: "toolCall" as const, id: "sibling_quiz", name: "quiz", arguments: { question: "Q?" } },
+		] };
+		const answered = [mixed, result, divider, learnerAnswer("sibling_quiz")];
+		assert.equal(probeHandoffOwed(answered), false, "the later learner answer owns the reaction");
+		assert.equal(needsContinuation(answered), true);
 	});
 });
 
