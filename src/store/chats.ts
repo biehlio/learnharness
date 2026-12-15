@@ -67,10 +67,14 @@ function getChat(id: string): ChatRecord | null {
 	} catch {
 		return null;
 	}
+	if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+		console.error(`[chat ${id}] expected a JSON object — refusing to read it`);
+		return null;
+	}
 	// Honest refusal (owner ruling 2026-10-10): a record stamped NEWER than
 	// this build (the downgrade scenario) reads as absent, never misparsed —
 	// the next read-modify-write must not rewrite what it doesn't understand.
-	const v = (parsed as { version?: unknown }).version;
+	const v = "version" in parsed ? parsed.version : undefined;
 	if (typeof v === "number" && v > CURRENT_CHAT_VERSION) {
 		console.error(`[chat ${id}] record stamped with schema version ${v} > ${CURRENT_CHAT_VERSION} — this app build is older; refusing to read it`);
 		return null;
@@ -84,14 +88,17 @@ function listChats(): ChatSummary[] {
 		return fs
 			.readdirSync(/* turbopackIgnore: true */ PATHS.chats)
 			.filter((f) => f.endsWith(".json"))
-			.map((f) => getChat(f.slice(0, -5)))
-			.filter((r): r is ChatRecord => r !== null)
-			.map(({ messages, tree, turns, extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, ...summary }) => {
-				// Per-record isolation (Wave B): a record whose messages fail the
-				// projection (e.g. pre-Wave-B UIMessage-format scratch — the
-				// zero-back-compat wipe makes these "corrupt") must not blank the
-				// whole sidebar — same isolation getChat's per-file catch gives.
+			.map((f) => {
+				const id = f.slice(0, -5);
+				// A failed read or summary projection must not blank the sidebar.
 				try {
+					const record = getChat(id);
+					if (!record) return null;
+					if (typeof record.updatedAt !== "string") {
+						console.error(`[chat ${id}] expected updatedAt to be a string — skipping summary`);
+						return null;
+					}
+					const { messages, tree, turns, extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, ...summary } = record;
 					return {
 						// turns and extractions stay out of the list payload (list =
 						// summaries; usage aggregates ride the full record, the picker
@@ -115,7 +122,7 @@ function listChats(): ChatSummary[] {
 						pendingProblem: activeProblemOf(messages) !== null,
 					};
 				} catch (err) {
-					console.error(`[chat ${summary.id}] summary projection failed:`, err);
+					console.error(`[chat ${id}] summary read or projection failed:`, err);
 					return null;
 				}
 			})
