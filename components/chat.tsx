@@ -1368,6 +1368,71 @@ export function Chat({
 	// guess so the static paint has a sane tail. The first layout effect
 	// replaces it with the measured truth before paint.
 	const [dockReserve, setDockReserve] = useState(208);
+	const [dockExitFloor, setDockExitFloor] = useState(0);
+	const transcriptColumnRef = useRef<HTMLDivElement>(null);
+	const dockSpacerRef = useRef<HTMLDivElement>(null);
+	const reportDockReserve = useCallback((height: number, exitFloor?: number) => {
+		setDockReserve(height);
+		if (exitFloor !== undefined) setDockExitFloor(floor => Math.max(floor, exitFloor));
+	}, []);
+	const reclaimDockExit = (!submissionRunner.occupied && !localStream && !turnInFlight) || status === "error";
+	// Mobile retains its own reserve and reading-anchor behavior.
+	const desktopDockFloor = phoneViewport ? 0 : dockExitFloor;
+	// Drop the floor when growth, scrolling, or a resize can absorb it.
+	useIsoLayoutEffect(() => {
+		if (!dockExitFloor) return;
+		if (phoneViewport) { setDockExitFloor(0); return; }
+		const column = transcriptColumnRef.current;
+		const spacer = dockSpacerRef.current;
+		const content = column?.parentElement;
+		if (!transcriptElement || !column || !spacer || !content) return;
+		const clearFloor = () => setDockExitFloor(0);
+		let animation: Animation | undefined;
+		const cancelReclaim = () => {
+			if (!animation) return;
+			animation.onfinish = null;
+			animation.cancel();
+			animation = undefined;
+		};
+		const bottomTolerance = 2; // The library targets scrollHeight - clientHeight - 1.
+		const updateFloor = () => {
+			const { scrollTop, scrollHeight, clientHeight } = transcriptElement;
+			const viewportEnd = Math.ceil(scrollTop + clientHeight);
+			// Count the active reading anchor's tail, not just the dock reserve.
+			const naturalHeight = column.getBoundingClientRect().height + spacer.getBoundingClientRect().height;
+			const reading = reclaimDockExit && scrollHeight - viewportEnd > bottomTolerance;
+			if (reading) {
+				cancelReclaim();
+				scrollContextRef.current?.stopScroll();
+			}
+			if (scrollTop <= 0 || Math.ceil(naturalHeight) >= viewportEnd) { clearFloor(); return; }
+			if (!reclaimDockExit) return;
+			if (reading) {
+				const retainedFloor = viewportEnd + bottomTolerance + 1;
+				if (retainedFloor < dockExitFloor) setDockExitFloor(retainedFloor);
+				return;
+			}
+			if (animation) return;
+			if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { clearFloor(); return; }
+			animation = content.animate([
+				{ minHeight: `${dockExitFloor}px` },
+				{ minHeight: `${Math.max(clientHeight, naturalHeight)}px` },
+			], { duration: 120, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" });
+			animation.onfinish = clearFloor;
+		};
+		const observer = new ResizeObserver(updateFloor);
+		observer.observe(column);
+		observer.observe(spacer);
+		observer.observe(transcriptElement);
+		if (reclaimDockExit) observer.observe(content);
+		transcriptElement.addEventListener("scroll", updateFloor, { passive: true });
+		updateFloor();
+		return () => {
+			observer.disconnect();
+			transcriptElement.removeEventListener("scroll", updateFloor);
+			cancelReclaim();
+		};
+	}, [dockExitFloor, dockReserve, phoneViewport, reclaimDockExit, transcriptElement]);
 	const statsRequest = useRef<AbortController | null>(null);
 	const syncTurns = useCallback(async () => {
 		statsRequest.current?.abort();
@@ -1849,8 +1914,8 @@ export function Chat({
 					<MobileReadingPosition enabled busy={busy} activePartId={activeMarkdownPartId} transcript={messages} />
 					<SessionMessageNavigation />
 					<TranscriptElementReporter onElement={setTranscriptElement} />
-					<ConversationContent className="min-h-full gap-0 p-0">
-						<div data-session-find-root="" className={`${COLUMN} flex flex-1 flex-col gap-4 pt-4`}>
+					<ConversationContent className="min-h-full gap-0 p-0" style={desktopDockFloor ? { minHeight: `max(100%, ${desktopDockFloor}px)` } : undefined}>
+						<div ref={transcriptColumnRef} data-session-find-root="" className={`${COLUMN} flex ${desktopDockFloor ? "flex-none" : "flex-1"} flex-col gap-4 pt-4`}>
 							{messages.length === 0 && !busy && (
 								<ConversationEmptyState
 									title="New session"
@@ -1955,7 +2020,7 @@ export function Chat({
 										    applied to learner-authored text ($ stays $, no surprises).
 										    Rendered WITHOUT the Message wrapper — that is the bubble. */
 											<div
-										data-testid="user-message"
+										data-testid="user-message" data-transcript-row=""
 										data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}
 										/* THE DOCUMENT, ALL-IN (owner rounds two+three, 2026-10-07):
 										    no chat side — the user message is a full-width card-color
@@ -1976,7 +2041,7 @@ export function Chat({
 												<SubmittedImages images={m.parts.filter((part) => part.type === "image").map(part => ({ type: "image" as const, data: part.data as string, mimeType: part.mimeType as string }))} />
 											</div>
 									) : (
-									<Message from="assistant" className="max-w-full" data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}>
+									<Message from="assistant" className="max-w-full" data-transcript-row="" data-older-transcript-row={mi < newestTurnFrom ? "" : undefined}>
 									<MessageContent className="w-full">
 											{m.parts.map((part, pi) => {
 												if (part.pluginProblem) return <ProblemCard key={pi} part={{ ...part, state: part.state ?? "input-available", toolCallId: part.toolCallId ?? "" }} />;
@@ -2107,7 +2172,7 @@ export function Chat({
 						    the overlay — the flow-space replacement for the old
 						    sticky dock. Zero only pre-measurement (the first layout
 						    effect reports before paint). */}
-						<div aria-hidden data-testid="dock-spacer" style={{ height: dockReserve, minHeight: "var(--lh-reading-tail,0px)" }} />
+						<div ref={dockSpacerRef} aria-hidden data-testid="dock-spacer" style={{ height: dockReserve, minHeight: "var(--lh-reading-tail,0px)" }} />
 				</ConversationContent>
 				{/* The dock: an overlay sibling of the scroller (the
 				    use-stick-to-bottom pattern). The scroll-down button lives
@@ -2189,7 +2254,7 @@ export function Chat({
 					contextTokens={contextTokens}
 					cliContextWindow={cliContextWindowOf(nativeMessages)}
 					pricing={pricing}
-					onReserve={setDockReserve}
+					onReserve={reportDockReserve}
 					dictationSlot={<DictationBar dictation={dictation} disabled={pluginOwnsDock && !pluginMicAvailable} />}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
@@ -2551,9 +2616,9 @@ export function DockOverlay({
 	/** The model control's pass-through (the stats bar hosts it). */
 	chatId: string;
 	onModelChange: (model: string | undefined) => void;
-	/** Reports the dock's settled height (block + gradient) — ChatView's
-	 *  dockReserve state feeds the transcript's spacer from it. */
-	onReserve: (h: number) => void;
+	/** Settled dock height and, on desktop, the viewport's lower edge before
+	 *  the reserve shrinks during send preparation or a docked form exits. */
+	onReserve: (height: number, exitFloor?: number) => void;
 	/** The plan marginalia's content (the bare diagram) — rendered only
 	 *  while a question owns the band. Null until a plan exists. */
 	plan?: React.ReactNode;
@@ -2808,15 +2873,28 @@ export function DockOverlay({
 	// practice problem owns the dock: shrinking flow space could pin a nearby
 	// learner back to the bottom. Composer mode may give space back.
 	const reserveRef = useRef(0);
+	const previousDesktopOwner = useRef(!phoneViewport && ownsDock);
+	const measuringExit = useRef(false);
+	useIsoLayoutEffect(() => {
+		measuringExit.current = !phoneViewport && previousDesktopOwner.current && !ownsDock;
+		previousDesktopOwner.current = !phoneViewport && ownsDock;
+	}, [ownsDock, phoneViewport]);
 	const offer = useCallback((blockH: number) => {
 		const next = blockH + (phoneViewport ? 16 : GRADIENT_H);
-		if ((!phoneViewport || mobileAnswer) && next <= reserveRef.current + 0.5 && pendingRef.current) return;
+		const prev = reserveRef.current;
+		if ((!phoneViewport || mobileAnswer) && next <= prev + 0.5 && pendingRef.current) return;
+		// The desktop composer can shrink when preparation starts, before the
+		// new user row or streaming state is committed.
+		const preserveViewport = !phoneViewport && (measuringExit.current || (!pendingRef.current && preparing));
+		const scroll = preserveViewport && next < prev ? scrollRef.current : null;
+		const exitFloor = scroll && scroll.scrollTop > 0 ? Math.ceil(scroll.scrollTop + scroll.clientHeight) : undefined;
+		measuringExit.current = false;
 		// Stamp growth at the source, including child-only field resizes, so
 		// stick-to-bottom's catch-up is not mistaken for the learner leaving.
-		if (shouldStampGeometryMute(next, reserveRef.current, pendingRef.current)) geometryAtRef.current = Date.now();
+		if (shouldStampGeometryMute(next, prev, pendingRef.current)) geometryAtRef.current = Date.now();
 		reserveRef.current = next;
-		onReserve(next);
-	}, [onReserve, phoneViewport, mobileAnswer]);
+		onReserve(next, exitFloor);
+	}, [onReserve, phoneViewport, mobileAnswer, preparing, scrollRef]);
 
 	// The overlay must not paint over the scroller's scrollbar (owner, scroll
 	// round 2): the scroller reserves symmetric gutters (scrollbar-gutter:
